@@ -850,7 +850,18 @@ class GASession:
         if self._client is None:
             raise RuntimeError("GASession not entered — use `async with`")
         url = build_document_url(sede, nrg, nome_file)
-        resp = await retry_request(self._client, "GET", url, dataset="giustizia_amm")
+
+        # MDP is a separate document host. Fetch its public document in a clean
+        # client so the search site's cookies and Referer are not sent along.
+        document_headers = {key: value for key, value in _HEADERS.items() if key.lower() != "referer"}
+        async with httpx.AsyncClient(
+            timeout=_TIMEOUT,
+            headers=document_headers,
+            follow_redirects=True,
+        ) as document_client:
+            resp = await retry_request(
+                document_client, "GET", url, dataset="giustizia_amm",
+            )
         return resp.content
 
 
