@@ -134,6 +134,28 @@ _SEARCH_HTML = """
 </body></html>
 """
 
+_SEARCH_HTML_CARDS = """
+<html><body>
+<div class="service-card col">
+ <div class="service-card__meta mb-1">NGR: 202403204</div>
+ <div class="service-card__header">SENTENZA sede di ROMA, sezione SEZIONE 4Q, numero provv.: 202619663</div>
+ <a class="visited-provvedimenti clickable" href="https://mdp.giustizia-amministrativa.it/visualizza/?schema=tar_rm&amp;nrg=202403204&amp;nomeFile=202619663_01.pdf">Apri</a>
+ <div class="service-card__description mdp-provvedimento-card__snippet">Controversia in materia di appalto pubblico.</div>
+ <div class="service-card__meta">ECLI:IT:TARLAZ:2026:19663SENT</div>
+</div>
+<div class="service-card col">
+ <div class="service-card__meta mb-1">NGR: 202401476</div>
+ <div class="service-card__header">ORDINANZA sede di CONSIGLIO DI STATO, sezione SEZIONE 5, numero provv.: 202605674</div>
+ <a class="visited-provvedimenti clickable" href="https://mdp.giustizia-amministrativa.it/visualizza/?schema=cds&amp;nrg=202401476&amp;nomeFile=202605674_18.pdf">Apri</a>
+ <div class="service-card__description mdp-provvedimento-card__snippet">Appalto di servizi e gara pubblica.</div>
+ <div class="service-card__meta">ECLI:IT:CDS:2026:5674ORD</div>
+</div>
+<article class="ricerca--item mdp-provvedimenti-pagination">
+ <div>Risultati da 1 a 20 di 86214 totali</div>
+</article>
+</body></html>
+"""
+
 _SEARCH_HTML_EMPTY = """<html><body><div class="risultati"></div></body></html>"""
 
 # Real <GA> shape: sections are nested under <Provvedimento>, never direct
@@ -417,6 +439,29 @@ class TestParseResults:
         assert doc.nrg == "202401476"
         assert doc.nome_file == "202605674_18.html"
         assert doc.tipo == "ORDINANZA"
+
+    def test_parses_current_service_cards_and_skips_pagination(self):
+        results = _parse_results(_SEARCH_HTML_CARDS)
+        assert len(results) == 2
+
+        tar, cds = results
+        assert tar.sede == "tar_rm"
+        assert tar.sede_label == "TAR Lazio - Roma"
+        assert tar.nrg == "202403204"
+        assert tar.nome_file == "202619663_01.pdf"
+        assert tar.numero == "202619663"
+        assert tar.tipo == "SENTENZA"
+        assert tar.anno == "2026"
+        assert tar.sezione == "SEZIONE 4Q"
+        assert tar.ecli == "ECLI:IT:TARLAZ:2026:19663SENT"
+        assert tar.oggetto == "Controversia in materia di appalto pubblico."
+
+        assert cds.sede == "cds"
+        assert cds.sede_label == "Consiglio di Stato"
+        assert cds.nrg == "202401476"
+        assert cds.nome_file == "202605674_18.pdf"
+        assert cds.tipo == "ORDINANZA"
+        assert cds.ecli == "ECLI:IT:CDS:2026:5674ORD"
 
     def test_empty_html_returns_empty_list(self):
         assert _parse_results(_SEARCH_HTML_EMPTY) == []
