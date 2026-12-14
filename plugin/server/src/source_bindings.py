@@ -22,7 +22,7 @@ TOOL_SOURCES: dict[str, tuple[str, ...]] = {
     "cerca_giurisprudenza_amministrativa": ("giustizia_amm",),
     "cerca_giurisprudenza_cgue": ("cgue",),
     "cerca_giurisprudenza_tributaria": ("cerdef",),
-    "cerca_giurisprudenza_unificata": ("cerdef", "cgue", "giustizia_amm", "italgiure"),
+    "cerca_giurisprudenza_unificata": ("cerdef", "cgue", "corte_conti", "giustizia_amm", "italgiure"),
     "cerca_leggi_regione_abruzzo": ("normattiva",),
     "cerca_marchi": ("tmview",),
     "cerca_pronuncia_costituzionale": ("corte_cost",),
