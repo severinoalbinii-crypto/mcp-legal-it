@@ -307,7 +307,7 @@ def _extract_form_action(html: str) -> str:
     soup = BeautifulSoup(html, "lxml")
     for form in soup.find_all("form"):
         action = form.get("action", "") or ""
-        if "javax.portlet.action" in action and "decisioni_pareri_web" in action:
+        if ("jakarta.portlet.action" in action or "javax.portlet.action" in action) and "decisioni_pareri_web" in action:
             return action
     return ""
 
@@ -336,7 +336,7 @@ def _build_action_url(portlet: str, p_auth: str = "") -> str:
         "p_p_lifecycle": "1",
         "p_p_state": "normal",
         "p_p_mode": "view",
-        f"_{portlet}_javax.portlet.action": "search",
+        f"_{portlet}_jakarta.portlet.action": "search",
     }
     if p_auth:
         params["p_auth"] = p_auth
