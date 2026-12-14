@@ -537,14 +537,19 @@ def _element_text(element) -> str:
 
 
 def _parse_html_document(html_bytes: bytes) -> tuple[str, str, dict[str, str]]:
-    """Extract readable judgment text and citation metadata from the portal HTML view."""
+    """Extract readable judgment text and metadata from both HTML layouts used by the portal."""
     soup = BeautifulSoup(html_bytes, "lxml")
-    article = soup.select_one("main article") or soup.find("article")
-    if article is None:
+    for element in soup(["script", "style", "link", "noscript"]):
+        element.decompose()
+
+    # Recent pages wrap the judgment in main/article. Older TAR/CdS pages use
+    # a body made of styled paragraphs (e.g. p.popolo, p.fatto) instead.
+    document = soup.select_one("main article") or soup.find("article") or soup.body
+    if document is None:
         return ("", "", {})
 
     blocks: list[tuple[str, str]] = []
-    for element in article.find_all(["h1", "h2", "h3", "h4", "p", "li"]):
+    for element in document.find_all(["h1", "h2", "h3", "h4", "p", "li"]):
         if element.find_parent(["figure", "script", "style"]):
             continue
         value = " ".join(element.stripped_strings)
@@ -553,7 +558,7 @@ def _parse_html_document(html_bytes: bytes) -> tuple[str, str, dict[str, str]]:
     if not blocks:
         return ("", "", {})
 
-    all_text = " ".join(value for _, value in blocks)
+    all_text = soup.body.get_text(" ", strip=True) if soup.body else " ".join(value for _, value in blocks)
     meta: dict[str, str] = {}
 
     date_match = re.search(r"Pubblicato il\s+(\d{2}/\d{2}/\d{4})", all_text, re.IGNORECASE)
@@ -561,7 +566,7 @@ def _parse_html_document(html_bytes: bytes) -> tuple[str, str, dict[str, str]]:
         meta["data_pubblicazione"] = date_match.group(1)
 
     number_match = re.search(
-        r"N\.\s*(\d+)\s*/\s*(\d{4})\s+REG\.PROV\.COLL\.",
+        r"N\.\s*(\d+)\s*/\s*(\d{4})\s*REG\.PROV\.COLL\.",
         all_text,
         re.IGNORECASE,
     )
