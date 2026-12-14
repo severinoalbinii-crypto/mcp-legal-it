@@ -68,6 +68,10 @@ async def cerca_corte_conti(
     Giurisdizione per sentenze, Controllo per pareri e deliberazioni.
     Restituisce i primi 1-5 atti nell'ordine del portale con link per leggi_corte_conti.
     """
+    return await search_bdu(query, archivio, max_risultati)
+
+
+async def search_bdu(query: str, archivio: str, max_risultati: int) -> str:
     query = query.strip()
     if not 2 <= len(query) <= 250 or not 1 <= max_risultati <= 5:
         return "Inserire da 2 a 250 caratteri e da 1 a 5 risultati."
@@ -88,6 +92,10 @@ async def leggi_corte_conti(url: str, da_carattere: int = 1) -> str:
     https://banchedati.corteconti.it/documentDetail/ restituito da cerca_corte_conti.
     da_carattere è la posizione iniziale, a partire da 1.
     """
+    return await read_bdu(url, da_carattere)
+
+
+async def read_bdu(url: str, da_carattere: int) -> str:
     url = url.strip().rstrip("/")
     if len(url) > 400 or not valid_detail(url):
         return "Indicare il collegamento HTTPS al dettaglio pubblico della BDU."
