@@ -14,6 +14,7 @@ import urllib.parse
 import httpx
 
 from src.lib._http import retry_request
+from src.lib._judicial_tls import judicial_tls
 from src.lib._paging import page, resume_hint
 
 _BASE = "https://www.italgiure.giustizia.it/sncass"
@@ -191,7 +192,7 @@ class SolrSession:
         self._client: httpx.AsyncClient | None = None
 
     async def __aenter__(self) -> SolrSession:
-        self._client = httpx.AsyncClient(follow_redirects=True, timeout=_TIMEOUT, headers=_HEADERS)
+        self._client = httpx.AsyncClient(verify=judicial_tls("www.italgiure.giustizia.it"), follow_redirects=True, timeout=_TIMEOUT, headers=_HEADERS)
         try:
             await retry_request(self._client, "GET", _HOMEPAGE, max_retries=1)
         except BaseException:
@@ -224,7 +225,7 @@ async def solr_query(params: dict, session: SolrSession | None = None) -> dict:
     """
     if session is not None:
         return await session.query(params)
-    async with httpx.AsyncClient(follow_redirects=True, timeout=_TIMEOUT, headers=_HEADERS) as client:
+    async with httpx.AsyncClient(verify=judicial_tls("www.italgiure.giustizia.it"), follow_redirects=True, timeout=_TIMEOUT, headers=_HEADERS) as client:
         await retry_request(client, "GET", _HOMEPAGE, max_retries=1)
         body = urllib.parse.urlencode({**params, "wt": "json", "indent": "off"}, doseq=True)
         resp = await retry_request(client, "POST", _SOLR_URL, dataset="italgiure", content=body)
