@@ -351,7 +351,7 @@ def _extract_form_hidden_fields(html: str, portlet: str) -> dict[str, str]:
         return {}
     return {
         field["name"]: field.get("value", "")
-        for field in form.find_all("input", attrs={"type": "hidden"}, name=True)
+        for field in form.find_all("input", attrs={"type": "hidden", "name": True})
     }
 
 
