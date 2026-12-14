@@ -8,6 +8,7 @@ Collections: snciv (civile), snpen (penale) — filtered via kind field in query
 
 from __future__ import annotations
 
+import logging
 import re
 import urllib.parse
 
@@ -185,6 +186,27 @@ def _first(val) -> str:
     return str(val) if val is not None else ""
 
 
+_LOG = logging.getLogger(__name__)
+
+
+async def _italgiure_request(
+    client: httpx.AsyncClient, method: str, url: str, *, phase: str, **kwargs
+) -> httpx.Response:
+    try:
+        return await retry_request(client, method, url, **kwargs)
+    except httpx.HTTPError as exc:
+        status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
+        cause = exc
+        while cause.__cause__ is not None:
+            cause = cause.__cause__
+        _LOG.warning(
+            "Italgiure request failed: phase=%s error=%s cause=%s errno=%s status=%s",
+            phase, type(exc).__name__, type(cause).__name__,
+            getattr(cause, "errno", None), status,
+        )
+        raise
+
+
 class SolrSession:
     """Reusable Solr session — fetches homepage cookie once, reuses for N queries."""
 
@@ -194,7 +216,7 @@ class SolrSession:
     async def __aenter__(self) -> SolrSession:
         self._client = httpx.AsyncClient(verify=judicial_tls("www.italgiure.giustizia.it"), follow_redirects=True, timeout=_TIMEOUT, headers=_HEADERS)
         try:
-            await retry_request(self._client, "GET", _HOMEPAGE, max_retries=1)
+            await _italgiure_request(self._client, "GET", _HOMEPAGE, phase="homepage", max_retries=1)
         except BaseException:
             await self._client.aclose()
             self._client = None
@@ -210,7 +232,7 @@ class SolrSession:
         if self._client is None:
             raise RuntimeError("SolrSession not entered — use `async with`")
         body = urllib.parse.urlencode({**params, "wt": "json", "indent": "off"}, doseq=True)
-        resp = await retry_request(self._client, "POST", _SOLR_URL, dataset="italgiure", content=body)
+        resp = await _italgiure_request(self._client, "POST", _SOLR_URL, phase="search", dataset="italgiure", content=body)
         return resp.json()
 
 
@@ -226,9 +248,9 @@ async def solr_query(params: dict, session: SolrSession | None = None) -> dict:
     if session is not None:
         return await session.query(params)
     async with httpx.AsyncClient(verify=judicial_tls("www.italgiure.giustizia.it"), follow_redirects=True, timeout=_TIMEOUT, headers=_HEADERS) as client:
-        await retry_request(client, "GET", _HOMEPAGE, max_retries=1)
+        await _italgiure_request(client, "GET", _HOMEPAGE, phase="homepage", max_retries=1)
         body = urllib.parse.urlencode({**params, "wt": "json", "indent": "off"}, doseq=True)
-        resp = await retry_request(client, "POST", _SOLR_URL, dataset="italgiure", content=body)
+        resp = await _italgiure_request(client, "POST", _SOLR_URL, phase="search", dataset="italgiure", content=body)
         return resp.json()
 
 
