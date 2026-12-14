@@ -307,7 +307,7 @@ def _extract_form_action(html: str) -> str:
     soup = BeautifulSoup(html, "lxml")
     for form in soup.find_all("form"):
         action = form.get("action", "") or ""
-        if re.search(r"(?:jakarta|javax)\\.portlet\\.action", action) and "decisioni_pareri_web" in action:
+        if ("jakarta.portlet.action" in action or "javax.portlet.action" in action) and "decisioni_pareri_web" in action:
             return action
     return ""
 
