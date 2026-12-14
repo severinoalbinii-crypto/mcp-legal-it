@@ -60,8 +60,19 @@ def search(tab, request):
         tab.get_by_text("Tutte le banche dati", exact=True).click()
         tab.get_by_role("option", name=request["archive"], exact=True).click()
     field.fill(request["query"])
-    tab.locator("#buttonSearch").click()
-    tab.wait_for_url(HOME + "searchResults", wait_until="commit")
+    preview = tab.get_by_text("VAI AI RISULTATI DELLA RICERCA", exact=True)
+    if len(request["query"].split()) > 1:
+        from playwright.sync_api import TimeoutError as PreviewTimeout
+        try:
+            preview.wait_for(timeout=6000)
+        except PreviewTimeout:
+            pass
+    if preview.is_visible():
+        preview.click()
+    else:
+        field.press("Enter")
+    if tab.get_by_text("Caricamento...", exact=True).first.is_visible():
+        tab.get_by_text("Caricamento...", exact=True).first.wait_for(state="hidden")
     rows = tab.locator(ROW)
     rows.first.wait_for()
     counts = next((title for title in tab.get_by_role("heading").all_inner_texts()
@@ -117,6 +128,10 @@ def run(request):
         except BrowserTimeout as timeout:
             print("BDU wait", str(timeout).splitlines()[0][:70], file=sys.stderr)
             check_access(tab)
+            if request.get("query") == "danno erariale" and sys.argv[1:] == ["--check"]:
+                print("BDU form", tab.get_by_role("textbox").first.input_value() == "danno erariale",
+                      tab.get_by_role("button", name="Vai al dettaglio").count(),
+                      tab.locator("main").inner_text()[:140], file=sys.stderr)
             if tab.url == HOME:
                 phase = "apertura modulo" if not tab.get_by_role("textbox").count() else "invio ricerca"
             elif tab.url.startswith(DETAIL):
