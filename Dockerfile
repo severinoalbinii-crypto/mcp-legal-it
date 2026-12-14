@@ -9,6 +9,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY pyproject.toml .
 RUN pip install --no-cache-dir .
 
+# Isolated BDU reader for the public JavaScript search form.
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/bdu-browsers
+RUN groupadd --system bdu && useradd --system -g bdu -M bdu && \
+    pip install --no-cache-dir "playwright>=1.50,<2" && \
+    python -m playwright install --with-deps --only-shell chromium && \
+    chmod -R a+rX /opt/bdu-browsers && rm -rf /var/lib/apt/lists/*
+
 # Replicate plugin/server structure expected by run_server.py
 COPY plugin/server/src/ plugin/server/src/
 COPY plugin/server/run_server.py plugin/server/run_server.py
