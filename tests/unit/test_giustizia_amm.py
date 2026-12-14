@@ -30,6 +30,7 @@ from src.lib.giustizia_amm.client import (
     _is_error_page,
     _parse_results,
     _parse_total,
+    _parse_xml_meta,
     _parse_xml_text,
     _resolve_schema,
     _SEARCH_PATH,
@@ -210,6 +211,23 @@ _MDP_404_PAGE = b"""<!DOCTYPE html>
 <body><div class="container"><h1>404</h1><p>La pagina che stai cercando non esiste.</p></div></body></html>
 """
 
+
+_MDP_HTML_DOCUMENT = b"""<!DOCTYPE html>
+<html><head><title>202619663_01.pdf</title></head><body>
+<main><article>
+<p class="date">Pubblicato il 14/12/2026</p>
+<p class="registry"><b>N. 19663 /2026 REG.PROV.COLL.</b></p>
+<p class="registry"><b>N. 03204/2024 REG.RIC.</b></p>
+<figure><img src="data:image/png;base64,not-real-image-data"></figure>
+<h1>REPUBBLICA ITALIANA</h1>
+<h1>IN NOME DEL POPOLO ITALIANO</h1>
+<p>Il Tribunale Amministrativo Regionale per il Lazio</p>
+<h1>SENTENZA</h1>
+<p>Ritenuto e considerato in fatto e diritto quanto segue.</p>
+<h2>FATTO</h2><p>La ricorrente ha partecipato a una procedura di gara pubblica.</p>
+<h2>P.Q.M.</h2><p>Il Tribunale respinge il ricorso.</p>
+</article></main></body></html>
+"""
 
 # ---------------------------------------------------------------------------
 # Helper
@@ -487,6 +505,9 @@ class TestIsErrorPage:
     def test_real_xml_is_not_an_error_page(self):
         assert _is_error_page(_MDP_XML) is False
 
+    def test_current_html_judgment_is_not_an_error_page(self):
+        assert _is_error_page(_MDP_HTML_DOCUMENT) is False
+
 
 # ---------------------------------------------------------------------------
 # Tests: _parse_xml_text
@@ -524,6 +545,21 @@ class TestParseXmlText:
     def test_empty_sections_return_strings(self):
         title, body = _parse_xml_text(_MDP_XML_EMPTY_SECTIONS)
         assert isinstance(title, str) and isinstance(body, str)
+
+    def test_extracts_current_html_judgment_text_without_inline_image_data(self):
+        title, body = _parse_xml_text(_MDP_HTML_DOCUMENT)
+        assert title == "SENTENZA n. 19663/2026"
+        assert "La ricorrente ha partecipato a una procedura di gara pubblica." in body
+        assert "DISPOSITIVO" in body
+        assert "Il Tribunale respinge il ricorso." in body
+        assert "not-real-image-data" not in body
+
+    def test_extracts_current_html_judgment_metadata(self):
+        assert _parse_xml_meta(_MDP_HTML_DOCUMENT) == {
+            "data_pubblicazione": "14/12/2026",
+            "numero": "19663/2026",
+            "tipologia": "SENTENZA",
+        }
 
     def test_invalid_xml_fallback(self):
         title, body = _parse_xml_text(b"<not valid xml <<>>")
