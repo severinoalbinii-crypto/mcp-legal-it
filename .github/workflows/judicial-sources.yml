@@ -1,0 +1,38 @@
+name: Judicial sources live checks
+on:
+  push:
+    branches: [fix/cerdef-italgiure-20261214]
+    paths: ['.github/workflows/judicial-sources.yml','plugin/server/src/lib/cerdef/client.py','plugin/server/src/lib/italgiure/client.py']
+permissions:
+  contents: read
+jobs:
+  sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install httpx beautifulsoup4 lxml
+      - name: Check official Italian judicial source availability with validated TLS
+        run: |
+          python - <<'PY'
+          import httpx,concurrent.futures
+          def check(url):
+              try:
+                  r=httpx.get(url,timeout=25,follow_redirects=True)
+                  print(url, r.status_code,r.url.host, len(r.content),flush=True)
+                  return r.is_success
+              except httpx.HTTPError as e:
+                  print(url,type(e).__name__,str(e)[:200],flush=True)
+                  return False
+          with concurrent.futures.ThreadPoolExecutor(3) as pool:
+              old,new,cass=pool.map(check,[
+                  'https://def.finanze.it/DocTribFrontend/callRicAvanzataGiurisprudenza.do',
+                  'https://def.giustiziatributaria.gov.it/DocTribFrontend/callRicAvanzataGiurisprudenza.do',
+                  'https://www.italgiure.giustizia.it/sncass/'])
+          assert (old or new) and cass
+          PY
