@@ -616,6 +616,9 @@ def _parse_xml_text(xml_bytes: bytes) -> tuple[str, str]:
     except ElementTree.ParseError:
         title, body, _ = _parse_html_document(xml_bytes)
         return (title, body)
+    if root.tag.rsplit("}", 1)[-1].lower() != "ga":
+        title, body, _ = _parse_html_document(xml_bytes)
+        return (title, body)
 
     parts: list[str] = []
     title = ""
@@ -664,6 +667,9 @@ def _parse_xml_meta(xml_bytes: bytes) -> dict[str, str]:
     try:
         root = ElementTree.fromstring(xml_bytes)
     except ElementTree.ParseError:
+        _, _, meta = _parse_html_document(xml_bytes)
+        return meta
+    if root.tag.rsplit("}", 1)[-1].lower() != "ga":
         _, _, meta = _parse_html_document(xml_bytes)
         return meta
 
