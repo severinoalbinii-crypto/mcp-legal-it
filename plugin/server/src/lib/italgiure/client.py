@@ -8,10 +8,14 @@ Collections: snciv (civile), snpen (penale) — filtered via kind field in query
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
+import socket
+import ssl
 import urllib.parse
 
+import certifi
 import httpx
 
 from src.lib._http import retry_request
@@ -187,6 +191,45 @@ def _first(val) -> str:
 
 
 _LOG = logging.getLogger(__name__)
+_PROBE_TASK: asyncio.Task[None] | None = None
+
+
+async def _probe_italgiure_connection() -> None:
+    """Temporary diagnostic, run once per process after a homepage timeout."""
+    host = "www.italgiure.giustizia.it"
+    loop = asyncio.get_running_loop()
+    try:
+        addresses = await asyncio.wait_for(
+            loop.getaddrinfo(host, 443, type=socket.SOCK_STREAM), timeout=5
+        )
+    except (OSError, TimeoutError) as exc:
+        _LOG.warning("Italgiure probe phase=dns error=%s errno=%s",
+                     type(exc).__name__, getattr(exc, "errno", None))
+        return
+    _LOG.warning("Italgiure probe phase=dns result=ok addresses=%s", len(addresses))
+
+    context = judicial_tls(host)
+    if context is True:
+        context = ssl.create_default_context(cafile=certifi.where())
+    for family, socktype, proto, _, address in dict.fromkeys(addresses[:4]):
+        phase = "tcp"
+        try:
+            with socket.socket(family, socktype, proto) as sock:
+                sock.setblocking(False)
+                await asyncio.wait_for(loop.sock_connect(sock, address), timeout=5)
+                _LOG.warning("Italgiure probe phase=tcp family=%s result=ok", family.name)
+                phase = "tls"
+                _, writer = await asyncio.wait_for(
+                    asyncio.open_connection(sock=sock, ssl=context, server_hostname=host),
+                    timeout=5,
+                )
+                writer.close()
+                _LOG.warning("Italgiure probe phase=tls family=%s result=ok", family.name)
+                return
+        except (OSError, TimeoutError) as exc:
+            _LOG.warning("Italgiure probe phase=%s family=%s error=%s errno=%s verify_code=%s",
+                         phase, family.name, type(exc).__name__,
+                         getattr(exc, "errno", None), getattr(exc, "verify_code", None))
 
 
 async def _italgiure_request(
@@ -195,6 +238,9 @@ async def _italgiure_request(
     try:
         return await retry_request(client, method, url, **kwargs)
     except httpx.HTTPError as exc:
+        global _PROBE_TASK
+        if phase == "homepage" and isinstance(exc, httpx.ConnectTimeout) and _PROBE_TASK is None:
+            _PROBE_TASK = asyncio.create_task(_probe_italgiure_connection())
         status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
         cause = exc
         while cause.__cause__ is not None:
