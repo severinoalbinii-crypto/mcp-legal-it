@@ -44,9 +44,10 @@ def consult(data):
 try:
     result = consult({"query": "danno erariale", "archive": "Tutte le banche dati", "limit": 1})
     print("BDU lookup", result.get("error") or len(result["results"]), flush=True)
-    if result.get("results"):
-        doc = consult({"url": result["results"][0]["url"]})
-        print("BDU document", doc.get("error") or len(doc["text"]), flush=True)
+    url = (result["results"][0]["url"] if result.get("results") else
+           "https://banchedati.corteconti.it/documentDetail/LOMBARDIA/SENTENZA/125/2013")
+    doc = consult({"url": url})
+    print("BDU document", doc.get("error") or len(doc["text"]), flush=True)
 except (ValueError, subprocess.SubprocessError) as exc:
     print("BDU check failed", type(exc).__name__)
 PY
