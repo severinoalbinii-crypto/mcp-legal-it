@@ -516,8 +516,8 @@ def _is_error_page(content: bytes) -> bool:
         return False
     return (
         "pagina non trovata" in head
-        or bool(re.search(r"<title[^>]*>[^<]*\\b404\\b", head))
-        or bool(re.search(r"<h1[^>]*>\\s*404\\s*</h1>", head))
+        or bool(re.search(r"<title[^>]*>[^<]*\b404\b", head))
+        or bool(re.search(r"<h1[^>]*>\s*404\s*</h1>", head))
         or "page not found" in head
     )
 
@@ -556,12 +556,12 @@ def _parse_html_document(html_bytes: bytes) -> tuple[str, str, dict[str, str]]:
     all_text = " ".join(value for _, value in blocks)
     meta: dict[str, str] = {}
 
-    date_match = re.search(r"Pubblicato il\\s+(\\d{2}/\\d{2}/\\d{4})", all_text, re.IGNORECASE)
+    date_match = re.search(r"Pubblicato il\s+(\d{2}/\d{2}/\d{4})", all_text, re.IGNORECASE)
     if date_match:
         meta["data_pubblicazione"] = date_match.group(1)
 
     number_match = re.search(
-        r"N\\.\\s*(\\d+)\\s*/\\s*(\\d{4})\\s+REG\\.PROV\\.COLL\\.",
+        r"N\.\s*(\d+)\s*/\s*(\d{4})\s+REG\.PROV\.COLL\.",
         all_text,
         re.IGNORECASE,
     )
@@ -570,7 +570,7 @@ def _parse_html_document(html_bytes: bytes) -> tuple[str, str, dict[str, str]]:
 
     type_names = ("SENTENZA BREVE", "SENTENZA SEMPLIFICATA", "SENTENZA", "ORDINANZA", "DECRETO", "PARERE")
     for _, value in blocks:
-        normalized = re.sub(r"\\s+", " ", value).strip().upper()
+        normalized = re.sub(r"\s+", " ", value).strip().upper()
         if normalized in type_names:
             meta["tipologia"] = normalized
             break
@@ -582,21 +582,21 @@ def _parse_html_document(html_bytes: bytes) -> tuple[str, str, dict[str, str]]:
     operative_index = next(
         (
             index for index, (_, value) in enumerate(blocks)
-            if re.search(r"P\\.\\s*Q\\.\\s*M\\.?|per questi motivi", value, re.IGNORECASE)
+            if re.search(r"P\.\s*Q\.\s*M\.?|per questi motivi", value, re.IGNORECASE)
         ),
         None,
     )
     if operative_index is None:
-        body = "MOTIVAZIONE\\n\\n" + "\\n\\n".join(value for _, value in blocks)
+        body = "MOTIVAZIONE\n\n" + "\n\n".join(value for _, value in blocks)
     else:
-        motivation = "\\n\\n".join(value for _, value in blocks[:operative_index]).strip()
-        dispositivo = "\\n\\n".join(value for _, value in blocks[operative_index:]).strip()
+        motivation = "\n\n".join(value for _, value in blocks[:operative_index]).strip()
+        dispositivo = "\n\n".join(value for _, value in blocks[operative_index:]).strip()
         parts = []
         if motivation:
-            parts.append(f"MOTIVAZIONE\\n\\n{motivation}")
+            parts.append(f"MOTIVAZIONE\n\n{motivation}")
         if dispositivo:
-            parts.append(f"DISPOSITIVO\\n\\n{dispositivo}")
-        body = "\\n\\n".join(parts)
+            parts.append(f"DISPOSITIVO\n\n{dispositivo}")
+        body = "\n\n".join(parts)
 
     return title, body, meta
 
@@ -628,7 +628,7 @@ def _parse_xml_text(xml_bytes: bytes) -> tuple[str, str]:
                 header_parts.append(text)
         if header_parts:
             title = header_parts[0]
-            parts.append("\\n\\n".join(header_parts))
+            parts.append("\n\n".join(header_parts))
 
     for name in _BODY_SECTIONS:
         section = root.find(f".//{name}")
@@ -638,9 +638,9 @@ def _parse_xml_text(xml_bytes: bytes) -> tuple[str, str]:
         if not text:
             continue
         heading = "DISPOSITIVO" if name == "dispositivo" else "MOTIVAZIONE"
-        parts.append(f"{heading}\\n\\n{text}")
+        parts.append(f"{heading}\n\n{text}")
 
-    body_text = "\\n\\n".join(parts) if parts else ""
+    body_text = "\n\n".join(parts) if parts else ""
 
     if not title:
         meta = root.find(".//meta")
