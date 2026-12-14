@@ -510,19 +510,15 @@ def _parse_results(html: str) -> list[ProvvedimentoResult]:
 
 
 def _is_error_page(content: bytes) -> bool:
-    """True when mdp answered 200 with an HTML error page instead of the XML.
-
-    A stale document URL does NOT return a 404 status — it returns a styled
-    "404 - Pagina non trovata" HTML body, which would otherwise be parsed into
-    plausible-looking garbage.
-    """
-    head = content[:2048].decode("utf-8", errors="replace").lower()
+    """Recognize the portal's explicit 404 page without rejecting valid HTML judgments."""
+    head = content[:4096].decode("utf-8", errors="replace").lower()
     if "<?xml" in head or "<ga" in head:
         return False
     return (
         "pagina non trovata" in head
-        or "<!doctype html" in head
-        or "404" in head
+        or bool(re.search(r"<title[^>]*>[^<]*\b404\b", head))
+        or bool(re.search(r"<h1[^>]*>\s*404\s*</h1>", head))
+        or "page not found" in head
     )
 
 
@@ -540,19 +536,81 @@ def _element_text(element) -> str:
     return " ".join(t.strip() for t in element.itertext() if t and t.strip())
 
 
-def _parse_xml_text(xml_bytes: bytes) -> tuple[str, str]:
-    """Parse XML <GA> from mdp subdomain. Returns (title, body_text).
+def _parse_html_document(html_bytes: bytes) -> tuple[str, str, dict[str, str]]:
+    """Extract readable judgment text and citation metadata from the portal HTML view."""
+    soup = BeautifulSoup(html_bytes, "lxml")
+    article = soup.select_one("main article") or soup.find("article")
+    if article is None:
+        return ("", "", {})
 
-    A PDF or an error page yields ("", ""): there is no text to read.
-    """
+    blocks: list[tuple[str, str]] = []
+    for element in article.find_all(["h1", "h2", "h3", "h4", "p", "li"]):
+        if element.find_parent(["figure", "script", "style"]):
+            continue
+        value = " ".join(element.stripped_strings)
+        if value:
+            blocks.append((element.name, value))
+    if not blocks:
+        return ("", "", {})
+
+    all_text = " ".join(value for _, value in blocks)
+    meta: dict[str, str] = {}
+
+    date_match = re.search(r"Pubblicato il\s+(\d{2}/\d{2}/\d{4})", all_text, re.IGNORECASE)
+    if date_match:
+        meta["data_pubblicazione"] = date_match.group(1)
+
+    number_match = re.search(
+        r"N\.\s*(\d+)\s*/\s*(\d{4})\s+REG\.PROV\.COLL\.",
+        all_text,
+        re.IGNORECASE,
+    )
+    if number_match:
+        meta["numero"] = f"{int(number_match.group(1))}/{number_match.group(2)}"
+
+    type_names = ("SENTENZA BREVE", "SENTENZA SEMPLIFICATA", "SENTENZA", "ORDINANZA", "DECRETO", "PARERE")
+    for _, value in blocks:
+        normalized = re.sub(r"\s+", " ", value).strip().upper()
+        if normalized in type_names:
+            meta["tipologia"] = normalized
+            break
+
+    number = meta.get("numero", "")
+    typology = meta.get("tipologia", "")
+    title = f"{typology} n. {number}" if typology and number else typology or "Provvedimento"
+
+    operative_index = next(
+        (
+            index for index, (_, value) in enumerate(blocks)
+            if re.search(r"P\.\s*Q\.\s*M\.?|per questi motivi", value, re.IGNORECASE)
+        ),
+        None,
+    )
+    if operative_index is None:
+        body = "MOTIVAZIONE\n\n" + "\n\n".join(value for _, value in blocks)
+    else:
+        motivation = "\n\n".join(value for _, value in blocks[:operative_index]).strip()
+        dispositivo = "\n\n".join(value for _, value in blocks[operative_index:]).strip()
+        parts = []
+        if motivation:
+            parts.append(f"MOTIVAZIONE\n\n{motivation}")
+        if dispositivo:
+            parts.append(f"DISPOSITIVO\n\n{dispositivo}")
+        body = "\n\n".join(parts)
+
+    return title, body, meta
+
+
+def _parse_xml_text(xml_bytes: bytes) -> tuple[str, str]:
+    """Parse XML or the portal's HTML view. Error pages and bare PDFs yield no text."""
     if is_pdf(xml_bytes) or _is_error_page(xml_bytes):
         return ("", "")
 
     try:
         root = ElementTree.fromstring(xml_bytes)
     except ElementTree.ParseError:
-        text = xml_bytes.decode("utf-8", errors="replace")
-        return ("Provvedimento", re.sub(r"<[^>]+>", " ", text).strip())
+        title, body, _ = _parse_html_document(xml_bytes)
+        return (title, body)
 
     parts: list[str] = []
     title = ""
@@ -595,19 +653,15 @@ def _parse_xml_text(xml_bytes: bytes) -> tuple[str, str]:
 
 
 def _parse_xml_meta(xml_bytes: bytes) -> dict[str, str]:
-    """Citation data of the official XML: type, number as cited, date of publication.
-
-    `<dataPubblicazione>` is the date of the deposit in the segreteria (art. 89
-    c.p.a.: the segretario writes it at the foot of the sentence), the date a
-    provvedimento is cited by. `<fascicolo anno n>` is the number as cited
-    ("n. 17/2021"). Keys are absent when the XML lacks them.
-    """
+    """Citation data from the official XML or the portal's HTML judgment view."""
     if is_pdf(xml_bytes) or _is_error_page(xml_bytes):
         return {}
     try:
         root = ElementTree.fromstring(xml_bytes)
     except ElementTree.ParseError:
-        return {}
+        _, _, meta = _parse_html_document(xml_bytes)
+        return meta
+
     meta: dict[str, str] = {}
     tipologia = (root.findtext(".//tipologia") or "").strip()
     if tipologia:
