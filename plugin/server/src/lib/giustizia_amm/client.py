@@ -343,6 +343,18 @@ def _build_action_url(portlet: str, p_auth: str = "") -> str:
     return f"{_BASE_SEARCH}{_SEARCH_PATH}?{urlencode(params)}"
 
 
+def _extract_form_hidden_fields(html: str, portlet: str) -> dict[str, str]:
+    """Preserve hidden state fields declared by the current portal form."""
+    soup = BeautifulSoup(html, "lxml")
+    form = soup.find("form", id=f"_{portlet}_provvedimentiForm")
+    if form is None:
+        return {}
+    return {
+        field["name"]: field.get("value", "")
+        for field in form.find_all("input", attrs={"type": "hidden", "name": True})
+    }
+
+
 def _build_search_params(
     portlet: str,
     query: str = "",
@@ -350,10 +362,12 @@ def _build_search_params(
     sede: str = "",
     numero: str = "",
     page_size: int = 20,
+    form_hidden_fields: dict[str, str] | None = None,
 ) -> dict:
-    """Build the POST body. Every field the form declares must be present."""
+    """Build the POST body using current form state and search fields."""
     prefix = f"_{portlet}_"
-    return {
+    params = dict(form_hidden_fields or {})
+    params.update({
         f"{prefix}searchtextProvvedimenti": query,
         f"{prefix}searchAllWords": "",
         f"{prefix}searchAnyWords": "",
@@ -362,14 +376,14 @@ def _build_search_params(
         f"{prefix}pageSize": str(page_size),
         f"{prefix}TipoProvvedimentoItem": tipo,
         f"{prefix}sedeProvvedimenti": sede,
-        f"{prefix}searchModeRadio": "provv",
+        f"{prefix}searchMode": "provv",
         f"{prefix}DataYearItem": "",
         f"{prefix}numeroProvvedimenti": numero,
         f"{prefix}DataNrgItem": "",
         f"{prefix}numeroNrg": "",
-        f"{prefix}isAdvancedSearch": "false",
-        f"{prefix}asSearchMode": "provv",
-    }
+        f"{prefix}findBtn": "true",
+    })
+    return params
 
 
 def build_document_url(sede: str, nrg: str, nome_file: str) -> str:
@@ -730,6 +744,7 @@ class GASession:
         self._client: httpx.AsyncClient | None = None
         self._p_auth: str = ""
         self._action: str = ""
+        self._form_hidden_fields: dict[str, str] = {}
         self.portlet_id: str = _PORTLET
 
     async def __aenter__(self) -> "GASession":
@@ -742,6 +757,7 @@ class GASession:
         html = resp.text
         self.portlet_id = _extract_portlet_id(html)
         self._p_auth = _extract_p_auth(html)
+        self._form_hidden_fields = _extract_form_hidden_fields(html, self.portlet_id)
         # The form action already carries p_p_id, lifecycle and p_auth — reuse it
         # verbatim so a future rename of any of those keeps working.
         self._action = _extract_form_action(html) or _build_action_url(
@@ -805,6 +821,7 @@ async def search_provvedimenti_page(
             sede=sede_val,
             numero=numero_val,
             page_size=rows,
+            form_hidden_fields=session._form_hidden_fields,
         )
         html = await session.search(params)
 
