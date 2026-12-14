@@ -20,9 +20,11 @@ from src.lib.giustizia_amm.client import (
     SEDI,
     TIPI_PROVVEDIMENTO,
     ProvvedimentoResult,
+    _build_action_url,
     _build_search_params,
     _compose_numero,
     _extract_form_action,
+    _extract_form_hidden_fields,
     _extract_p_auth,
     _extract_portlet_id,
     _is_error_page,
@@ -53,7 +55,7 @@ _PORTLET = "decisioni_pareri_web_DecisioniPareriWebPortlet_INSTANCE_XKc17mrB8J10
 _ACTION = (
     "https://www.giustizia-amministrativa.it/web/guest/dcsnprr"
     f"?p_p_id={_PORTLET}&p_p_lifecycle=1&p_p_state=normal&p_p_mode=view"
-    f"&_{_PORTLET}_javax.portlet.action=search&p_auth=6O8im78W"
+    f"&_{_PORTLET}_jakarta.portlet.action=search&p_auth=6O8im78W"
 )
 
 # The real search page: the portlet id and p_auth live only in the form action.
@@ -227,11 +229,38 @@ class TestExtractPortletId:
 
 
 class TestExtractFormAction:
-    def test_extracts_absolute_action_url(self):
+    def test_extracts_absolute_jakarta_action_url(self):
         assert _extract_form_action(_SEARCH_PAGE_HTML) == _ACTION
+        assert "jakarta.portlet.action=search" in _extract_form_action(_SEARCH_PAGE_HTML)
+
+    def test_extracts_legacy_javax_action_url(self):
+        legacy_html = _SEARCH_PAGE_HTML.replace("jakarta.portlet.action", "javax.portlet.action")
+        assert "javax.portlet.action=search" in _extract_form_action(legacy_html)
 
     def test_returns_empty_when_no_form(self):
         assert _extract_form_action("<html></html>") == ""
+
+
+class TestBuildActionUrl:
+    def test_fallback_uses_current_jakarta_action_parameter(self):
+        action = _build_action_url(_PORTLET, "token")
+        assert f"_{_PORTLET}_jakarta.portlet.action=search" in action
+        assert "javax.portlet.action" not in action
+
+
+class TestExtractFormHiddenFields:
+    def test_extracts_current_form_hidden_values(self):
+        html = f"""<form id="_{_PORTLET}_provvedimentiForm">
+        <input type="hidden" name="_{_PORTLET}_isAdvancedSearch" value="server-default">
+        <input type="hidden" name="_{_PORTLET}_asSearchMode" value="">
+        </form>"""
+        assert _extract_form_hidden_fields(html, _PORTLET) == {
+            f"_{_PORTLET}_isAdvancedSearch": "server-default",
+            f"_{_PORTLET}_asSearchMode": "",
+        }
+
+    def test_returns_empty_without_matching_form(self):
+        assert _extract_form_hidden_fields("<form></form>", _PORTLET) == {}
 
 
 class TestExtractPAuth:
@@ -274,10 +303,25 @@ class TestBuildSearchParams:
         params = _build_search_params(_PORTLET, numero="202301234")
         assert params[f"_{_PORTLET}_numeroProvvedimenti"] == "202301234"
 
-    def test_mandatory_mode_fields_always_present(self):
+    def test_current_form_mode_and_submit_fields_are_present(self):
         params = _build_search_params(_PORTLET)
-        assert params[f"_{_PORTLET}_searchModeRadio"] == "provv"
-        assert params[f"_{_PORTLET}_isAdvancedSearch"] == "false"
+        assert params[f"_{_PORTLET}_searchMode"] == "provv"
+        assert params[f"_{_PORTLET}_findBtn"] == "true"
+        assert f"_{_PORTLET}_searchModeRadio" not in params
+        assert f"_{_PORTLET}_isAdvancedSearch" not in params
+
+    def test_live_hidden_defaults_are_preserved(self):
+        params = _build_search_params(
+            _PORTLET,
+            query="appalto",
+            form_hidden_fields={
+                f"_{_PORTLET}_isAdvancedSearch": "server-default",
+                f"_{_PORTLET}_asSearchMode": "",
+            },
+        )
+        assert params[f"_{_PORTLET}_searchtextProvvedimenti"] == "appalto"
+        assert params[f"_{_PORTLET}_isAdvancedSearch"] == "server-default"
+        assert params[f"_{_PORTLET}_asSearchMode"] == ""
 
     def test_all_keys_are_portlet_scoped(self):
         params = _build_search_params(_PORTLET, query="x")
@@ -541,6 +585,7 @@ def _patch_session(search_html=_SEARCH_HTML, doc_bytes=_MDP_XML):
     session.search = AsyncMock(return_value=search_html)
     session.fetch_text = AsyncMock(return_value=doc_bytes)
     session.portlet_id = _PORTLET
+    session._form_hidden_fields = {}
     session.__aenter__ = AsyncMock(return_value=session)
     session.__aexit__ = AsyncMock(return_value=None)
     return patch("src.lib.giustizia_amm.client.GASession", return_value=session)
@@ -1034,7 +1079,7 @@ class TestLeggiPdfOnly:
 async def test_live_search_returns_results():
     from src.lib.giustizia_amm.client import search_provvedimenti
 
-    docs = await search_provvedimenti(query="appalto pubblico esclusione", rows=10)
+    docs = await search_provvedimenti(query="appalto", rows=10)
     assert docs, "il portale non ha restituito provvedimenti"
     doc = docs[0]
     assert doc.sede and doc.nrg and doc.nome_file
