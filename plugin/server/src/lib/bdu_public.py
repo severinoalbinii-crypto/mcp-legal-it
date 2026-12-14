@@ -53,13 +53,15 @@ def read_detail(tab, url):
 
 def search(tab, request):
     field = tab.get_by_role("textbox", name="Inserire un testo per la ricerca")
+    tab.get_by_text("Provvedimenti della Corte dei conti", exact=True).wait_for()
+    tab.wait_for_function(r"() => /[1-9][0-9.]*\s+documenti Giurisdizione/i.test(document.body.innerText)")
     field.wait_for()
     if request["archive"] != "Tutte le banche dati":
         tab.get_by_text("Tutte le banche dati", exact=True).click()
         tab.get_by_role("option", name=request["archive"], exact=True).click()
     field.fill(request["query"])
-    field.press("Enter")
-    tab.wait_for_url(HOME + "searchResults")
+    tab.locator("#buttonSearch").click()
+    tab.wait_for_url(HOME + "searchResults", wait_until="commit")
     rows = tab.locator(ROW)
     rows.first.wait_for()
     counts = next((title for title in tab.get_by_role("heading").all_inner_texts()
@@ -112,7 +114,8 @@ def run(request):
             if url == HOME:
                 return search(tab, request)
             return read_detail(tab, url)
-        except BrowserTimeout:
+        except BrowserTimeout as timeout:
+            print("BDU wait", str(timeout).splitlines()[0][:70], file=sys.stderr)
             check_access(tab)
             if tab.url == HOME:
                 phase = "apertura modulo" if not tab.get_by_role("textbox").count() else "invio ricerca"
