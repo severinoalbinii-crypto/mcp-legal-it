@@ -435,33 +435,36 @@ def _estremi(doc: "ProvvedimentoResult") -> str:
 
 
 def _parse_results(html: str) -> list[ProvvedimentoResult]:
-    """Parse search results HTML into ProvvedimentoResult list.
-
-    Each hit is an <article class="ricerca--item"> whose identifying data lives
-    on an inner <a data-sede data-nrg href=...>. The pagination footer shares
-    that class but has no such link, so requiring it also skips the footer.
-    """
+    """Parse both legacy article results and the portal's current service cards."""
     soup = BeautifulSoup(html, "lxml")
+    containers = list(soup.find_all("article", class_="ricerca--item"))
+    containers.extend(soup.find_all("div", class_="service-card"))
     results = []
 
-    for article in soup.find_all("article", class_="ricerca--item"):
-        link = article.find("a", attrs={"data-sede": True})
+    for container in containers:
+        # Legacy results carry schema/NRG on the document link. Current cards
+        # put those values in the URL query string instead.
+        links = container.find_all("a", href=True)
+        link = next(
+            (
+                candidate for candidate in links
+                if candidate.get("data-sede")
+                or "nomeFile" in urlparse(candidate.get("href", "")).query
+            ),
+            None,
+        )
         if link is None:
-            continue
-
-        schema = (link.get("data-sede") or "").strip()
-        nrg = (link.get("data-nrg") or "").strip()
-        if not schema:
             continue
 
         href = link.get("href", "") or ""
         qs = parse_qs(urlparse(href).query)
+        schema = (link.get("data-sede") or (qs.get("schema") or [""])[0]).strip()
+        nrg = (link.get("data-nrg") or (qs.get("nrg") or [""])[0]).strip()
         nome_file = (qs.get("nomeFile") or [""])[0]
-        if not nrg:
-            nrg = (qs.get("nrg") or [""])[0]
+        if not schema:
+            continue
 
-        text = " ".join(article.stripped_strings)
-
+        text = " ".join(container.stripped_strings)
         numero = ""
         m = _RE_NUMERO.search(text)
         if m:
@@ -482,9 +485,11 @@ def _parse_results(html: str) -> list[ProvvedimentoResult]:
         if m:
             ecli = m.group(0)
 
-        snippet_el = article.find(class_="snippet")
+        snippet_el = (
+            container.find(class_="mdp-provvedimento-card__snippet")
+            or container.find(class_="snippet")
+        )
         oggetto = " ".join(snippet_el.stripped_strings) if snippet_el else ""
-
         anno = numero[:4] if len(numero) >= 8 and numero[:4].isdigit() else ""
 
         results.append(ProvvedimentoResult(
