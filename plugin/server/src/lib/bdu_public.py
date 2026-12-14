@@ -21,13 +21,15 @@ class Unavailable(Exception):
 
 def restrict(route):
     url = urlsplit(route.request.url)
-    if (url.scheme == "https" and url.netloc == "banchedati.corteconti.it"
-            and route.request.resource_type not in {"image", "font", "media"}):
+    resource = route.request.resource_type
+    portal = url.netloc == "banchedati.corteconti.it" and resource not in {
+        "image", "font", "media"
+    }
+    # The public BDU page loads search results and document data from this origin.
+    data = url.netloc == "corteconti-iit.almawave.cloud" and resource in {"xhr", "fetch"}
+    if url.scheme == "https" and (portal or data):
         route.continue_()
     else:
-        if route.request.resource_type in {"script", "xhr", "fetch"} and url.hostname:
-            print("BDU restricted dependency", route.request.resource_type,
-                  url.hostname, file=sys.stderr)
         route.abort()
 
 
