@@ -20,6 +20,7 @@ from src.lib.giustizia_amm.client import (
     SEDI,
     TIPI_PROVVEDIMENTO,
     ProvvedimentoResult,
+    _build_action_url,
     _build_search_params,
     _compose_numero,
     _extract_form_action,
@@ -53,7 +54,7 @@ _PORTLET = "decisioni_pareri_web_DecisioniPareriWebPortlet_INSTANCE_XKc17mrB8J10
 _ACTION = (
     "https://www.giustizia-amministrativa.it/web/guest/dcsnprr"
     f"?p_p_id={_PORTLET}&p_p_lifecycle=1&p_p_state=normal&p_p_mode=view"
-    f"&_{_PORTLET}_javax.portlet.action=search&p_auth=6O8im78W"
+    f"&_{_PORTLET}_jakarta.portlet.action=search&p_auth=6O8im78W"
 )
 
 # The real search page: the portlet id and p_auth live only in the form action.
@@ -227,11 +228,23 @@ class TestExtractPortletId:
 
 
 class TestExtractFormAction:
-    def test_extracts_absolute_action_url(self):
+    def test_extracts_absolute_jakarta_action_url(self):
         assert _extract_form_action(_SEARCH_PAGE_HTML) == _ACTION
+        assert "jakarta.portlet.action=search" in _extract_form_action(_SEARCH_PAGE_HTML)
+
+    def test_extracts_legacy_javax_action_url(self):
+        legacy_html = _SEARCH_PAGE_HTML.replace("jakarta.portlet.action", "javax.portlet.action")
+        assert "javax.portlet.action=search" in _extract_form_action(legacy_html)
 
     def test_returns_empty_when_no_form(self):
         assert _extract_form_action("<html></html>") == ""
+
+
+class TestBuildActionUrl:
+    def test_fallback_uses_current_jakarta_action_parameter(self):
+        action = _build_action_url(_PORTLET, "token")
+        assert f"_{_PORTLET}_jakarta.portlet.action=search" in action
+        assert "javax.portlet.action" not in action
 
 
 class TestExtractPAuth:
