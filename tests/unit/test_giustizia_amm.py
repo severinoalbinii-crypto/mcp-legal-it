@@ -585,6 +585,7 @@ def _patch_session(search_html=_SEARCH_HTML, doc_bytes=_MDP_XML):
     session.search = AsyncMock(return_value=search_html)
     session.fetch_text = AsyncMock(return_value=doc_bytes)
     session.portlet_id = _PORTLET
+    session._form_hidden_fields = {}
     session.__aenter__ = AsyncMock(return_value=session)
     session.__aexit__ = AsyncMock(return_value=None)
     return patch("src.lib.giustizia_amm.client.GASession", return_value=session)
