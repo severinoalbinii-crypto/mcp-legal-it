@@ -27,6 +27,11 @@ RUN pip install --no-cache-dir --target=/tmp/legal-check "pyOpenSSL>=25,<28" && 
     PYTHONPATH=/tmp/legal-check timeout 150 python -u plugin/server/check_sources.py && \
     rm -rf /tmp/legal-check
 
+# Check BDU availability separately; an upstream outage must not disable other sources.
+USER bdu
+RUN HOME=/tmp python -c "import json,subprocess,sys; request={'query':'danno erariale','archive':'Tutte le banche dati','limit':1}; run=lambda data:json.loads(subprocess.check_output([sys.executable,'-I','plugin/server/src/lib/bdu_public.py'],input=json.dumps(data).encode(),timeout=45)); result=run(request); print('BDU lookup',result.get('error') or len(result['results']),flush=True); doc=run({'url':result['results'][0]['url']}) if result.get('results') else {}; print('BDU document',doc.get('error') or len(doc.get('text','')),flush=True)"
+USER root
+
 ENV LEGAL_PROFILE=full
 ENV MCP_TRANSPORT=http
 ENV MCP_HOST=0.0.0.0
