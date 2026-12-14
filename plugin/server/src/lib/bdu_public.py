@@ -1,0 +1,118 @@
+"""Read the public Corte dei conti BDU via the rendered search form."""
+import json
+import re
+import sys
+from urllib.parse import urlsplit
+
+HOME = "https://banchedati.corteconti.it/"
+DETAIL = HOME + "documentDetail/"
+ROW = 'tr:has(button[title="Vai al dettaglio"])'
+
+
+def valid_detail(url: str) -> bool:
+    return bool(url.startswith(DETAIL) and re.fullmatch(
+        r"[\w-]+(?:/[\w-]+){2,6}", url[len(DETAIL):]
+    ))
+
+
+class Unavailable(Exception):
+    pass
+
+
+def restrict(route):
+    url = urlsplit(route.request.url)
+    if (url.scheme == "https" and url.netloc == "banchedati.corteconti.it"
+            and route.request.resource_type not in {"image", "font", "media"}):
+        route.continue_()
+    else:
+        route.abort()
+
+
+def check_access(tab):
+    if tab.title().lower() == "access denied":
+        raise Unavailable("Accesso negato dalla BDU.")
+
+
+def read_detail(tab, url):
+    if not valid_detail(url):
+        raise Unavailable("Link di dettaglio BDU non riconosciuto.")
+    content = tab.locator("#documentDetailDiv")
+    content.wait_for(state="visible")
+    tab.wait_for_function(
+        "() => document.querySelector('#documentDetailDiv')?.innerText.trim().length > 100"
+    )
+    if tab.url.rstrip("/") != url:
+        raise Unavailable("La BDU ha aperto una pagina diversa dal documento richiesto.")
+    return {"text": content.inner_text().strip(), "url": url}
+
+
+def search(tab, request):
+    field = tab.get_by_role("textbox", name="Inserire un testo per la ricerca")
+    field.wait_for()
+    if request["archive"] != "Tutte le banche dati":
+        tab.get_by_text("Tutte le banche dati", exact=True).click()
+        tab.get_by_role("option", name=request["archive"], exact=True).click()
+    field.fill(request["query"])
+    field.press("Enter")
+    tab.wait_for_url(HOME + "searchResults")
+    rows = tab.locator(ROW)
+    heading = tab.get_by_role("heading", name=re.compile("Provvedimenti:")).first
+    rows.first.wait_for()
+    counts = heading.inner_text().strip()
+    results = []
+    size = min(request["limit"], rows.count())
+    for index in range(size):
+        row = rows.nth(index)
+        cells = row.locator("td").all_inner_texts()
+        title = " | ".join(" ".join(v.split()) for v in cells[1:5] if v.strip())
+        if not title:
+            raise Unavailable("Metadati dei risultati BDU non leggibili.")
+        row.get_by_role("button", name="Vai al dettaglio").click()
+        tab.wait_for_url(DETAIL + "**")
+        url = tab.url.rstrip("/")
+        if not valid_detail(url):
+            raise Unavailable("Formato dei collegamenti BDU cambiato.")
+        results.append({"title": title, "url": url})
+        if len(results) >= size:
+            break
+        tab.get_by_role("link", name="Risultati ricerca testuale").click()
+        tab.wait_for_url(HOME + "searchResults")
+        rows.nth(index + 1).wait_for()
+    return {"count": counts, "results": results}
+
+
+def run(request):
+    from playwright.sync_api import sync_playwright, TimeoutError as BrowserTimeout
+
+    url = request.get("url", HOME)
+    if url != HOME and not valid_detail(url):
+        raise Unavailable("URL BDU non valido.")
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            tab = browser.new_page(service_workers="block", accept_downloads=False)
+            tab.context.route("**/*", restrict)
+            tab.set_default_timeout(12000)
+            response = tab.goto(url, wait_until="domcontentloaded")
+            if response is None or not response.ok:
+                status = response.status if response else "assente"
+                raise Unavailable(f"Risposta HTTP BDU: {status}.")
+            check_access(tab)
+            if url == HOME:
+                return search(tab, request)
+            return read_detail(tab, url)
+        except BrowserTimeout:
+            check_access(tab)
+            raise Unavailable("Tempo scaduto durante la consultazione della BDU.") from None
+        finally:
+            browser.close()
+
+
+if __name__ == "__main__":
+    try:
+        result = run(json.load(sys.stdin))
+    except Unavailable as exc:
+        result = {"error": str(exc)}
+    except Exception as exc:
+        result = {"error": "BDU non disponibile: " + type(exc).__name__}
+    print(json.dumps(result, ensure_ascii=False))

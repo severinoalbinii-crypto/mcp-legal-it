@@ -14,6 +14,7 @@ Regenerate with `python scripts/audit_tool_annotations.py --write`.
 
 TOOL_SOURCES: dict[str, tuple[str, ...]] = {
     "cerca_brocardi": ("brocardi",),
+    "cerca_corte_conti": ("corte_conti",),
     "cerca_ddl": ("parlamento_senato",),
     "cerca_delibere_consob": ("consob",),
     "cerca_gazzetta_ufficiale": ("gazzetta",),
@@ -43,6 +44,7 @@ TOOL_SOURCES: dict[str, tuple[str, ...]] = {
     "giurisprudenza_su_norma": ("italgiure",),
     "iter_ddl": ("parlamento_camera", "parlamento_senato"),
     "leggi_atto_gazzetta": ("gazzetta",),
+    "leggi_corte_conti": ("corte_conti",),
     "leggi_delibera_consob": ("consob",),
     "leggi_legge_regione_abruzzo": ("gazzetta",),
     "leggi_marchio": ("tmview",),

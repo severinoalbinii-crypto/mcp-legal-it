@@ -72,6 +72,7 @@ READ_ONLY: frozenset[str] = frozenset({
     "calcolo_superficie_commerciale", "calcolo_surroga_mutuo", "calcolo_taeg", "calcolo_tempo_trascorso",
     "calcolo_tfr", "calcolo_usufrutto", "calcolo_valore_catastale", "cedolare_secca", "cerca_codice_tributo",
     "cerca_ddl", "cerca_delibere_consob", "cerca_gazzetta_ufficiale", "cerca_giurisprudenza",
+    "cerca_corte_conti", "leggi_corte_conti",
     "cerca_giurisprudenza_amministrativa", "cerca_giurisprudenza_cgue", "cerca_giurisprudenza_tributaria",
     "cerca_giurisprudenza_unificata", "cerca_leggi_regione_abruzzo", "cerca_marchi", "cerca_provvedimenti_garante",
     "cerca_ufficio_giudiziario", "cerdef_leggi_provvedimento", "codice_fiscale", "codici_iscrizione_ruolo",
@@ -131,6 +132,7 @@ WRITES_FILES: frozenset[str] = frozenset({
 # Reaches an external service.
 OPEN_WORLD: frozenset[str] = frozenset({
     "cerca_brocardi", "cerca_ddl", "cerca_delibere_consob", "cerca_gazzetta_ufficiale", "cerca_giurisprudenza",
+    "cerca_corte_conti", "leggi_corte_conti",
     "cerca_giurisprudenza_amministrativa", "cerca_giurisprudenza_cgue", "cerca_giurisprudenza_tributaria",
     "cerca_giurisprudenza_unificata", "cerca_leggi_regione_abruzzo", "cerca_marchi", "cerca_pronuncia_costituzionale",
     "cerca_provvedimenti_garante", "cerdef_leggi_provvedimento", "cite_law", "ddl_su_norma",
@@ -159,6 +161,7 @@ CACHE_WRITES: frozenset[str] = frozenset({
 # `source_bindings.py`).
 ONLINE_SOURCES: frozenset[str] = frozenset({
     "cerca_brocardi", "cerca_ddl", "cerca_delibere_consob", "cerca_gazzetta_ufficiale", "cerca_giurisprudenza",
+    "cerca_corte_conti", "leggi_corte_conti",
     "cerca_giurisprudenza_amministrativa", "cerca_giurisprudenza_cgue", "cerca_giurisprudenza_tributaria",
     "cerca_giurisprudenza_unificata", "cerca_leggi_regione_abruzzo", "cerca_marchi", "cerca_pronuncia_costituzionale",
     "cerca_provvedimenti_garante", "cerdef_leggi_provvedimento", "cite_law", "ddl_su_norma",
