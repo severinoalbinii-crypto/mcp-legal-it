@@ -25,6 +25,9 @@ def restrict(route):
             and route.request.resource_type not in {"image", "font", "media"}):
         route.continue_()
     else:
+        if route.request.resource_type in {"script", "xhr", "fetch"} and url.hostname:
+            print("BDU restricted dependency", route.request.resource_type,
+                  url.hostname, file=sys.stderr)
         route.abort()
 
 
@@ -56,9 +59,9 @@ def search(tab, request):
     field.press("Enter")
     tab.wait_for_url(HOME + "searchResults")
     rows = tab.locator(ROW)
-    heading = tab.get_by_role("heading", name=re.compile("Provvedimenti:")).first
     rows.first.wait_for()
-    counts = heading.inner_text().strip()
+    counts = next((title for title in tab.get_by_role("heading").all_inner_texts()
+                   if title.strip().startswith("Provvedimenti:")), "Totale non disponibile")
     results = []
     size = min(request["limit"], rows.count())
     for index in range(size):
@@ -92,7 +95,13 @@ def run(request):
         try:
             tab = browser.new_page(service_workers="block", accept_downloads=False)
             tab.context.route("**/*", restrict)
-            tab.set_default_timeout(12000)
+            tab.set_default_timeout(18000)
+            tab.on("response", lambda r: print("BDU HTTP", r.request.resource_type,
+                   r.status, file=sys.stderr) if r.status >= 400 else None)
+            tab.on("pageerror", lambda e: print("BDU page error", e.name, file=sys.stderr))
+            tab.on("requestfailed", lambda r: print("BDU load error", r.resource_type,
+                   r.failure, file=sys.stderr) if r.resource_type in
+                   {"document", "script", "xhr", "fetch"} else None)
             response = tab.goto(url, wait_until="domcontentloaded")
             if response is None or not response.ok:
                 status = response.status if response else "assente"
@@ -103,7 +112,13 @@ def run(request):
             return read_detail(tab, url)
         except BrowserTimeout:
             check_access(tab)
-            raise Unavailable("Tempo scaduto durante la consultazione della BDU.") from None
+            if tab.url == HOME:
+                phase = "apertura modulo" if not tab.get_by_role("textbox").count() else "invio ricerca"
+            elif tab.url.startswith(DETAIL):
+                phase = "apertura testo"
+            else:
+                phase = "caricamento elenco"
+            raise Unavailable(f"Tempo scaduto BDU: {phase}.") from None
         finally:
             browser.close()
 
