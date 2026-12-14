@@ -25,6 +25,7 @@ ALLOWED_HOSTS: dict[str, str] = {
     "www.giustizia-amministrativa.it": "Giustizia amministrativa (TAR/CdS)",
     "mdp.giustizia-amministrativa.it": "Giustizia amministrativa — testi integrali",
     "dati.cortecostituzionale.it": "Corte costituzionale — open data",
+    "def.giustiziatributaria.gov.it": "CeRDEF — Giustizia Tributaria",
     "def.finanze.it": "CeRDEF — Ministero dell'economia e delle finanze",
     # --- Italian State: parliament ---
     "dati.senato.it": "Senato della Repubblica — open data (SPARQL)",
