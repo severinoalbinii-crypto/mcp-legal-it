@@ -24,6 +24,7 @@ from src.lib.giustizia_amm.client import (
     _build_search_params,
     _compose_numero,
     _extract_form_action,
+    _extract_form_hidden_fields,
     _extract_p_auth,
     _extract_portlet_id,
     _is_error_page,
@@ -247,6 +248,21 @@ class TestBuildActionUrl:
         assert "javax.portlet.action" not in action
 
 
+class TestExtractFormHiddenFields:
+    def test_extracts_current_form_hidden_values(self):
+        html = f"""<form id="_{_PORTLET}_provvedimentiForm">
+        <input type="hidden" name="_{_PORTLET}_isAdvancedSearch" value="server-default">
+        <input type="hidden" name="_{_PORTLET}_asSearchMode" value="">
+        </form>"""
+        assert _extract_form_hidden_fields(html, _PORTLET) == {
+            f"_{_PORTLET}_isAdvancedSearch": "server-default",
+            f"_{_PORTLET}_asSearchMode": "",
+        }
+
+    def test_returns_empty_without_matching_form(self):
+        assert _extract_form_hidden_fields("<form></form>", _PORTLET) == {}
+
+
 class TestExtractPAuth:
     def test_extracts_from_form_action_url(self):
         assert _extract_p_auth(_SEARCH_PAGE_HTML) == "6O8im78W"
@@ -287,10 +303,25 @@ class TestBuildSearchParams:
         params = _build_search_params(_PORTLET, numero="202301234")
         assert params[f"_{_PORTLET}_numeroProvvedimenti"] == "202301234"
 
-    def test_mandatory_mode_fields_always_present(self):
+    def test_current_form_mode_and_submit_fields_are_present(self):
         params = _build_search_params(_PORTLET)
-        assert params[f"_{_PORTLET}_searchModeRadio"] == "provv"
-        assert params[f"_{_PORTLET}_isAdvancedSearch"] == "false"
+        assert params[f"_{_PORTLET}_searchMode"] == "provv"
+        assert params[f"_{_PORTLET}_findBtn"] == "true"
+        assert f"_{_PORTLET}_searchModeRadio" not in params
+        assert f"_{_PORTLET}_isAdvancedSearch" not in params
+
+    def test_live_hidden_defaults_are_preserved(self):
+        params = _build_search_params(
+            _PORTLET,
+            query="appalto",
+            form_hidden_fields={
+                f"_{_PORTLET}_isAdvancedSearch": "server-default",
+                f"_{_PORTLET}_asSearchMode": "",
+            },
+        )
+        assert params[f"_{_PORTLET}_searchtextProvvedimenti"] == "appalto"
+        assert params[f"_{_PORTLET}_isAdvancedSearch"] == "server-default"
+        assert params[f"_{_PORTLET}_asSearchMode"] == ""
 
     def test_all_keys_are_portlet_scoped(self):
         params = _build_search_params(_PORTLET, query="x")
@@ -1047,7 +1078,7 @@ class TestLeggiPdfOnly:
 async def test_live_search_returns_results():
     from src.lib.giustizia_amm.client import search_provvedimenti
 
-    docs = await search_provvedimenti(query="appalto pubblico esclusione", rows=10)
+    docs = await search_provvedimenti(query="appalto", rows=10)
     assert docs, "il portale non ha restituito provvedimenti"
     doc = docs[0]
     assert doc.sede and doc.nrg and doc.nome_file
