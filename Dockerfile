@@ -36,7 +36,7 @@ import sys
 
 def consult(data):
     raw = subprocess.check_output(
-        [sys.executable, "-I", "plugin/server/src/lib/bdu_public.py"],
+        [sys.executable, "-I", "plugin/server/src/lib/bdu_public.py", "--check"],
         input=json.dumps(data).encode(), timeout=45,
     )
     return json.loads(raw)
