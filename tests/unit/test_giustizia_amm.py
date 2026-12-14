@@ -19,6 +19,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from src.lib.giustizia_amm.client import (
     SEDI,
     TIPI_PROVVEDIMENTO,
+    GASession,
     ProvvedimentoResult,
     _build_action_url,
     _build_search_params,
@@ -703,6 +704,29 @@ def _patch_session(search_html=_SEARCH_HTML, doc_bytes=_MDP_XML):
     session.__aexit__ = AsyncMock(return_value=None)
     return patch("src.lib.giustizia_amm.client.GASession", return_value=session)
 
+
+class TestGASessionDocumentFetch:
+    @pytest.mark.asyncio
+    async def test_fetch_text_uses_a_clean_mdp_client(self):
+        response = MagicMock()
+        response.content = b"<html>document</html>"
+        client = AsyncMock()
+        client.__aenter__ = AsyncMock(return_value=client)
+        client.__aexit__ = AsyncMock(return_value=None)
+
+        with patch("src.lib.giustizia_amm.client.httpx.AsyncClient", return_value=client) as factory, \
+             patch("src.lib.giustizia_amm.client.retry_request", new=AsyncMock(return_value=response)) as request:
+            session = GASession()
+            session._client = MagicMock()
+            content = await session.fetch_text("cds", "202508005", "202609091_11.html")
+
+        assert content == b"<html>document</html>"
+        assert "Referer" not in factory.call_args.kwargs["headers"]
+        assert factory.call_args.kwargs["follow_redirects"] is True
+        assert request.call_args.args[:2] == (client, "GET")
+        assert request.call_args.args[2] == build_document_url(
+            "cds", "202508005", "202609091_11.html"
+        )
 
 class TestCercaImpl:
     @pytest.mark.asyncio
