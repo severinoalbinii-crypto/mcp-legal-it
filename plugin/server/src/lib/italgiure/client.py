@@ -2,7 +2,7 @@
 
 Endpoint: POST sncass/isapi/hc.dll/sn.solr/sn-collection/select?app.query
 Auth: session cookie from homepage (anti-bot check).
-SSL: verify=False (invalid cert on www.italgiure.giustizia.it).
+TLS: use the default verified trust store.
 Collections: snciv (civile), snpen (penale) — filtered via kind field in query.
 """
 
@@ -38,7 +38,7 @@ _KIND_FILTER = {
 
 TIPO_PROV = {"sentenza": "Sentenza", "ordinanza": "Ordinanza", "decreto": "Decreto"}
 
-_TIMEOUT = httpx.Timeout(30.0, connect=10.0)
+_TIMEOUT = httpx.Timeout(30.0, connect=20.0)
 _MAX_OCR_LENGTH = 30000
 # Long decisions keep their head (parties, facts) AND their tail: the holding (rigetto,
 # accoglimento, principio di diritto, P.Q.M.) sits at the end of the OCR text, and for many
@@ -191,8 +191,13 @@ class SolrSession:
         self._client: httpx.AsyncClient | None = None
 
     async def __aenter__(self) -> SolrSession:
-        self._client = httpx.AsyncClient(verify=False, timeout=_TIMEOUT, headers=_HEADERS)
-        await self._client.get(_HOMEPAGE)
+        self._client = httpx.AsyncClient(follow_redirects=True, timeout=_TIMEOUT, headers=_HEADERS)
+        try:
+            await retry_request(self._client, "GET", _HOMEPAGE, max_retries=1)
+        except BaseException:
+            await self._client.aclose()
+            self._client = None
+            raise
         return self
 
     async def __aexit__(self, *exc: object) -> None:
@@ -212,15 +217,15 @@ async def solr_query(params: dict, session: SolrSession | None = None) -> dict:
     """Execute Solr query against Italgiure unified endpoint.
 
     Uses POST to /sn-collection/select?app.query with form-encoded body.
-    Fetches homepage first to obtain session cookie. verify=False for invalid SSL.
+    Fetches homepage first to obtain session cookie.
     Handles list-valued params (e.g. multiple fq) via urlencode(doseq=True).
 
     If *session* is provided, reuses its client (no extra homepage fetch).
     """
     if session is not None:
         return await session.query(params)
-    async with httpx.AsyncClient(verify=False, timeout=_TIMEOUT, headers=_HEADERS) as client:
-        await client.get(_HOMEPAGE)
+    async with httpx.AsyncClient(follow_redirects=True, timeout=_TIMEOUT, headers=_HEADERS) as client:
+        await retry_request(client, "GET", _HOMEPAGE, max_retries=1)
         body = urllib.parse.urlencode({**params, "wt": "json", "indent": "off"}, doseq=True)
         resp = await retry_request(client, "POST", _SOLR_URL, dataset="italgiure", content=body)
         return resp.json()
