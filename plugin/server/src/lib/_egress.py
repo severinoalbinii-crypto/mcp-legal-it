@@ -21,10 +21,13 @@ ALLOWED_HOSTS: dict[str, str] = {
     "www.normattiva.it": "Normattiva — Istituto Poligrafico e Zecca dello Stato",
     "www.gazzettaufficiale.it": "Gazzetta Ufficiale — IPZS",
     # --- Italian State: case law ---
+    "corteconti-iit.almawave.cloud": "Almawave — dati del portale BDU della Corte dei conti",
+    "banchedati.corteconti.it": "Corte dei conti — BDU",
     "www.italgiure.giustizia.it": "Corte di cassazione — Ministero della giustizia",
     "www.giustizia-amministrativa.it": "Giustizia amministrativa (TAR/CdS)",
     "mdp.giustizia-amministrativa.it": "Giustizia amministrativa — testi integrali",
     "dati.cortecostituzionale.it": "Corte costituzionale — open data",
+    "def.giustiziatributaria.gov.it": "CeRDEF — Giustizia Tributaria",
     "def.finanze.it": "CeRDEF — Ministero dell'economia e delle finanze",
     # --- Italian State: parliament ---
     "dati.senato.it": "Senato della Repubblica — open data (SPARQL)",
@@ -66,6 +69,8 @@ NON_NETWORK_HOSTS: dict[str, str] = {
     "www.camera.it": "link scheda atto (resolver URN) emesso per l'utente — mai richiesto dal server",
     "docs.oasis-open.org": "namespace Akoma Ntoso citato in un docstring",
     "www.esempio.it": "dominio segnaposto negli esempi dei docstring",
+    "www.regione.abruzzo.it": "link al repertorio leggi Abruzzo mostrato, non interrogato automaticamente",
+    "bura.regione.abruzzo.it": "link al BURAT mostrato a scopo di verifica, non interrogato automaticamente",
 }
 
 

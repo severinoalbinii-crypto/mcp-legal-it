@@ -5,10 +5,14 @@ import os
 from fastmcp import FastMCP
 
 from src.cli_version import package_version
+from src.remote_auth import configure_remote_auth
+
+_http_auth, _http_middleware = configure_remote_auth()
 
 mcp = FastMCP(
     "Legal IT",
     version=package_version(),
+    auth=_http_auth,
     instructions="""\
 Strumenti di diritto italiano. Cerca i tool di questo server quando l'utente chiede:
 - CALCOLI DANNI/SINISTRI: risarcimento, danno biologico, invalidità, ITT/ITP
@@ -28,6 +32,7 @@ Strumenti di diritto italiano. Cerca i tool di questo server quando l'utente chi
 - GIURISPRUDENZA: sentenze Cassazione (Italgiure, archivio 2020+). Strategia: esplora → filtra → leggi
 - CORTE COSTITUZIONALE: cerca_pronuncia_costituzionale, leggi_pronuncia_costituzionale, pronunce_cost_su_norma, ultime_pronunce_cost — sentenze/ordinanze Consulta, massime, parametri costituzionali
 - ORIENTAMENTO GIURISPRUDENZIALE: orientamento_su_norma, orientamento_su_principio, mappa_orientamento — conformi vs contrasti, interventi Sezioni Unite (descrittivo, non predittivo)
+- CORTE DEI CONTI: BDU, sentenze e pareri → cerca_corte_conti → leggi_corte_conti
 - GIURISPRUDENZA TRIBUTARIA: sentenze CTP/CTR/CGT, Cassazione tributaria, IVA, IRES, accertamento, riscossione (CeRDEF)
 - GARANTE PRIVACY: provvedimenti GPDP, ricerca sanzioni, linee guida
 - GDPR/PRIVACY COMPLIANCE: informative privacy (art. 13-14), cookie policy, DPA (art. 28), registro trattamenti (art. 30), DPIA (art. 35), data breach (art. 33-34), sanzioni (art. 83), base giuridica (art. 6), analisi mastrino fornitori (verifica_partita_iva_vies per VIES, genera_report_fornitori per l'Excel standard)
@@ -94,6 +99,7 @@ from src.tools import (  # noqa: E402, F401
     modelli_atti,
     procedura_civile,
     corte_cost,
+    corte_conti,
     gazzetta,
     parlamento,
     orientamento,
@@ -102,6 +108,9 @@ from src.tools import (  # noqa: E402, F401
     analisi_fornitori,
     tmview,
 )
+
+for _auth_middleware in _http_middleware:
+    mcp.add_middleware(_auth_middleware)
 
 from src import prompts, resources  # noqa: E402, F401
 from src.lib._ledger import apply_table_ledger  # noqa: E402

@@ -2,18 +2,24 @@
 
 Endpoint: POST sncass/isapi/hc.dll/sn.solr/sn-collection/select?app.query
 Auth: session cookie from homepage (anti-bot check).
-SSL: verify=False (invalid cert on www.italgiure.giustizia.it).
+TLS: use the default verified trust store.
 Collections: snciv (civile), snpen (penale) — filtered via kind field in query.
 """
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import re
+import socket
+import ssl
 import urllib.parse
 
+import certifi
 import httpx
 
 from src.lib._http import retry_request
+from src.lib._judicial_tls import judicial_tls
 from src.lib._paging import page, resume_hint
 
 _BASE = "https://www.italgiure.giustizia.it/sncass"
@@ -38,7 +44,7 @@ _KIND_FILTER = {
 
 TIPO_PROV = {"sentenza": "Sentenza", "ordinanza": "Ordinanza", "decreto": "Decreto"}
 
-_TIMEOUT = httpx.Timeout(30.0, connect=10.0)
+_TIMEOUT = httpx.Timeout(30.0, connect=20.0)
 _MAX_OCR_LENGTH = 30000
 # Long decisions keep their head (parties, facts) AND their tail: the holding (rigetto,
 # accoglimento, principio di diritto, P.Q.M.) sits at the end of the OCR text, and for many
@@ -184,6 +190,69 @@ def _first(val) -> str:
     return str(val) if val is not None else ""
 
 
+_LOG = logging.getLogger(__name__)
+_PROBE_TASK: asyncio.Task[None] | None = None
+
+
+async def _probe_italgiure_connection() -> None:
+    """Temporary diagnostic, run once per process after a homepage timeout."""
+    host = "www.italgiure.giustizia.it"
+    loop = asyncio.get_running_loop()
+    try:
+        addresses = await asyncio.wait_for(
+            loop.getaddrinfo(host, 443, type=socket.SOCK_STREAM), timeout=5
+        )
+    except (OSError, TimeoutError) as exc:
+        _LOG.warning("Italgiure probe phase=dns error=%s errno=%s",
+                     type(exc).__name__, getattr(exc, "errno", None))
+        return
+    _LOG.warning("Italgiure probe phase=dns result=ok addresses=%s", len(addresses))
+
+    context = judicial_tls(host)
+    if context is True:
+        context = ssl.create_default_context(cafile=certifi.where())
+    for family, socktype, proto, _, address in dict.fromkeys(addresses[:4]):
+        phase = "tcp"
+        try:
+            with socket.socket(family, socktype, proto) as sock:
+                sock.setblocking(False)
+                await asyncio.wait_for(loop.sock_connect(sock, address), timeout=5)
+                _LOG.warning("Italgiure probe phase=tcp family=%s result=ok", family.name)
+                phase = "tls"
+                _, writer = await asyncio.wait_for(
+                    asyncio.open_connection(sock=sock, ssl=context, server_hostname=host),
+                    timeout=5,
+                )
+                writer.close()
+                _LOG.warning("Italgiure probe phase=tls family=%s result=ok", family.name)
+                return
+        except (OSError, TimeoutError) as exc:
+            _LOG.warning("Italgiure probe phase=%s family=%s error=%s errno=%s verify_code=%s",
+                         phase, family.name, type(exc).__name__,
+                         getattr(exc, "errno", None), getattr(exc, "verify_code", None))
+
+
+async def _italgiure_request(
+    client: httpx.AsyncClient, method: str, url: str, *, phase: str, **kwargs
+) -> httpx.Response:
+    try:
+        return await retry_request(client, method, url, **kwargs)
+    except httpx.HTTPError as exc:
+        global _PROBE_TASK
+        if phase == "homepage" and isinstance(exc, httpx.ConnectTimeout) and _PROBE_TASK is None:
+            _PROBE_TASK = asyncio.create_task(_probe_italgiure_connection())
+        status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
+        cause = exc
+        while cause.__cause__ is not None:
+            cause = cause.__cause__
+        _LOG.warning(
+            "Italgiure request failed: phase=%s error=%s cause=%s errno=%s status=%s",
+            phase, type(exc).__name__, type(cause).__name__,
+            getattr(cause, "errno", None), status,
+        )
+        raise
+
+
 class SolrSession:
     """Reusable Solr session — fetches homepage cookie once, reuses for N queries."""
 
@@ -191,8 +260,13 @@ class SolrSession:
         self._client: httpx.AsyncClient | None = None
 
     async def __aenter__(self) -> SolrSession:
-        self._client = httpx.AsyncClient(verify=False, timeout=_TIMEOUT, headers=_HEADERS)
-        await self._client.get(_HOMEPAGE)
+        self._client = httpx.AsyncClient(verify=judicial_tls("www.italgiure.giustizia.it"), follow_redirects=True, timeout=_TIMEOUT, headers=_HEADERS)
+        try:
+            await _italgiure_request(self._client, "GET", _HOMEPAGE, phase="homepage", max_retries=1)
+        except BaseException:
+            await self._client.aclose()
+            self._client = None
+            raise
         return self
 
     async def __aexit__(self, *exc: object) -> None:
@@ -204,7 +278,7 @@ class SolrSession:
         if self._client is None:
             raise RuntimeError("SolrSession not entered — use `async with`")
         body = urllib.parse.urlencode({**params, "wt": "json", "indent": "off"}, doseq=True)
-        resp = await retry_request(self._client, "POST", _SOLR_URL, dataset="italgiure", content=body)
+        resp = await _italgiure_request(self._client, "POST", _SOLR_URL, phase="search", dataset="italgiure", content=body)
         return resp.json()
 
 
@@ -212,17 +286,17 @@ async def solr_query(params: dict, session: SolrSession | None = None) -> dict:
     """Execute Solr query against Italgiure unified endpoint.
 
     Uses POST to /sn-collection/select?app.query with form-encoded body.
-    Fetches homepage first to obtain session cookie. verify=False for invalid SSL.
+    Fetches homepage first to obtain session cookie.
     Handles list-valued params (e.g. multiple fq) via urlencode(doseq=True).
 
     If *session* is provided, reuses its client (no extra homepage fetch).
     """
     if session is not None:
         return await session.query(params)
-    async with httpx.AsyncClient(verify=False, timeout=_TIMEOUT, headers=_HEADERS) as client:
-        await client.get(_HOMEPAGE)
+    async with httpx.AsyncClient(verify=judicial_tls("www.italgiure.giustizia.it"), follow_redirects=True, timeout=_TIMEOUT, headers=_HEADERS) as client:
+        await _italgiure_request(client, "GET", _HOMEPAGE, phase="homepage", max_retries=1)
         body = urllib.parse.urlencode({**params, "wt": "json", "indent": "off"}, doseq=True)
-        resp = await retry_request(client, "POST", _SOLR_URL, dataset="italgiure", content=body)
+        resp = await _italgiure_request(client, "POST", _SOLR_URL, phase="search", dataset="italgiure", content=body)
         return resp.json()
 
 

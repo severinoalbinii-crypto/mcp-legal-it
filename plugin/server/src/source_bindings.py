@@ -14,6 +14,7 @@ Regenerate with `python scripts/audit_tool_annotations.py --write`.
 
 TOOL_SOURCES: dict[str, tuple[str, ...]] = {
     "cerca_brocardi": ("brocardi",),
+    "cerca_corte_conti": ("corte_conti",),
     "cerca_ddl": ("parlamento_senato",),
     "cerca_delibere_consob": ("consob",),
     "cerca_gazzetta_ufficiale": ("gazzetta",),
@@ -21,7 +22,8 @@ TOOL_SOURCES: dict[str, tuple[str, ...]] = {
     "cerca_giurisprudenza_amministrativa": ("giustizia_amm",),
     "cerca_giurisprudenza_cgue": ("cgue",),
     "cerca_giurisprudenza_tributaria": ("cerdef",),
-    "cerca_giurisprudenza_unificata": ("cerdef", "cgue", "giustizia_amm", "italgiure"),
+    "cerca_giurisprudenza_unificata": ("cerdef", "cgue", "corte_conti", "giustizia_amm", "italgiure"),
+    "cerca_leggi_regione_abruzzo": ("normattiva",),
     "cerca_marchi": ("tmview",),
     "cerca_pronuncia_costituzionale": ("corte_cost",),
     "cerca_provvedimenti_garante": ("gpdp",),
@@ -42,7 +44,9 @@ TOOL_SOURCES: dict[str, tuple[str, ...]] = {
     "giurisprudenza_su_norma": ("italgiure",),
     "iter_ddl": ("parlamento_camera", "parlamento_senato"),
     "leggi_atto_gazzetta": ("gazzetta",),
+    "leggi_corte_conti": ("corte_conti",),
     "leggi_delibera_consob": ("consob",),
+    "leggi_legge_regione_abruzzo": ("gazzetta",),
     "leggi_marchio": ("tmview",),
     "leggi_pronuncia_costituzionale": ("corte_cost",),
     "leggi_provvedimento_amm": ("giustizia_amm",),

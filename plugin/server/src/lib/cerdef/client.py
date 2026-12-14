@@ -1,6 +1,6 @@
-"""Client for CeRDEF (Banca Dati Giurisprudenza Tributaria — def.finanze.it).
+"""Client for CeRDEF (Banca Dati Giurisprudenza Tributaria — def.giustiziatributaria.gov.it).
 
-Endpoint: https://def.finanze.it/DocTribFrontend/
+Endpoint: https://def.giustiziatributaria.gov.it/DocTribFrontend/
 - Search: POST to executeAdvancedGiurisprudenzaSearch.do with the fields of the
   advanced form `formRicAvanzG` (callRicAvanzataGiurisprudenza.do)
 - Results: XML in the JS variable `var xmlResult = '...'`, shaped
@@ -29,10 +29,11 @@ from datetime import date, datetime
 import httpx
 
 from src.lib._http import retry_request
+from src.lib._judicial_tls import judicial_tls
 from src.lib._paging import page, resume_hint
 from bs4 import BeautifulSoup
 
-_BASE = "https://def.finanze.it/DocTribFrontend/"
+_BASE = "https://def.giustiziatributaria.gov.it/DocTribFrontend/"
 _FORM_URL = _BASE + "callRicAvanzataGiurisprudenza.do"
 _SEARCH_URL = _BASE + "executeAdvancedGiurisprudenzaSearch.do"
 _DETAIL_URL = _BASE + "getGiurisprudenzaDetail.do"
@@ -49,7 +50,7 @@ _HEADERS = {
     ),
     "Accept-Language": "it-IT,it;q=0.9,en;q=0.8",
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-    "Referer": "https://def.finanze.it/DocTribFrontend/",
+    "Referer": "https://def.giustiziatributaria.gov.it/DocTribFrontend/",
 }
 
 TIPO_ESTREMI: dict[str, str] = {
@@ -214,7 +215,7 @@ class CerdefSession:
         self._client: httpx.AsyncClient | None = None
 
     async def __aenter__(self) -> "CerdefSession":
-        self._client = httpx.AsyncClient(
+        self._client = httpx.AsyncClient(verify=judicial_tls("def.giustiziatributaria.gov.it"),
             timeout=_TIMEOUT, headers=_HEADERS, follow_redirects=True
         )
         return self
@@ -636,7 +637,7 @@ async def fetch_provvedimento(guid: str) -> ProvvedimentoDetail:
             "{B0F76E21-B5FA-4415-9D1D-44FF7B5741C1} ed è riportato in ogni risultato di "
             "cerca_giurisprudenza_tributaria o ultime_sentenze_tributarie"
         )
-    async with httpx.AsyncClient(
+    async with httpx.AsyncClient(verify=judicial_tls("def.giustiziatributaria.gov.it"),
         timeout=_TIMEOUT, headers=_HEADERS, follow_redirects=True
     ) as client:
         params = {"id": guid}

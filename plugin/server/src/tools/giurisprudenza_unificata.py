@@ -145,6 +145,17 @@ async def _cerca_giurisprudenza_unificata_impl(
 ) -> str:
     # Clamp max_risultati to the documented contract (default 5, max 20)
     max_risultati = max(1, min(max_risultati, 20))
+    # BDU uses the public web form and is opt-in to keep existing queries bounded.
+    sources = [name.strip().lower() for name in fonti.split(",")]
+    if "corte_conti" in sources:
+        from src.tools.corte_conti import read_bdu, search_bdu
+
+        if len(sources) != 1 or anno_da or anno_a or tipo_provvedimento:
+            return "Usare corte_conti da sola, senza filtri di anno o tipo."
+        if query.strip().startswith("https://"):
+            return await read_bdu(query, 1)
+        return await search_bdu(query, "tutti", min(max_risultati, 5))
+
     # Parse years defensively so an invalid value cannot crash the whole search
     anno_da_int = _safe_year(anno_da)
     anno_a_int = _safe_year(anno_a)
@@ -247,6 +258,10 @@ async def cerca_giurisprudenza_unificata(
     Lancia ricerche simultanee su Cassazione (Italgiure), giurisprudenza tributaria (CeRDEF),
     giustizia amministrativa (TAR/CdS) e Corte di Giustizia UE (CGUE).
     Restituisce risultati aggregati con indicazione della fonte per ciascuno.
+
+    Per la Corte dei conti usare solo fonti="corte_conti" senza filtri:
+    query con parole AND per i primi 1-5 atti o link di dettaglio BDU per
+    leggere i primi 15000 caratteri. Per proseguire usare leggi_corte_conti.
 
     USARE per ricerche trasversali che possono coinvolgere piu' giurisdizioni.
     Per ricerche mirate su una singola fonte, usare i tool specifici.
