@@ -229,6 +229,21 @@ _MDP_HTML_DOCUMENT = b"""<!DOCTYPE html>
 </article></main></body></html>
 """
 
+_MDP_HTML_LEGACY_DOCUMENT = b"""<!DOCTYPE html>
+<html><head><style>p.popolo { font-family: serif; }</style></head>
+<body>Pubblicato il 11/12/2026
+<p class="registri"><b>N. 09091/2026REG.PROV.COLL.</b></p>
+<p class="registri"><b>N. 08005/2025 REG.RIC.</b></p>
+<p class="repubblica">REPUBBLICA ITALIANA</p>
+<p class="innome">IN NOME DEL POPOLO ITALIANO</p>
+<p class="sezione">Il Consiglio di Stato</p>
+<p class="sezione">SENTENZA</p>
+<p class="popolo">Il ricorso riguarda una procedura di appalto pubblico.</p>
+<p class="fatto">P.Q.M.</p>
+<p class="popolo">Il Consiglio di Stato accoglie il ricorso.</p>
+</body></html>
+"""
+
 # ---------------------------------------------------------------------------
 # Helper
 # ---------------------------------------------------------------------------
@@ -553,6 +568,23 @@ class TestParseXmlText:
         assert "DISPOSITIVO" in body
         assert "Il Tribunale respinge il ricorso." in body
         assert "not-real-image-data" not in body
+
+    def test_extracts_legacy_body_only_html_judgment(self):
+        title, body = _parse_xml_text(_MDP_HTML_LEGACY_DOCUMENT)
+        assert title == "SENTENZA n. 9091/2026"
+        assert "procedura di appalto pubblico" in body
+        assert "DISPOSITIVO" in body
+        assert "accoglie il ricorso" in body
+
+    def test_extracts_legacy_html_metadata(self):
+        assert _parse_xml_meta(_MDP_HTML_LEGACY_DOCUMENT) == {
+            "data_pubblicazione": "11/12/2026",
+            "numero": "9091/2026",
+            "tipologia": "SENTENZA",
+        }
+
+    def test_legacy_html_is_not_mistaken_for_error_page(self):
+        assert _is_error_page(_MDP_HTML_LEGACY_DOCUMENT) is False
 
     def test_extracts_current_html_judgment_metadata(self):
         assert _parse_xml_meta(_MDP_HTML_DOCUMENT) == {
