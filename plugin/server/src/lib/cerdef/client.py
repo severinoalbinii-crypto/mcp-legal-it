@@ -1,6 +1,6 @@
-"""Client for CeRDEF (Banca Dati Giurisprudenza Tributaria — def.finanze.it).
+"""Client for CeRDEF (Banca Dati Giurisprudenza Tributaria — def.giustiziatributaria.gov.it).
 
-Endpoint: https://def.finanze.it/DocTribFrontend/
+Endpoint: https://def.giustiziatributaria.gov.it/DocTribFrontend/
 - Search: POST to executeAdvancedGiurisprudenzaSearch.do with the fields of the
   advanced form `formRicAvanzG` (callRicAvanzataGiurisprudenza.do)
 - Results: XML in the JS variable `var xmlResult = '...'`, shaped
@@ -32,7 +32,7 @@ from src.lib._http import retry_request
 from src.lib._paging import page, resume_hint
 from bs4 import BeautifulSoup
 
-_BASE = "https://def.finanze.it/DocTribFrontend/"
+_BASE = "https://def.giustiziatributaria.gov.it/DocTribFrontend/"
 _FORM_URL = _BASE + "callRicAvanzataGiurisprudenza.do"
 _SEARCH_URL = _BASE + "executeAdvancedGiurisprudenzaSearch.do"
 _DETAIL_URL = _BASE + "getGiurisprudenzaDetail.do"
@@ -49,7 +49,7 @@ _HEADERS = {
     ),
     "Accept-Language": "it-IT,it;q=0.9,en;q=0.8",
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-    "Referer": "https://def.finanze.it/DocTribFrontend/",
+    "Referer": "https://def.giustiziatributaria.gov.it/DocTribFrontend/",
 }
 
 TIPO_ESTREMI: dict[str, str] = {
