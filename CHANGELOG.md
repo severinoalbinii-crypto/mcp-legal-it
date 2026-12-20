@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (API OpenData Normattiva)
+- `cite_law` e `fetch_law_article` indicano il **periodo di vigenza** della versione restituita ("Versione in vigore dal GG/MM/AAAA al GG/MM/AAAA", o "senza termine finale"), letto dall'API OpenData di Normattiva (`api.normattiva.it`); in JSON i campi `periodo_vigenza`, `prossima_versione_dal`, `nota_vigenza`.
+- Avviso quando Normattiva ha già pubblicato una versione dell'articolo con decorrenza futura (es. art. 1 L. 160/2019: nuova versione dal 01/01/2027).
+- `vigenza="originale"`: testo originale dell'articolo, come pubblicato (`@originale`), con periodo di vigenza; se l'articolo non era nel testo originale l'esito è "articolo non presente", mai il testo vigente.
+- Se l'export Akoma Ntoso non è raggiungibile, il testo storico (`vigenza=AAAA-MM-GG`) è letto dall'API OpenData, solo se la versione comprende la data richiesta e l'articolo servito è quello chiesto.
+- Atti pubblicati più volte in GU (DPR 380/2001, L. 448/2001, L. 160/2019): la ripubblicazione senza periodo di vigenza viene scartata; due versioni candidate diverse sono segnalate come ambiguità, mai scelte a caso.
+
 ### Added
 - `cite_law` e `fetch_law_article`: parametro `vigenza` ("2019-01-01" o "01/01/2019")
   per leggere l'articolo nel testo vigente a una data (multivigenza), per annualità

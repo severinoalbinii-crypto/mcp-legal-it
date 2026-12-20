@@ -96,6 +96,13 @@ WRITE_ATTRS = {
     "to_csv", "to_excel", "to_pickle", "dump", "touch", "truncate",
 }
 NET_WRITE_ATTRS = {"post", "put", "patch", "send"}
+# Functions whose POST is a query: the endpoint takes its parameters in a JSON
+# body and changes nothing on the server. Each entry is named, with the reason,
+# so the exemption is reviewed rather than hidden behind a `request("POST")`.
+READ_ONLY_POSTS = {
+    # Normattiva OpenData `dettaglio-atto-urn`: {"urn": ...} in, article out.
+    "src.lib.visualex.normattiva_api._post",
+}
 OS_ATTRS = {"replace", "rename", "remove", "unlink", "mkdir", "makedirs", "rmtree"}
 OS_BASES = {"os", "shutil", "path", "Path", "_path", "PATH", "p", "pth"}
 WRITE_CTORS = {
@@ -497,7 +504,7 @@ class Audit:
                 body.add(("%s.%s" % (aliases.get(base, base), func.attr), func.attr))
                 if func.attr in WRITE_ATTRS:
                     found.add("%s.%s()" % (base, func.attr))
-                if func.attr in NET_WRITE_ATTRS:
+                if func.attr in NET_WRITE_ATTRS and name not in READ_ONLY_POSTS:
                     found.add("net %s.%s()" % (base, func.attr))
                 if func.attr in OS_ATTRS and base.split(".")[0] in OS_BASES:
                     found.add("%s.%s()" % (base, func.attr))

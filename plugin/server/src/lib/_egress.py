@@ -19,6 +19,7 @@ from urllib.parse import urlparse
 ALLOWED_HOSTS: dict[str, str] = {
     # --- Italian State: legislation ---
     "www.normattiva.it": "Normattiva — Istituto Poligrafico e Zecca dello Stato",
+    "api.normattiva.it": "Normattiva OpenData API — IPZS (periodi di vigenza, testo originale)",
     "www.gazzettaufficiale.it": "Gazzetta Ufficiale — IPZS",
     # --- Italian State: case law ---
     "www.italgiure.giustizia.it": "Corte di cassazione — Ministero della giustizia",

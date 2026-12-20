@@ -27,6 +27,7 @@ from src.lib.visualex.models import ANNEX_ID, annex_reference, split_annex
 from src.lib.visualex.scraper import (
     ARTICLE_NOT_FOUND,
     CHECK_UNAVAILABLE,
+    ORIGINALE,
     _build_celex,
     fetch_article,
     fetch_annotations,
@@ -307,6 +308,19 @@ def _build_nv(act_info: dict, article: str) -> NormaVisitata:
     return NormaVisitata(norma=norma, numero_articolo=article)
 
 
+def _it_date(iso: str) -> str:
+    y, m, d = iso.split("-")
+    return f"{d}/{m}/{y}"
+
+
+def _periodo_text(periodo) -> str:
+    """"Versione in vigore dal GG/MM/AAAA al GG/MM/AAAA" (or "a oggi"), "" if unknown."""
+    if not isinstance(periodo, dict) or not periodo.get("dal"):
+        return ""
+    fine = f"al {_it_date(periodo['al'])}" if periodo.get("al") else "senza termine finale (a oggi)"
+    return f"Versione in vigore dal {_it_date(periodo['dal'])} {fine}"
+
+
 def _format_result(article_result: dict, annotations_result: dict | None = None) -> str:
     """Format scraping results as markdown output."""
     parts = []
@@ -321,10 +335,21 @@ def _format_result(article_result: dict, annotations_result: dict | None = None)
 
     if text:
         parts.append(f"**Fonte**: {source.title()} — {url}\n")
-        if article_result.get("vigenza"):
-            y, m, d = article_result["vigenza"].split("-")
-            parts.append(f"**Testo vigente al {d}/{m}/{y}** (versione storica, non necessariamente "
+        vig = article_result.get("vigenza")
+        if vig == ORIGINALE:
+            parts.append("**Testo originale** (come pubblicato, prima delle modifiche successive; "
+                         "non è il testo in vigore oggi).\n")
+        elif vig:
+            parts.append(f"**Testo vigente al {_it_date(vig)}** (versione storica, non necessariamente "
                          "quella in vigore oggi).\n")
+        periodo = _periodo_text(article_result.get("periodo_vigenza"))
+        if periodo:
+            parts.append(f"**{periodo}** (periodo di vigenza secondo l'API OpenData di Normattiva).\n")
+        if article_result.get("prossima_versione_dal"):
+            parts.append(f"**Attenzione**: Normattiva ha già pubblicato una nuova versione di questo "
+                         f"articolo in vigore dal {_it_date(article_result['prossima_versione_dal'])}.\n")
+        if article_result.get("nota_vigenza"):
+            parts.append(f"**Nota**: {article_result['nota_vigenza']}.\n")
         if article_result.get("allegato"):
             parts.append(f"**Testo tratto dall'{article_result['allegato']}** dell'atto, non dal suo articolato.\n")
         parts.append(text)
@@ -389,13 +414,16 @@ def _failed_fetch(nv: NormaVisitata, exc: Exception) -> dict:
 def _parse_vigenza(raw: str, act_date: str = "") -> tuple[str, str | None]:
     """Validate the date of vigenza a caller asks for: ``(iso_date, error)``.
 
-    Accepts "AAAA-MM-GG" and "GG/MM/AAAA". An empty value is "today's text"
+    Accepts "AAAA-MM-GG", "GG/MM/AAAA" and "originale" (the original text,
+    returned as ``ORIGINALE``). An empty value is "today's text"
     (``("", None)``). A date in the future, or before the act was adopted, has
     no text to serve and is an error rather than a silent fallback.
     """
     raw = (raw or "").strip()
     if not raw:
         return "", None
+    if re.fullmatch(r"@?(?:testo\s+)?originale", raw, re.IGNORECASE):
+        return ORIGINALE, None
     m = re.fullmatch(r"(\d{4})-(\d{1,2})-(\d{1,2})", raw)
     if m:
         y, mo, d = m.groups()
@@ -403,7 +431,7 @@ def _parse_vigenza(raw: str, act_date: str = "") -> tuple[str, str | None]:
         m = re.fullmatch(r"(\d{1,2})[/.](\d{1,2})[/.](\d{4})", raw)
         if not m:
             return "", (f"data di vigenza '{raw}' non valida: usa il formato AAAA-MM-GG "
-                        "(es. 2019-01-01) o GG/MM/AAAA")
+                        "(es. 2019-01-01), GG/MM/AAAA oppure 'originale'")
         d, mo, y = m.groups()
     try:
         when = _date(int(y), int(mo), int(d))
@@ -433,9 +461,9 @@ async def _fetch(nv: NormaVisitata, vigenza: str = "") -> dict:
 
 
 def _urn_without_vigenza(url: str) -> str | None:
-    """The act/article URN of a (possibly dated) Normattiva URL, without ``!vig=``."""
+    """The act/article URN of a (possibly dated) Normattiva URL, without ``!vig=`` or ``@originale``."""
     urn = _urn_from_url(url)
-    return urn.split("!vig=", 1)[0] if urn else urn
+    return urn.split("!vig=", 1)[0].split("@originale", 1)[0] if urn else urn
 
 
 async def _cite_law_struct(reference: str, vigenza: str = "") -> dict:
@@ -455,6 +483,7 @@ async def _cite_law_lookup(reference: str, vigenza: str = "") -> tuple[dict, str
         "atto": {"tipo_atto": "", "data": "", "numero_atto": "", "descrizione": ""},
         "url": "", "urn": None, "fonte": "", "allegato": None, "testo": "", "errore": None,
         "data_consultazione": today, "vigenza": None,
+        "periodo_vigenza": None, "prossima_versione_dal": None, "nota_vigenza": None,
     }
     article, act_name = _parse_reference(reference)
     if not act_name:
@@ -495,6 +524,9 @@ async def _cite_law_lookup(reference: str, vigenza: str = "") -> tuple[dict, str
     base["fonte"] = result.get("source", "") or ""
     base["allegato"] = result.get("allegato") or None
     base["testo"] = result.get("text", "") or ""
+    base["periodo_vigenza"] = result.get("periodo_vigenza") or None
+    base["prossima_versione_dal"] = result.get("prossima_versione_dal") or None
+    base["nota_vigenza"] = result.get("nota_vigenza") or None
     if result.get("error"):
         base["errore"] = result["error"]
     elif not base["testo"]:
@@ -616,7 +648,13 @@ async def cite_law(
                  ("1969-10-07"), e se non è ricavabile "urn" è null (mai una data fittizia).
                  In modalità json le annotazioni Brocardi non sono incluse
                  (include_annotations viene ignorato). "vigenza" riporta la data di
-                 vigenza richiesta (AAAA-MM-GG), null per il testo vigente oggi.
+                 vigenza richiesta (AAAA-MM-GG), "originale" per il testo originale, null
+                 per il testo vigente oggi. "periodo_vigenza" è {"dal", "al"} (AAAA-MM-GG,
+                 "al" incluso; null = nessun termine finale) della versione restituita,
+                 secondo l'API OpenData di Normattiva; null se non disponibile.
+                 "prossima_versione_dal" è la data di entrata in vigore di una versione già
+                 pubblicata ma non ancora vigente; "nota_vigenza" segnala discordanze tra
+                 le fonti Normattiva.
         vigenza: Data alla quale leggere il testo (multivigenza), es. "2019-01-01" o
                  "01/01/2019". Vuoto (default) = testo vigente oggi. Serve per fatti,
                  annualità d'imposta o procedimenti regolati dalla norma com'era allora.
@@ -624,6 +662,11 @@ async def cite_law(
                  proviene dall'export Akoma Ntoso. Se la versione storica non è
                  disponibile il tool restituisce un errore e non ripiega mai sul testo
                  vigente oggi. Data futura o anteriore all'atto = errore.
+                 "originale" = testo originale dell'articolo, come pubblicato (API
+                 OpenData di Normattiva).
+                 Per gli articoli di Normattiva l'output indica il periodo di vigenza
+                 della versione ("Versione in vigore dal ... al ...") e avverte se una
+                 modifica è già pubblicata con decorrenza futura.
     """
     return await _cite_law_impl(reference, include_annotations, formato, vigenza)
 
@@ -644,8 +687,9 @@ async def fetch_law_article(act_type: str, article: str, date: str = "", act_num
                  (allegato intero, es. di un regolamento UE)
         date: Anno o data dell'atto, es. "2016", "2003-06-30" (opzionale per i codici)
         act_number: Numero dell'atto, es. "196", "679" (opzionale per i codici)
-        vigenza: Data alla quale leggere il testo, es. "2019-01-01" (opzionale; vuoto =
-                 testo vigente oggi). Solo Normattiva; nessun ripiego sul testo attuale.
+        vigenza: Data alla quale leggere il testo, es. "2019-01-01", oppure "originale"
+                 per il testo originale (opzionale; vuoto = testo vigente oggi). Solo
+                 Normattiva; nessun ripiego sul testo attuale.
     """
     return await _fetch_law_article_impl(act_type, article, date, act_number, vigenza)
 
