@@ -5,6 +5,37 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- `cite_law` e `fetch_law_article`: parametro `vigenza` ("2019-01-01" o "01/01/2019")
+  per leggere l'articolo nel testo vigente a una data (multivigenza), per annualità
+  d'imposta, abusi edilizi o procedimenti regolati dalla norma com'era allora. Il testo
+  viene dall'export Akoma Ntoso di Normattiva (`dataVigenza`); il link porta il suffisso
+  URN `!vig=`. Se la versione storica non è ottenibile, o l'articolo non c'era a quella
+  data, la risposta è un errore: il testo vigente oggi non viene mai presentato al suo
+  posto. Data futura o anteriore all'atto: errore. Non disponibile per EUR-Lex e allegati.
+  In JSON il campo `vigenza` è la data richiesta (null = oggi) e `urn` resta quello
+  dell'articolo, senza `!vig=`.
+- Alias per edilizia, urbanistica, appalti, catasto e fiscalità immobiliare: legge
+  urbanistica (L. 1150/1942), legge sul cemento armato (L. 1086/1971), legge sismica
+  (L. 64/1974), condono edilizio (L. 47/1985), barriere architettoniche (L. 13/1989),
+  risparmio energetico (L. 10/1991), decreto SCIA 2 (D.Lgs. 222/2016), regolamento
+  catasto edilizio urbano (DPR 1142/1949), decreto Salva-casa (DL 69/2024), decreto sisma
+  2016 (DL 189/2016), decreto Abruzzo (DL 39/2009), decreto semplificazioni 2020 (DL
+  76/2020), Sblocca cantieri (DL 32/2019), codice appalti 2016 (D.Lgs. 50/2016),
+  regolamento appalti (DPR 207/2010), TU documentazione amministrativa (DPR 445/2000),
+  legge di bilancio 2020 (L. 160/2019), decreto ICI (D.Lgs. 504/1992), Salva Italia (DL
+  201/2011); "codice dei beni culturali", "codice del paesaggio", "Codice Urbani",
+  "codice dei contratti"; "T.U. edilizia", "testo unico espropri". Gli estremi non sono
+  stati riletti su Normattiva in questa modifica: eseguire
+  `tests/unit/test_atti_denominati_live.py -m live` prima del rilascio.
+
+### Fixed
+- Le citazioni con anno a due cifre ("D.Lgs. 81/08", "L. 241/90", "DPR 380/01",
+  "D.Lgs. n. 546/92") non venivano riconosciute. Un anno a due cifre non successivo a
+  quello corrente è letto nel secolo attuale, altrimenti nel precedente.
+
 ## [2.16.0] - 2026-10-16
 
 ### Added
