@@ -136,11 +136,81 @@ async def with_full_date(norma: Norma) -> Norma:
 # Public API
 # ---------------------------------------------------------------------------
 
-async def fetch_article(nv: NormaVisitata) -> dict:
+def vigenza_url(url: str, data_vigenza: str) -> str:
+    """The Normattiva URL of a text as in force on ``data_vigenza`` (ISO date).
+
+    Normattiva reads a point-in-time version from the ``!vig=AAAA-MM-GG`` suffix
+    of the URN, so the link a reader follows shows the same version that was cited.
+    """
+    if not url or "normattiva.it/uri-res/N2Ls?" not in url:
+        return url
+    return f"{url}!vig={data_vigenza}"
+
+
+async def _fetch_article_vigente_al(nv: NormaVisitata, data_vigenza: str) -> dict:
+    """The article as in force on ``data_vigenza`` (ISO date), from the AKN export only.
+
+    The HTML pages serve today's text: falling back on them would present the
+    current wording as the historical one. When the dated export cannot be read,
+    or does not hold the article, the answer is an error, never another version.
+    """
+    if nv.norma._is_eurlex():
+        return {"text": "", "url": nv.norma.url(), "source": "eurlex",
+                "error": ("la consultazione per data di vigenza è disponibile solo per gli atti "
+                          "italiani su Normattiva, non per EUR-Lex")}
+    if names_an_annex(nv.numero_articolo):
+        return {"text": "", "url": nv.norma.url(), "source": "normattiva",
+                "error": "la consultazione per data di vigenza non è disponibile per gli allegati"}
+    if not nv.numero_articolo:
+        return {"text": "", "url": nv.norma.url(), "source": "normattiva",
+                "error": "per la consultazione per data di vigenza indica l'articolo"}
+
+    full = await with_full_date(nv.norma)
+    if full is not nv.norma:
+        nv = NormaVisitata(norma=full, numero_articolo=nv.numero_articolo)
+    url = nv.url()
+    if not url:
+        return {"text": "", "url": "", "source": "", "error": "Could not generate URL for this act"}
+    dated_url = vigenza_url(url, data_vigenza)
+    base = {"text": "", "url": dated_url, "source": "normattiva", "data_atto": nv.norma.data,
+            "vigenza": data_vigenza}
+    if _akn_disabled():
+        return {**base, "esito": CHECK_UNAVAILABLE,
+                "error": "versione storica non disponibile: l'export Akoma Ntoso è disattivato (AKN_DISABLED)"}
+
+    from .akn_fetch import fetch_act_akn
+
+    act = await fetch_act_akn(nv.norma, data_vigenza=data_vigenza.replace("-", ""))
+    if act is None:
+        return {**base, "esito": CHECK_UNAVAILABLE,
+                "error": (f"testo di {nv.norma} vigente al {data_vigenza} non disponibile: "
+                          "l'export Akoma Ntoso di Normattiva per quella data non è stato "
+                          "ottenuto. Il testo vigente oggi NON viene presentato al suo posto; "
+                          f"verifica manualmente su {dated_url}")}
+    part = _akn_part_hint(nv.norma)
+    text = _akn_article(act, nv.numero_articolo, part)
+    if not text:
+        return {**base, "esito": ARTICLE_NOT_FOUND,
+                "error": (f"articolo {nv.numero_articolo} non presente nel testo di {nv.norma} "
+                          f"vigente al {data_vigenza} (export Akoma Ntoso di Normattiva): può "
+                          "non essere ancora stato introdotto o essere già stato abrogato a "
+                          f"quella data. Verifica su {dated_url}")}
+    result = {**base, "text": text, "source": "normattiva-akn"}
+    if not part and annex_id_of(act.main_part):
+        result["allegato"] = act.main_part
+    return result
+
+
+async def fetch_article(nv: NormaVisitata, data_vigenza: "str | None" = None) -> dict:
     """Fetch article text from Normattiva or EUR-Lex.
+
+    ``data_vigenza`` (ISO date, optional) asks for the text as in force on that
+    date instead of today's; it is served from the Normattiva AKN export only.
 
     Returns: {"text": str, "url": str, "source": "normattiva"|"eurlex"}
     """
+    if data_vigenza:
+        return await _fetch_article_vigente_al(nv, data_vigenza)
     is_eurlex = nv.norma._is_eurlex()
     source = "eurlex" if is_eurlex else "normattiva"
     annex = split_annex(nv.numero_articolo)

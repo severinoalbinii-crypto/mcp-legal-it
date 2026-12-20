@@ -220,10 +220,12 @@ _ATTI_DENOMINATI_SPEC: list[tuple[str, str, str, list[str]]] = [
     ("decreto legislativo", "2000-08-18", "267", [
         "testo unico degli enti locali", "testo unico enti locali", "tu enti locali", "tuel"]),
     ("decreto del presidente della repubblica", "2001-06-06", "380", [
-        "testo unico edilizia", "testo unico dell'edilizia", "tu edilizia"]),
+        "testo unico edilizia", "testo unico dell'edilizia", "tu edilizia", "t.u. edilizia",
+        "testo unico delle disposizioni legislative e regolamentari in materia edilizia"]),
     ("decreto del presidente della repubblica", "2001-06-08", "327", [
         "testo unico sulle espropriazioni per pubblica utilità",
-        "testo unico espropriazioni", "tu espropri", "tu espropriazioni"]),
+        "testo unico espropriazioni", "tu espropri", "tu espropriazioni",
+        "testo unico espropri", "t.u. espropri"]),
     ("decreto del presidente della repubblica", "1971-11-24", "1199", [
         "semplificazione dei procedimenti in materia di ricorsi amministrativi",
         "ricorsi amministrativi"]),
@@ -303,7 +305,7 @@ _ATTI_DENOMINATI_SPEC: list[tuple[str, str, str, list[str]]] = [
     ("decreto legislativo", "1992-12-31", "545", [
         "ordinamento degli organi speciali di giurisdizione tributaria ed organizzazione degli uffici di collaborazione"]),
     ("decreto legislativo", "1992-12-30", "504", [
-        "riordino della finanza degli enti territoriali"]),
+        "riordino della finanza degli enti territoriali", "decreto ici"]),
     ("decreto legge", "1994-09-30", "564", ["disposizioni urgenti in materia fiscale"]),
     ("decreto legislativo", "1990-10-31", "346", [
         "testo unico sulle successioni e donazioni", "testo unico successioni e donazioni",
@@ -339,6 +341,36 @@ _ATTI_DENOMINATI_SPEC: list[tuple[str, str, str, list[str]]] = [
     ("decreto legge", "2021-03-22", "41", ["decreto sostegni"]),
     ("decreto legge", "2021-05-31", "77", [
         "decreto semplificazioni bis", "decreto governance pnrr"]),
+
+    # --- Edilizia, urbanistica, costruzioni, catasto, fiscalità immobiliare ---
+    # Added 2026-12-20 without network access to Normattiva: the extremes are
+    # the acts' published ones, but run test_atti_denominati_live.py (-m live)
+    # before a release, as for every other row of this table.
+    ("legge", "1942-08-17", "1150", [
+        "legge urbanistica", "legge urbanistica nazionale", "legge urbanistica fondamentale"]),
+    ("legge", "1971-11-05", "1086", ["legge sul cemento armato", "legge cemento armato"]),
+    ("legge", "1974-02-02", "64", ["legge sismica"]),
+    ("legge", "1985-02-28", "47", ["legge sul condono edilizio", "primo condono edilizio"]),
+    ("legge", "1989-01-09", "13", [
+        "legge sulle barriere architettoniche", "legge barriere architettoniche"]),
+    ("legge", "1991-01-09", "10", ["legge sul risparmio energetico"]),
+    ("decreto legislativo", "2016-11-25", "222", ["decreto scia 2"]),
+    ("decreto del presidente della repubblica", "1949-12-01", "1142", [
+        "regolamento catasto edilizio urbano"]),
+    ("decreto legge", "2024-05-29", "69", [
+        "decreto salva casa", "decreto salva-casa", "salva casa", "salva-casa", "dl salva casa"]),
+    ("decreto legge", "2016-10-17", "189", ["decreto sisma 2016"]),
+    ("decreto legge", "2009-04-28", "39", ["decreto abruzzo"]),
+    ("decreto legge", "2020-07-16", "76", ["decreto semplificazioni 2020"]),
+    ("decreto legge", "2019-04-18", "32", ["decreto sblocca cantieri", "sblocca cantieri"]),
+    ("decreto legislativo", "2016-04-18", "50", ["codice appalti 2016", "codice dei contratti 2016"]),
+    ("decreto del presidente della repubblica", "2010-10-05", "207", [
+        "regolamento appalti", "regolamento codice appalti",
+        "regolamento di esecuzione del codice appalti"]),
+    ("decreto del presidente della repubblica", "2000-12-28", "445", [
+        "testo unico documentazione amministrativa", "tu documentazione amministrativa"]),
+    ("legge", "2019-12-27", "160", ["legge di bilancio 2020"]),
+    ("decreto legge", "2011-12-06", "201", ["decreto salva italia", "salva italia"]),
 ]
 
 ATTI_DENOMINATI: dict[str, dict] = {}
@@ -398,6 +430,12 @@ NORMATTIVA_SEARCH = {
     "ccp": "codice dei contratti pubblici",
     "codice appalti": "codice dei contratti pubblici",
     "codice contratti pubblici": "codice dei contratti pubblici",
+    "codice dei contratti": "codice dei contratti pubblici",
+    "nuovo codice dei contratti": "codice dei contratti pubblici",
+    "codice dei beni culturali": "codice dei beni culturali e del paesaggio",
+    "codice beni culturali": "codice dei beni culturali e del paesaggio",
+    "codice del paesaggio": "codice dei beni culturali e del paesaggio",
+    "codice urbani": "codice dei beni culturali e del paesaggio",
     "cdc": "codice del consumo",
     "cdpc": "codice della protezione civile",
     "cds": "codice della strada",

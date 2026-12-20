@@ -9,6 +9,7 @@ import os
 import re
 import tempfile
 import time
+from datetime import date as _date
 from typing import Literal
 
 import httpx
@@ -187,11 +188,28 @@ _IT_LONG_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
-# "D.Lgs. 196/2003", "legge n. 241 del 1990", "legge n. 241/1990"
+# "D.Lgs. 196/2003", "legge n. 241 del 1990", "legge n. 241/1990", and the
+# two-digit years of everyday practice: "D.Lgs. 81/08", "L. 241/90".
 _IT_SHORT_PATTERN = re.compile(
-    rf"^({_TIPO_ALT})\s*(?:n\.?\s*)?(\d+)\s*(?:/|\s+del\s+)\s*(\d{{4}})",
+    rf"^({_TIPO_ALT})\s*(?:n\.?\s*)?(\d+)\s*(?:/|\s+del\s+)\s*(\d{{4}}|\d{{2}})(?!\d)",
     re.IGNORECASE,
 )
+
+
+def _expand_year(anno: str) -> str:
+    """Four-digit year for a cited one: "08" → "2008", "90" → "1990".
+
+    A two-digit year not later than the current one is read in this century,
+    any other in the last: Italian acts are cited that way ("L. 241/90",
+    "D.Lgs. 81/08"), and no act of the 1900s up to the current two-digit year is
+    cited in short form often enough to win over the recent one.
+    """
+    if len(anno) != 2:
+        return anno
+    current = _clock.today().year
+    century = current - current % 100
+    year = century + int(anno)
+    return str(year if year <= current else year - 100)
 
 
 def _canonical_tipo(raw: str) -> str:
@@ -254,7 +272,7 @@ def _resolve_act(act_name: str) -> dict | None:
     short_match = _IT_SHORT_PATTERN.match(candidate)
     if short_match:
         tipo_raw, numero, anno = short_match.groups()
-        return {"tipo_atto": _canonical_tipo(tipo_raw), "data": anno, "numero_atto": numero}
+        return {"tipo_atto": _canonical_tipo(tipo_raw), "data": _expand_year(anno), "numero_atto": numero}
 
     return None
 
@@ -303,6 +321,10 @@ def _format_result(article_result: dict, annotations_result: dict | None = None)
 
     if text:
         parts.append(f"**Fonte**: {source.title()} — {url}\n")
+        if article_result.get("vigenza"):
+            y, m, d = article_result["vigenza"].split("-")
+            parts.append(f"**Testo vigente al {d}/{m}/{y}** (versione storica, non necessariamente "
+                         "quella in vigore oggi).\n")
         if article_result.get("allegato"):
             parts.append(f"**Testo tratto dall'{article_result['allegato']}** dell'atto, non dal suo articolato.\n")
         parts.append(text)
@@ -364,12 +386,64 @@ def _failed_fetch(nv: NormaVisitata, exc: Exception) -> dict:
     return result
 
 
-async def _cite_law_struct(reference: str) -> dict:
+def _parse_vigenza(raw: str, act_date: str = "") -> tuple[str, str | None]:
+    """Validate the date of vigenza a caller asks for: ``(iso_date, error)``.
+
+    Accepts "AAAA-MM-GG" and "GG/MM/AAAA". An empty value is "today's text"
+    (``("", None)``). A date in the future, or before the act was adopted, has
+    no text to serve and is an error rather than a silent fallback.
+    """
+    raw = (raw or "").strip()
+    if not raw:
+        return "", None
+    m = re.fullmatch(r"(\d{4})-(\d{1,2})-(\d{1,2})", raw)
+    if m:
+        y, mo, d = m.groups()
+    else:
+        m = re.fullmatch(r"(\d{1,2})[/.](\d{1,2})[/.](\d{4})", raw)
+        if not m:
+            return "", (f"data di vigenza '{raw}' non valida: usa il formato AAAA-MM-GG "
+                        "(es. 2019-01-01) o GG/MM/AAAA")
+        d, mo, y = m.groups()
+    try:
+        when = _date(int(y), int(mo), int(d))
+    except ValueError:
+        return "", f"data di vigenza '{raw}' inesistente"
+    if when > _clock.today():
+        return "", (f"data di vigenza {when.isoformat()} futura: Normattiva non pubblica "
+                    "testi vigenti in date successive a oggi")
+    act_date = (act_date or "").strip()
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", act_date) and when.isoformat() < act_date:
+        return "", (f"data di vigenza {when.isoformat()} anteriore alla data dell'atto "
+                    f"({act_date}): a quella data l'atto non esisteva")
+    if re.fullmatch(r"\d{4}", act_date) and when.year < int(act_date):
+        return "", (f"data di vigenza {when.isoformat()} anteriore all'anno dell'atto "
+                    f"({act_date}): a quella data l'atto non esisteva")
+    return when.isoformat(), None
+
+
+async def _fetch(nv: NormaVisitata, vigenza: str = "") -> dict:
+    """fetch_article for today's text, or for the text in force on ``vigenza``."""
+    try:
+        if vigenza:
+            return await fetch_article(nv, data_vigenza=vigenza)
+        return await fetch_article(nv)
+    except Exception as e:
+        return _failed_fetch(nv, e)
+
+
+def _urn_without_vigenza(url: str) -> str | None:
+    """The act/article URN of a (possibly dated) Normattiva URL, without ``!vig=``."""
+    urn = _urn_from_url(url)
+    return urn.split("!vig=", 1)[0] if urn else urn
+
+
+async def _cite_law_struct(reference: str, vigenza: str = "") -> dict:
     """Structured article lookup (no Brocardi): the JSON face of cite_law."""
-    return (await _cite_law_lookup(reference))[0]
+    return (await _cite_law_lookup(reference, vigenza))[0]
 
 
-async def _cite_law_lookup(reference: str) -> tuple[dict, str | None]:
+async def _cite_law_lookup(reference: str, vigenza: str = "") -> tuple[dict, str | None]:
     """The JSON face of cite_law, plus the outcome of the existence check.
 
     The outcome is ``ARTICLE_NOT_FOUND`` (the article is not in the act),
@@ -380,7 +454,7 @@ async def _cite_law_lookup(reference: str) -> tuple[dict, str | None]:
         "formato": "json", "riferimento": reference, "articolo": "",
         "atto": {"tipo_atto": "", "data": "", "numero_atto": "", "descrizione": ""},
         "url": "", "urn": None, "fonte": "", "allegato": None, "testo": "", "errore": None,
-        "data_consultazione": today,
+        "data_consultazione": today, "vigenza": None,
     }
     article, act_name = _parse_reference(reference)
     if not act_name:
@@ -400,12 +474,14 @@ async def _cite_law_lookup(reference: str) -> tuple[dict, str | None]:
         "numero_atto": act_info.get("numero_atto", ""),
         "descrizione": str(nv.norma),
     }
-    try:
-        result = await fetch_article(nv)
-    except Exception as e:
-        result = _failed_fetch(nv, e)
+    vig, vig_error = _parse_vigenza(vigenza, act_info.get("data", ""))
+    if vig_error:
+        base["errore"] = vig_error
+        return base, None
+    base["vigenza"] = vig or None
+    result = await _fetch(nv, vig)
     base["url"] = result.get("url", "") or nv.url()
-    base["urn"] = _urn_from_url(base["url"])
+    base["urn"] = _urn_without_vigenza(base["url"])
     # Cited with the year only, the act is queried as YYYY-01-01. The scraper replaces that
     # with the act's real date (from the Normattiva page); when it could not, the URL still
     # works but its date is a placeholder, so no URN is presented as the act's own.
@@ -426,10 +502,11 @@ async def _cite_law_lookup(reference: str) -> tuple[dict, str | None]:
     return base, result.get("esito")
 
 
-async def _cite_law_impl(reference: str, include_annotations: bool = False, formato: str = "markdown") -> str:
+async def _cite_law_impl(reference: str, include_annotations: bool = False, formato: str = "markdown",
+                         vigenza: str = "") -> str:
     """Implementation of cite_law (testable without MCP wrapper)."""
     if formato == "json":
-        return json.dumps(await _cite_law_struct(reference), ensure_ascii=False)
+        return json.dumps(await _cite_law_struct(reference, vigenza), ensure_ascii=False)
     article, act_name = _parse_reference(reference)
     if not act_name:
         return f"**Errore**: impossibile interpretare il riferimento '{reference}'. Formato atteso: 'art. <numero> <atto>'"
@@ -440,10 +517,10 @@ async def _cite_law_impl(reference: str, include_annotations: bool = False, form
 
     nv = _build_nv(act_info, article)
 
-    try:
-        article_result = await fetch_article(nv)
-    except Exception as e:
-        article_result = _failed_fetch(nv, e)
+    vig, vig_error = _parse_vigenza(vigenza, act_info.get("data", ""))
+    if vig_error:
+        return f"**Errore**: {vig_error}"
+    article_result = await _fetch(nv, vig)
 
     # An article the act does not have has nothing to annotate (and Brocardi would
     # only be searched page by page for it).
@@ -466,17 +543,16 @@ async def _cite_law_impl(reference: str, include_annotations: bool = False, form
     return _format_result(article_result) + brocardi_md
 
 
-async def _fetch_law_article_impl(act_type: str, article: str, date: str = "", act_number: str = "") -> str:
+async def _fetch_law_article_impl(act_type: str, article: str, date: str = "", act_number: str = "",
+                                  vigenza: str = "") -> str:
     """Implementation of fetch_law_article (testable without MCP wrapper)."""
     norma = Norma(tipo_atto=act_type, data=date, numero_atto=act_number)
     nv = NormaVisitata(norma=norma, numero_articolo=article)
 
-    try:
-        result = await fetch_article(nv)
-    except Exception as e:
-        result = _failed_fetch(nv, e)
-
-    return _format_result(result)
+    vig, vig_error = _parse_vigenza(vigenza, date)
+    if vig_error:
+        return f"**Errore**: {vig_error}"
+    return _format_result(await _fetch(nv, vig))
 
 
 async def _fetch_law_annotations_impl(act_type: str, article: str, date: str = "", act_number: str = "") -> str:
@@ -493,6 +569,7 @@ async def cite_law(
     reference: str,
     include_annotations: bool = False,
     formato: Literal["markdown", "json"] = "markdown",
+    vigenza: str = "",
 ) -> str:
     """Recupera il testo ufficiale di una norma di legge. USARE SEMPRE prima di citare qualsiasi norma.
 
@@ -538,13 +615,22 @@ async def cite_law(
                  ("L. 742/1969") la data completa è letta dalla pagina Normattiva
                  ("1969-10-07"), e se non è ricavabile "urn" è null (mai una data fittizia).
                  In modalità json le annotazioni Brocardi non sono incluse
-                 (include_annotations viene ignorato).
+                 (include_annotations viene ignorato). "vigenza" riporta la data di
+                 vigenza richiesta (AAAA-MM-GG), null per il testo vigente oggi.
+        vigenza: Data alla quale leggere il testo (multivigenza), es. "2019-01-01" o
+                 "01/01/2019". Vuoto (default) = testo vigente oggi. Serve per fatti,
+                 annualità d'imposta o procedimenti regolati dalla norma com'era allora.
+                 Solo atti italiani su Normattiva (non EUR-Lex, non allegati); il testo
+                 proviene dall'export Akoma Ntoso. Se la versione storica non è
+                 disponibile il tool restituisce un errore e non ripiega mai sul testo
+                 vigente oggi. Data futura o anteriore all'atto = errore.
     """
-    return await _cite_law_impl(reference, include_annotations, formato)
+    return await _cite_law_impl(reference, include_annotations, formato, vigenza)
 
 
 @mcp.tool(tags={"normativa"})
-async def fetch_law_article(act_type: str, article: str, date: str = "", act_number: str = "") -> str:
+async def fetch_law_article(act_type: str, article: str, date: str = "", act_number: str = "",
+                            vigenza: str = "") -> str:
     """Recupero a basso livello di un articolo con parametri espliciti da Normattiva o EUR-Lex.
     Usare cite_law() per il caso comune; questo tool è per quando serve controllo preciso
     sul tipo atto, anno e numero (es. ambiguità di abbreviazione).
@@ -558,8 +644,10 @@ async def fetch_law_article(act_type: str, article: str, date: str = "", act_num
                  (allegato intero, es. di un regolamento UE)
         date: Anno o data dell'atto, es. "2016", "2003-06-30" (opzionale per i codici)
         act_number: Numero dell'atto, es. "196", "679" (opzionale per i codici)
+        vigenza: Data alla quale leggere il testo, es. "2019-01-01" (opzionale; vuoto =
+                 testo vigente oggi). Solo Normattiva; nessun ripiego sul testo attuale.
     """
-    return await _fetch_law_article_impl(act_type, article, date, act_number)
+    return await _fetch_law_article_impl(act_type, article, date, act_number, vigenza)
 
 
 @mcp.tool(tags={"normativa"})
