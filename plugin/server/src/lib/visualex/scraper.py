@@ -11,7 +11,9 @@ from bs4 import BeautifulSoup, NavigableString, Tag, XMLParsedAsHTMLWarning
 
 warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
 
+from .. import _clock
 from .._http import note_source
+from . import normattiva_api
 from .akn_parser import annex_id_of, normalize_article_key
 from .models import Norma, NormaVisitata, names_an_annex, split_annex
 from .map import codice_urn, find_brocardi_url
@@ -182,6 +184,10 @@ async def _fetch_article_vigente_al(nv: NormaVisitata, data_vigenza: str) -> dic
 
     act = await fetch_act_akn(nv.norma, data_vigenza=data_vigenza.replace("-", ""))
     if act is None:
+        # Second official source: the OpenData API serves the same dated text.
+        served = await _testo_da_api(nv, url, vigenza=data_vigenza)
+        if served is not None:
+            return {**base, **served}
         return {**base, "esito": CHECK_UNAVAILABLE,
                 "error": (f"testo di {nv.norma} vigente al {data_vigenza} non disponibile: "
                           "l'export Akoma Ntoso di Normattiva per quella data non è stato "
@@ -201,16 +207,116 @@ async def _fetch_article_vigente_al(nv: NormaVisitata, data_vigenza: str) -> dic
     return result
 
 
+#: Value of ``data_vigenza`` asking for the article's original text.
+ORIGINALE = "originale"
+
+
+async def _testo_da_api(nv: NormaVisitata, url: str, *, vigenza: "str | None" = None,
+                        originale: bool = False) -> "dict | None":
+    """The article text from the OpenData API, only if it is the article asked for.
+
+    Returns the fields to merge into a result (text, source, periodo_vigenza), or
+    None when the API has no single valid version or serves another article.
+    """
+    risposta = await normattiva_api.interroga(url, vigenza=vigenza, originale=originale,
+                                              scelta="" if originale else None)
+    v = risposta.versione
+    if v is None or not v.html:
+        return None
+    text, served = _normattiva_article_page(v.html)
+    requested = _article_identity(normalize_article_key(nv.numero_articolo))
+    if not text or requested is None or served is None or _article_identity(served) != requested:
+        return None
+    return {"text": text, "source": "normattiva-api", "periodo_vigenza": v.periodo()}
+
+
+async def _fetch_article_originale(nv: NormaVisitata) -> dict:
+    """The article in its original text (``@originale``), from the OpenData API only."""
+    if nv.norma._is_eurlex():
+        return {"text": "", "url": nv.norma.url(), "source": "eurlex",
+                "error": "il testo originale è disponibile solo per gli atti italiani su Normattiva"}
+    if names_an_annex(nv.numero_articolo) or not nv.numero_articolo:
+        return {"text": "", "url": nv.norma.url(), "source": "normattiva",
+                "error": "il testo originale è disponibile per un articolo indicato, non per allegati o atti interi"}
+    full = await with_full_date(nv.norma)
+    if full is not nv.norma:
+        nv = NormaVisitata(norma=full, numero_articolo=nv.numero_articolo)
+    url = nv.url()
+    if not url:
+        return {"text": "", "url": "", "source": "", "error": "Could not generate URL for this act"}
+    base = {"text": "", "url": f"{url}@originale", "source": "normattiva", "data_atto": nv.norma.data,
+            "vigenza": ORIGINALE}
+    risposta = await normattiva_api.interroga(url, originale=True, scelta="")
+    if risposta.non_trovato:
+        return {**base, "esito": ARTICLE_NOT_FOUND,
+                "error": (f"articolo {nv.numero_articolo} non presente nel testo originale di {nv.norma} "
+                          "secondo l'API OpenData di Normattiva (può essere stato introdotto da una "
+                          f"modifica successiva). Verifica su {base['url']}")}
+    served = await _testo_da_api(nv, url, originale=True) if risposta.versione else None
+    if served is None:
+        why = risposta.motivo or "l'API non ha restituito l'articolo richiesto"
+        return {**base, "esito": CHECK_UNAVAILABLE,
+                "error": (f"testo originale di {nv} non disponibile: {why}. Il testo vigente NON "
+                          f"viene presentato al suo posto; verifica su {base['url']}")}
+    return {**base, **served}
+
+
+async def _con_periodo(result: dict, nv: NormaVisitata, data_vigenza: "str | None") -> dict:
+    """Add the period in force of the version served (and any change already scheduled).
+
+    The period comes from the OpenData API asked for the same URN on the same
+    day; when the API cannot say, the result is returned as it was.
+    """
+    if (result.get("error") or not result.get("text") or result.get("periodo_vigenza")
+            or not str(result.get("source", "")).startswith("normattiva")
+            or split_annex(nv.numero_articolo) or normattiva_api.api_disabled()):
+        return result
+    url = result.get("url", "")
+    giorno = data_vigenza or _clock.today().isoformat()
+    if data_vigenza:
+        corrente, ultima = await normattiva_api.interroga(url, vigenza=giorno), None
+    else:
+        corrente, ultima = await asyncio.gather(
+            normattiva_api.interroga(url, vigenza=giorno),
+            normattiva_api.interroga(url, scelta=""),
+        )
+    result = dict(result)
+    if corrente.versione is not None:
+        result["periodo_vigenza"] = corrente.versione.periodo()
+    elif corrente.non_trovato:
+        result["nota_vigenza"] = (f"l'API OpenData di Normattiva non trova l'articolo in vigore al "
+                                  f"{giorno}, mentre il testo è stato ottenuto da altra fonte "
+                                  "Normattiva: verifica la versione sul sito")
+    if ultima is not None and ultima.versione is not None and ultima.versione.inizio > giorno:
+        result["prossima_versione_dal"] = ultima.versione.inizio
+    return result
+
+
 async def fetch_article(nv: NormaVisitata, data_vigenza: "str | None" = None) -> dict:
     """Fetch article text from Normattiva or EUR-Lex.
 
     ``data_vigenza`` (ISO date, optional) asks for the text as in force on that
-    date instead of today's; it is served from the Normattiva AKN export only.
+    date instead of today's; it is served from the Normattiva AKN export (or,
+    when that is unreachable, the OpenData API). ``"originale"`` asks for the
+    original text, from the OpenData API.
+
+    For Normattiva articles the result also carries ``periodo_vigenza``
+    (``{"dal", "al"}``, ISO dates, ``al`` None when open-ended) and, when a later
+    version is already published, ``prossima_versione_dal``.
 
     Returns: {"text": str, "url": str, "source": "normattiva"|"eurlex"}
     """
+    if data_vigenza == ORIGINALE:
+        return await _fetch_article_originale(nv)
     if data_vigenza:
-        return await _fetch_article_vigente_al(nv, data_vigenza)
+        result = await _fetch_article_vigente_al(nv, data_vigenza)
+    else:
+        result = await _fetch_article_oggi(nv)
+    return await _con_periodo(result, nv, data_vigenza)
+
+
+async def _fetch_article_oggi(nv: NormaVisitata) -> dict:
+    """Today's text of the article (AKN export first, HTML page as fallback)."""
     is_eurlex = nv.norma._is_eurlex()
     source = "eurlex" if is_eurlex else "normattiva"
     annex = split_annex(nv.numero_articolo)

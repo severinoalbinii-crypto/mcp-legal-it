@@ -35,6 +35,7 @@ questo documento. Le due liste non possono divergere.
 | Host | Titolare |
 |------|----------|
 | `www.normattiva.it` | Normattiva — Istituto Poligrafico e Zecca dello Stato |
+| `api.normattiva.it` | Normattiva OpenData API — IPZS (periodi di vigenza, testo originale; richiesta POST di sola lettura) |
 | `www.gazzettaufficiale.it` | Gazzetta Ufficiale — IPZS |
 | `www.italgiure.giustizia.it` | Corte di cassazione — Ministero della giustizia |
 | `www.giustizia-amministrativa.it` | Giustizia amministrativa (TAR e Consiglio di Stato) |
