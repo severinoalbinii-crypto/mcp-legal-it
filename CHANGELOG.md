@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed (CeRDEF)
+- `cerca_giurisprudenza_tributaria` con la sola `data_da` (e `cerca_giurisprudenza_unificata` con il solo `anno_da`) rispondeva "Nessun provvedimento" anche quando ce n'erano: senza data finale il portale cerca quel solo giorno. Ora la data finale mancante è oggi. **Le ricerche fatte con la sola data iniziale vanno ripetute.**
 - `ultime_sentenze_tributarie` rispondeva "Nessun provvedimento" per le Corti di giustizia tributaria quando gli ultimi 12 mesi erano vuoti, benché il portale ne avesse decine di migliaia: le pubblica con molti mesi di ritardo. Ora risale a passi di sei mesi fino ai più recenti disponibili e avvisa che non sono novità.
 
 ### Security (accesso GitHub)

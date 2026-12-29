@@ -28,6 +28,7 @@ from datetime import date, datetime
 
 import httpx
 
+from src.lib import _clock
 from src.lib._http import retry_request
 from src.lib._paging import page, resume_hint
 from bs4 import BeautifulSoup
@@ -460,6 +461,9 @@ def _build_form(
     a = _parse_data(data_a, "data_a")
     if da and a and da > a:
         raise ValueError(f"data_da ({da:%d/%m/%Y}) è successiva a data_a ({a:%d/%m/%Y})")
+    if da and not a:
+        # With a start date alone the portal searches that single day, not "from then on".
+        a = max(da, _clock.today())
     parole = parole.strip()
     if not (parole or numero or da or a or tipo or filtro):
         # The portal would answer "Occorre compilare almeno un campo".

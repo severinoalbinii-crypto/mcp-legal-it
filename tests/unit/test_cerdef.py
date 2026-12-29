@@ -447,6 +447,19 @@ class TestBuildForm:
         assert modulo["superEnte"] == "Tutte le Corti di giustizia tributaria di secondo grado"
         assert modulo["ente"] == ""
 
+    def test_sola_data_iniziale_arriva_a_oggi(self, monkeypatch):
+        # Il portale, con la sola data iniziale, cerca quel solo giorno: zero falsi.
+        monkeypatch.setenv("LEGAL_TODAY", "2026-09-28")
+        modulo = _build_form(parole="IMU ATER", data_da="01/01/2012")
+        assert (modulo["giornoDataEmissioneDa"], modulo["annoDataEmissioneDa"]) == ("1", "2012")
+        assert (modulo["giornoDataEmissioneA"], modulo["meseDataEmissioneA"], modulo["annoDataEmissioneA"]) == (
+            "28", "9", "2026")
+
+    def test_sola_data_finale_resta_aperta(self):
+        modulo = _build_form(parole="IVA", data_a="31/12/2015")
+        assert not modulo.get("annoDataEmissioneDa")
+        assert modulo["annoDataEmissioneA"] == "2015"
+
     def test_iso_dates_accepted(self):
         modulo = _build_form(data_da="2025-09-28", data_a="2026-09-28")
         assert (modulo["giornoDataEmissioneDa"], modulo["meseDataEmissioneDa"], modulo["annoDataEmissioneDa"]) == ("28", "9", "2025")
@@ -1174,3 +1187,11 @@ async def test_live_guid_inesistente():
     result = await _cerdef_leggi_provvedimento_impl("{00000000-0000-4000-8000-000000000000}")
     assert result.error_type == "not_found", result.to_str()[:400]
     assert "provvedimento non trovato" in result.to_str()
+
+
+@pytest.mark.live
+async def test_live_sola_data_iniziale_non_e_un_solo_giorno():
+    aperta = await search_giurisprudenza(parole="IMU ATER", ente="corte_suprema", data_da="01/01/2012", rows=50)
+    guid = {doc.guid for doc in aperta.risultati}
+    assert "{28A55CEE-70C4-4A2E-9A39-277827C2865C}" in guid  # Cass. 3841/2025
+    assert "{09C64AF0-7213-40D9-8AC8-50AEAC8F2AD0}" in guid  # Cass. 20135/2019
