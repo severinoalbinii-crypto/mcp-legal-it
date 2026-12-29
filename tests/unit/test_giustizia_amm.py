@@ -19,15 +19,19 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from src.lib.giustizia_amm.client import (
     SEDI,
     TIPI_PROVVEDIMENTO,
+    GASession,
     ProvvedimentoResult,
+    _build_action_url,
     _build_search_params,
     _compose_numero,
     _extract_form_action,
+    _extract_form_hidden_fields,
     _extract_p_auth,
     _extract_portlet_id,
     _is_error_page,
     _parse_results,
     _parse_total,
+    _parse_xml_meta,
     _parse_xml_text,
     _resolve_schema,
     _SEARCH_PATH,
@@ -53,7 +57,7 @@ _PORTLET = "decisioni_pareri_web_DecisioniPareriWebPortlet_INSTANCE_XKc17mrB8J10
 _ACTION = (
     "https://www.giustizia-amministrativa.it/web/guest/dcsnprr"
     f"?p_p_id={_PORTLET}&p_p_lifecycle=1&p_p_state=normal&p_p_mode=view"
-    f"&_{_PORTLET}_javax.portlet.action=search&p_auth=6O8im78W"
+    f"&_{_PORTLET}_jakarta.portlet.action=search&p_auth=6O8im78W"
 )
 
 # The real search page: the portlet id and p_auth live only in the form action.
@@ -132,6 +136,28 @@ _SEARCH_HTML = """
 </body></html>
 """
 
+_SEARCH_HTML_CARDS = """
+<html><body>
+<div class="service-card col">
+ <div class="service-card__meta mb-1">NGR: 202403204</div>
+ <div class="service-card__header">SENTENZA sede di ROMA, sezione SEZIONE 4Q, numero provv.: 202619663</div>
+ <a class="visited-provvedimenti clickable" href="https://mdp.giustizia-amministrativa.it/visualizza/?schema=tar_rm&amp;nrg=202403204&amp;nomeFile=202619663_01.pdf">Apri</a>
+ <div class="service-card__description mdp-provvedimento-card__snippet">Controversia in materia di appalto pubblico.</div>
+ <div class="service-card__meta">ECLI:IT:TARLAZ:2026:19663SENT</div>
+</div>
+<div class="service-card col">
+ <div class="service-card__meta mb-1">NGR: 202401476</div>
+ <div class="service-card__header">ORDINANZA sede di CONSIGLIO DI STATO, sezione SEZIONE 5, numero provv.: 202605674</div>
+ <a class="visited-provvedimenti clickable" href="https://mdp.giustizia-amministrativa.it/visualizza/?schema=cds&amp;nrg=202401476&amp;nomeFile=202605674_18.pdf">Apri</a>
+ <div class="service-card__description mdp-provvedimento-card__snippet">Appalto di servizi e gara pubblica.</div>
+ <div class="service-card__meta">ECLI:IT:CDS:2026:5674ORD</div>
+</div>
+<article class="ricerca--item mdp-provvedimenti-pagination">
+ <div>Risultati da 1 a 20 di 86214 totali</div>
+</article>
+</body></html>
+"""
+
 _SEARCH_HTML_EMPTY = """<html><body><div class="risultati"></div></body></html>"""
 
 # Real <GA> shape: sections are nested under <Provvedimento>, never direct
@@ -187,6 +213,38 @@ _MDP_404_PAGE = b"""<!DOCTYPE html>
 """
 
 
+_MDP_HTML_DOCUMENT = b"""<!DOCTYPE html>
+<html><head><title>202619663_01.pdf</title></head><body>
+<main><article>
+<p class="date">Pubblicato il 14/12/2026</p>
+<p class="registry"><b>N. 19663 /2026 REG.PROV.COLL.</b></p>
+<p class="registry"><b>N. 03204/2024 REG.RIC.</b></p>
+<figure><img src="data:image/png;base64,not-real-image-data"></figure>
+<h1>REPUBBLICA ITALIANA</h1>
+<h1>IN NOME DEL POPOLO ITALIANO</h1>
+<p>Il Tribunale Amministrativo Regionale per il Lazio</p>
+<h1>SENTENZA</h1>
+<p>Ritenuto e considerato in fatto e diritto quanto segue.</p>
+<h2>FATTO</h2><p>La ricorrente ha partecipato a una procedura di gara pubblica.</p>
+<h2>P.Q.M.</h2><p>Il Tribunale respinge il ricorso.</p>
+</article></main></body></html>
+"""
+
+_MDP_HTML_LEGACY_DOCUMENT = b"""<!DOCTYPE html>
+<html><head><style>p.popolo { font-family: serif; }</style></head>
+<body>Pubblicato il 11/12/2026
+<p class="registri"><b>N. 09091/2026REG.PROV.COLL.</b></p>
+<p class="registri"><b>N. 08005/2025 REG.RIC.</b></p>
+<p class="repubblica">REPUBBLICA ITALIANA</p>
+<p class="innome">IN NOME DEL POPOLO ITALIANO</p>
+<p class="sezione">Il Consiglio di Stato</p>
+<p class="sezione">SENTENZA</p>
+<p class="popolo">Il ricorso riguarda una procedura di appalto pubblico.</p>
+<p class="fatto">P.Q.M.</p>
+<p class="popolo">Il Consiglio di Stato accoglie il ricorso.</p>
+</body></html>
+"""
+
 # ---------------------------------------------------------------------------
 # Helper
 # ---------------------------------------------------------------------------
@@ -227,11 +285,38 @@ class TestExtractPortletId:
 
 
 class TestExtractFormAction:
-    def test_extracts_absolute_action_url(self):
+    def test_extracts_absolute_jakarta_action_url(self):
         assert _extract_form_action(_SEARCH_PAGE_HTML) == _ACTION
+        assert "jakarta.portlet.action=search" in _extract_form_action(_SEARCH_PAGE_HTML)
+
+    def test_extracts_legacy_javax_action_url(self):
+        legacy_html = _SEARCH_PAGE_HTML.replace("jakarta.portlet.action", "javax.portlet.action")
+        assert "javax.portlet.action=search" in _extract_form_action(legacy_html)
 
     def test_returns_empty_when_no_form(self):
         assert _extract_form_action("<html></html>") == ""
+
+
+class TestBuildActionUrl:
+    def test_fallback_uses_current_jakarta_action_parameter(self):
+        action = _build_action_url(_PORTLET, "token")
+        assert f"_{_PORTLET}_jakarta.portlet.action=search" in action
+        assert "javax.portlet.action" not in action
+
+
+class TestExtractFormHiddenFields:
+    def test_extracts_current_form_hidden_values(self):
+        html = f"""<form id="_{_PORTLET}_provvedimentiForm">
+        <input type="hidden" name="_{_PORTLET}_isAdvancedSearch" value="server-default">
+        <input type="hidden" name="_{_PORTLET}_asSearchMode" value="">
+        </form>"""
+        assert _extract_form_hidden_fields(html, _PORTLET) == {
+            f"_{_PORTLET}_isAdvancedSearch": "server-default",
+            f"_{_PORTLET}_asSearchMode": "",
+        }
+
+    def test_returns_empty_without_matching_form(self):
+        assert _extract_form_hidden_fields("<form></form>", _PORTLET) == {}
 
 
 class TestExtractPAuth:
@@ -274,10 +359,25 @@ class TestBuildSearchParams:
         params = _build_search_params(_PORTLET, numero="202301234")
         assert params[f"_{_PORTLET}_numeroProvvedimenti"] == "202301234"
 
-    def test_mandatory_mode_fields_always_present(self):
+    def test_current_form_mode_and_submit_fields_are_present(self):
         params = _build_search_params(_PORTLET)
-        assert params[f"_{_PORTLET}_searchModeRadio"] == "provv"
-        assert params[f"_{_PORTLET}_isAdvancedSearch"] == "false"
+        assert params[f"_{_PORTLET}_searchMode"] == "provv"
+        assert params[f"_{_PORTLET}_findBtn"] == "true"
+        assert f"_{_PORTLET}_searchModeRadio" not in params
+        assert f"_{_PORTLET}_isAdvancedSearch" not in params
+
+    def test_live_hidden_defaults_are_preserved(self):
+        params = _build_search_params(
+            _PORTLET,
+            query="appalto",
+            form_hidden_fields={
+                f"_{_PORTLET}_isAdvancedSearch": "server-default",
+                f"_{_PORTLET}_asSearchMode": "",
+            },
+        )
+        assert params[f"_{_PORTLET}_searchtextProvvedimenti"] == "appalto"
+        assert params[f"_{_PORTLET}_isAdvancedSearch"] == "server-default"
+        assert params[f"_{_PORTLET}_asSearchMode"] == ""
 
     def test_all_keys_are_portlet_scoped(self):
         params = _build_search_params(_PORTLET, query="x")
@@ -374,6 +474,29 @@ class TestParseResults:
         assert doc.nome_file == "202605674_18.html"
         assert doc.tipo == "ORDINANZA"
 
+    def test_parses_current_service_cards_and_skips_pagination(self):
+        results = _parse_results(_SEARCH_HTML_CARDS)
+        assert len(results) == 2
+
+        tar, cds = results
+        assert tar.sede == "tar_rm"
+        assert tar.sede_label == "TAR Lazio - Roma"
+        assert tar.nrg == "202403204"
+        assert tar.nome_file == "202619663_01.pdf"
+        assert tar.numero == "202619663"
+        assert tar.tipo == "SENTENZA"
+        assert tar.anno == "2026"
+        assert tar.sezione == "SEZIONE 4Q"
+        assert tar.ecli == "ECLI:IT:TARLAZ:2026:19663SENT"
+        assert tar.oggetto == "Controversia in materia di appalto pubblico."
+
+        assert cds.sede == "cds"
+        assert cds.sede_label == "Consiglio di Stato"
+        assert cds.nrg == "202401476"
+        assert cds.nome_file == "202605674_18.pdf"
+        assert cds.tipo == "ORDINANZA"
+        assert cds.ecli == "ECLI:IT:CDS:2026:5674ORD"
+
     def test_empty_html_returns_empty_list(self):
         assert _parse_results(_SEARCH_HTML_EMPTY) == []
 
@@ -397,6 +520,9 @@ class TestIsErrorPage:
 
     def test_real_xml_is_not_an_error_page(self):
         assert _is_error_page(_MDP_XML) is False
+
+    def test_current_html_judgment_is_not_an_error_page(self):
+        assert _is_error_page(_MDP_HTML_DOCUMENT) is False
 
 
 # ---------------------------------------------------------------------------
@@ -435,6 +561,38 @@ class TestParseXmlText:
     def test_empty_sections_return_strings(self):
         title, body = _parse_xml_text(_MDP_XML_EMPTY_SECTIONS)
         assert isinstance(title, str) and isinstance(body, str)
+
+    def test_extracts_current_html_judgment_text_without_inline_image_data(self):
+        title, body = _parse_xml_text(_MDP_HTML_DOCUMENT)
+        assert title == "SENTENZA n. 19663/2026"
+        assert "La ricorrente ha partecipato a una procedura di gara pubblica." in body
+        assert "DISPOSITIVO" in body
+        assert "Il Tribunale respinge il ricorso." in body
+        assert "not-real-image-data" not in body
+
+    def test_extracts_legacy_body_only_html_judgment(self):
+        title, body = _parse_xml_text(_MDP_HTML_LEGACY_DOCUMENT)
+        assert title == "SENTENZA n. 9091/2026"
+        assert "procedura di appalto pubblico" in body
+        assert "DISPOSITIVO" in body
+        assert "accoglie il ricorso" in body
+
+    def test_extracts_legacy_html_metadata(self):
+        assert _parse_xml_meta(_MDP_HTML_LEGACY_DOCUMENT) == {
+            "data_pubblicazione": "11/12/2026",
+            "numero": "9091/2026",
+            "tipologia": "SENTENZA",
+        }
+
+    def test_legacy_html_is_not_mistaken_for_error_page(self):
+        assert _is_error_page(_MDP_HTML_LEGACY_DOCUMENT) is False
+
+    def test_extracts_current_html_judgment_metadata(self):
+        assert _parse_xml_meta(_MDP_HTML_DOCUMENT) == {
+            "data_pubblicazione": "14/12/2026",
+            "numero": "19663/2026",
+            "tipologia": "SENTENZA",
+        }
 
     def test_invalid_xml_fallback(self):
         title, body = _parse_xml_text(b"<not valid xml <<>>")
@@ -541,10 +699,34 @@ def _patch_session(search_html=_SEARCH_HTML, doc_bytes=_MDP_XML):
     session.search = AsyncMock(return_value=search_html)
     session.fetch_text = AsyncMock(return_value=doc_bytes)
     session.portlet_id = _PORTLET
+    session._form_hidden_fields = {}
     session.__aenter__ = AsyncMock(return_value=session)
     session.__aexit__ = AsyncMock(return_value=None)
     return patch("src.lib.giustizia_amm.client.GASession", return_value=session)
 
+
+class TestGASessionDocumentFetch:
+    @pytest.mark.asyncio
+    async def test_fetch_text_uses_a_clean_mdp_client(self):
+        response = MagicMock()
+        response.content = b"<html>document</html>"
+        client = AsyncMock()
+        client.__aenter__ = AsyncMock(return_value=client)
+        client.__aexit__ = AsyncMock(return_value=None)
+
+        with patch("src.lib.giustizia_amm.client.httpx.AsyncClient", return_value=client) as factory, \
+             patch("src.lib.giustizia_amm.client.retry_request", new=AsyncMock(return_value=response)) as request:
+            session = GASession()
+            session._client = MagicMock()
+            content = await session.fetch_text("cds", "202508005", "202609091_11.html")
+
+        assert content == b"<html>document</html>"
+        assert "Referer" not in factory.call_args.kwargs["headers"]
+        assert factory.call_args.kwargs["follow_redirects"] is True
+        assert request.call_args.args[:2] == (client, "GET")
+        assert request.call_args.args[2] == build_document_url(
+            "cds", "202508005", "202609091_11.html"
+        )
 
 class TestCercaImpl:
     @pytest.mark.asyncio
@@ -1034,7 +1216,7 @@ class TestLeggiPdfOnly:
 async def test_live_search_returns_results():
     from src.lib.giustizia_amm.client import search_provvedimenti
 
-    docs = await search_provvedimenti(query="appalto pubblico esclusione", rows=10)
+    docs = await search_provvedimenti(query="appalto", rows=10)
     assert docs, "il portale non ha restituito provvedimenti"
     doc = docs[0]
     assert doc.sede and doc.nrg and doc.nome_file

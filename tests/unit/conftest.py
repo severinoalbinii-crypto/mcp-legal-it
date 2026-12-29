@@ -5,6 +5,20 @@ import importlib
 
 import pytest
 
+
+@pytest.fixture(autouse=True)
+def _normattiva_api_offline(request, monkeypatch):
+    """Keep the Normattiva OpenData API out of offline tests.
+
+    ``fetch_article`` asks the API for the period in force of every Normattiva
+    article it serves. Offline tests mock the text sources, not this extra call:
+    left on, it would reach the network (or a mocked httpx) from tests that do
+    not expect it. Live tests keep it; tests of the API itself switch it back
+    on with ``monkeypatch.delenv``.
+    """
+    if request.node.get_closest_marker("live") is None:
+        monkeypatch.setenv("NORMATTIVA_API_DISABLED", "1")
+
 # Last (year, month) of the frozen FOI series served by `foi_serie_fissa`.
 #
 # The live table in src/data/indici_foi.json gains one month at every data

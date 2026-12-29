@@ -20,6 +20,7 @@ ALLOWED_HOSTS: dict[str, str] = {
     # --- Italian State: legislation ---
     "bura.regione.abruzzo.it": "BURAT — Bollettino ufficiale Regione Abruzzo",
     "www.normattiva.it": "Normattiva — Istituto Poligrafico e Zecca dello Stato",
+    "api.normattiva.it": "Normattiva OpenData API — IPZS (periodi di vigenza, testo originale)",
     "www.gazzettaufficiale.it": "Gazzetta Ufficiale — IPZS",
     # --- Italian State: case law ---
     "www.italgiure.giustizia.it": "Corte di cassazione — Ministero della giustizia",

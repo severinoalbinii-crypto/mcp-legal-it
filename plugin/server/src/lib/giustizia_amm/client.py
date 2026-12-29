@@ -307,7 +307,7 @@ def _extract_form_action(html: str) -> str:
     soup = BeautifulSoup(html, "lxml")
     for form in soup.find_all("form"):
         action = form.get("action", "") or ""
-        if "javax.portlet.action" in action and "decisioni_pareri_web" in action:
+        if ("jakarta.portlet.action" in action or "javax.portlet.action" in action) and "decisioni_pareri_web" in action:
             return action
     return ""
 
@@ -336,11 +336,23 @@ def _build_action_url(portlet: str, p_auth: str = "") -> str:
         "p_p_lifecycle": "1",
         "p_p_state": "normal",
         "p_p_mode": "view",
-        f"_{portlet}_javax.portlet.action": "search",
+        f"_{portlet}_jakarta.portlet.action": "search",
     }
     if p_auth:
         params["p_auth"] = p_auth
     return f"{_BASE_SEARCH}{_SEARCH_PATH}?{urlencode(params)}"
+
+
+def _extract_form_hidden_fields(html: str, portlet: str) -> dict[str, str]:
+    """Preserve hidden state fields declared by the current portal form."""
+    soup = BeautifulSoup(html, "lxml")
+    form = soup.find("form", id=f"_{portlet}_provvedimentiForm")
+    if form is None:
+        return {}
+    return {
+        field["name"]: field.get("value", "")
+        for field in form.find_all("input", attrs={"type": "hidden", "name": True})
+    }
 
 
 def _build_search_params(
@@ -350,10 +362,12 @@ def _build_search_params(
     sede: str = "",
     numero: str = "",
     page_size: int = 20,
+    form_hidden_fields: dict[str, str] | None = None,
 ) -> dict:
-    """Build the POST body. Every field the form declares must be present."""
+    """Build the POST body using current form state and search fields."""
     prefix = f"_{portlet}_"
-    return {
+    params = dict(form_hidden_fields or {})
+    params.update({
         f"{prefix}searchtextProvvedimenti": query,
         f"{prefix}searchAllWords": "",
         f"{prefix}searchAnyWords": "",
@@ -362,14 +376,14 @@ def _build_search_params(
         f"{prefix}pageSize": str(page_size),
         f"{prefix}TipoProvvedimentoItem": tipo,
         f"{prefix}sedeProvvedimenti": sede,
-        f"{prefix}searchModeRadio": "provv",
+        f"{prefix}searchMode": "provv",
         f"{prefix}DataYearItem": "",
         f"{prefix}numeroProvvedimenti": numero,
         f"{prefix}DataNrgItem": "",
         f"{prefix}numeroNrg": "",
-        f"{prefix}isAdvancedSearch": "false",
-        f"{prefix}asSearchMode": "provv",
-    }
+        f"{prefix}findBtn": "true",
+    })
+    return params
 
 
 def build_document_url(sede: str, nrg: str, nome_file: str) -> str:
@@ -421,33 +435,36 @@ def _estremi(doc: "ProvvedimentoResult") -> str:
 
 
 def _parse_results(html: str) -> list[ProvvedimentoResult]:
-    """Parse search results HTML into ProvvedimentoResult list.
-
-    Each hit is an <article class="ricerca--item"> whose identifying data lives
-    on an inner <a data-sede data-nrg href=...>. The pagination footer shares
-    that class but has no such link, so requiring it also skips the footer.
-    """
+    """Parse both legacy article results and the portal's current service cards."""
     soup = BeautifulSoup(html, "lxml")
+    containers = list(soup.find_all("article", class_="ricerca--item"))
+    containers.extend(soup.find_all("div", class_="service-card"))
     results = []
 
-    for article in soup.find_all("article", class_="ricerca--item"):
-        link = article.find("a", attrs={"data-sede": True})
+    for container in containers:
+        # Legacy results carry schema/NRG on the document link. Current cards
+        # put those values in the URL query string instead.
+        links = container.find_all("a", href=True)
+        link = next(
+            (
+                candidate for candidate in links
+                if candidate.get("data-sede")
+                or "nomeFile" in urlparse(candidate.get("href", "")).query
+            ),
+            None,
+        )
         if link is None:
-            continue
-
-        schema = (link.get("data-sede") or "").strip()
-        nrg = (link.get("data-nrg") or "").strip()
-        if not schema:
             continue
 
         href = link.get("href", "") or ""
         qs = parse_qs(urlparse(href).query)
+        schema = (link.get("data-sede") or (qs.get("schema") or [""])[0]).strip()
+        nrg = (link.get("data-nrg") or (qs.get("nrg") or [""])[0]).strip()
         nome_file = (qs.get("nomeFile") or [""])[0]
-        if not nrg:
-            nrg = (qs.get("nrg") or [""])[0]
+        if not schema:
+            continue
 
-        text = " ".join(article.stripped_strings)
-
+        text = " ".join(container.stripped_strings)
         numero = ""
         m = _RE_NUMERO.search(text)
         if m:
@@ -468,9 +485,11 @@ def _parse_results(html: str) -> list[ProvvedimentoResult]:
         if m:
             ecli = m.group(0)
 
-        snippet_el = article.find(class_="snippet")
+        snippet_el = (
+            container.find(class_="mdp-provvedimento-card__snippet")
+            or container.find(class_="snippet")
+        )
         oggetto = " ".join(snippet_el.stripped_strings) if snippet_el else ""
-
         anno = numero[:4] if len(numero) >= 8 and numero[:4].isdigit() else ""
 
         results.append(ProvvedimentoResult(
@@ -491,19 +510,15 @@ def _parse_results(html: str) -> list[ProvvedimentoResult]:
 
 
 def _is_error_page(content: bytes) -> bool:
-    """True when mdp answered 200 with an HTML error page instead of the XML.
-
-    A stale document URL does NOT return a 404 status — it returns a styled
-    "404 - Pagina non trovata" HTML body, which would otherwise be parsed into
-    plausible-looking garbage.
-    """
-    head = content[:2048].decode("utf-8", errors="replace").lower()
+    """Recognize the portal's explicit 404 page without rejecting valid HTML judgments."""
+    head = content[:4096].decode("utf-8", errors="replace").lower()
     if "<?xml" in head or "<ga" in head:
         return False
     return (
         "pagina non trovata" in head
-        or "<!doctype html" in head
-        or "404" in head
+        or bool(re.search(r"<title[^>]*>[^<]*\b404\b", head))
+        or bool(re.search(r"<h1[^>]*>\s*404\s*</h1>", head))
+        or "page not found" in head
     )
 
 
@@ -521,19 +536,89 @@ def _element_text(element) -> str:
     return " ".join(t.strip() for t in element.itertext() if t and t.strip())
 
 
-def _parse_xml_text(xml_bytes: bytes) -> tuple[str, str]:
-    """Parse XML <GA> from mdp subdomain. Returns (title, body_text).
+def _parse_html_document(html_bytes: bytes) -> tuple[str, str, dict[str, str]]:
+    """Extract readable judgment text and metadata from both HTML layouts used by the portal."""
+    soup = BeautifulSoup(html_bytes, "lxml")
+    for element in soup(["script", "style", "link", "noscript"]):
+        element.decompose()
 
-    A PDF or an error page yields ("", ""): there is no text to read.
-    """
+    # Recent pages wrap the judgment in main/article. Older TAR/CdS pages use
+    # a body made of styled paragraphs (e.g. p.popolo, p.fatto) instead.
+    document = soup.select_one("main article") or soup.find("article") or soup.body
+    if document is None:
+        return ("", "", {})
+
+    blocks: list[tuple[str, str]] = []
+    for element in document.find_all(["h1", "h2", "h3", "h4", "p", "li"]):
+        if element.find_parent(["figure", "script", "style"]):
+            continue
+        value = " ".join(element.stripped_strings)
+        if value:
+            blocks.append((element.name, value))
+    if not blocks:
+        return ("", "", {})
+
+    all_text = soup.body.get_text(" ", strip=True) if soup.body else " ".join(value for _, value in blocks)
+    meta: dict[str, str] = {}
+
+    date_match = re.search(r"Pubblicato il\s+(\d{2}/\d{2}/\d{4})", all_text, re.IGNORECASE)
+    if date_match:
+        meta["data_pubblicazione"] = date_match.group(1)
+
+    number_match = re.search(
+        r"N\.\s*(\d+)\s*/\s*(\d{4})\s*REG\.PROV\.COLL\.",
+        all_text,
+        re.IGNORECASE,
+    )
+    if number_match:
+        meta["numero"] = f"{int(number_match.group(1))}/{number_match.group(2)}"
+
+    type_names = ("SENTENZA BREVE", "SENTENZA SEMPLIFICATA", "SENTENZA", "ORDINANZA", "DECRETO", "PARERE")
+    for _, value in blocks:
+        normalized = re.sub(r"\s+", " ", value).strip().upper()
+        if normalized in type_names:
+            meta["tipologia"] = normalized
+            break
+
+    number = meta.get("numero", "")
+    typology = meta.get("tipologia", "")
+    title = f"{typology} n. {number}" if typology and number else typology or "Provvedimento"
+
+    operative_index = next(
+        (
+            index for index, (_, value) in enumerate(blocks)
+            if re.search(r"P\.\s*Q\.\s*M\.?|per questi motivi", value, re.IGNORECASE)
+        ),
+        None,
+    )
+    if operative_index is None:
+        body = "MOTIVAZIONE\n\n" + "\n\n".join(value for _, value in blocks)
+    else:
+        motivation = "\n\n".join(value for _, value in blocks[:operative_index]).strip()
+        dispositivo = "\n\n".join(value for _, value in blocks[operative_index:]).strip()
+        parts = []
+        if motivation:
+            parts.append(f"MOTIVAZIONE\n\n{motivation}")
+        if dispositivo:
+            parts.append(f"DISPOSITIVO\n\n{dispositivo}")
+        body = "\n\n".join(parts)
+
+    return title, body, meta
+
+
+def _parse_xml_text(xml_bytes: bytes) -> tuple[str, str]:
+    """Parse XML or the portal's HTML view. Error pages and bare PDFs yield no text."""
     if is_pdf(xml_bytes) or _is_error_page(xml_bytes):
         return ("", "")
 
     try:
         root = ElementTree.fromstring(xml_bytes)
     except ElementTree.ParseError:
-        text = xml_bytes.decode("utf-8", errors="replace")
-        return ("Provvedimento", re.sub(r"<[^>]+>", " ", text).strip())
+        title, body, _ = _parse_html_document(xml_bytes)
+        return (title, body)
+    if root.tag.rsplit("}", 1)[-1].lower() != "ga":
+        title, body, _ = _parse_html_document(xml_bytes)
+        return (title, body)
 
     parts: list[str] = []
     title = ""
@@ -576,19 +661,18 @@ def _parse_xml_text(xml_bytes: bytes) -> tuple[str, str]:
 
 
 def _parse_xml_meta(xml_bytes: bytes) -> dict[str, str]:
-    """Citation data of the official XML: type, number as cited, date of publication.
-
-    `<dataPubblicazione>` is the date of the deposit in the segreteria (art. 89
-    c.p.a.: the segretario writes it at the foot of the sentence), the date a
-    provvedimento is cited by. `<fascicolo anno n>` is the number as cited
-    ("n. 17/2021"). Keys are absent when the XML lacks them.
-    """
+    """Citation data from the official XML or the portal's HTML judgment view."""
     if is_pdf(xml_bytes) or _is_error_page(xml_bytes):
         return {}
     try:
         root = ElementTree.fromstring(xml_bytes)
     except ElementTree.ParseError:
-        return {}
+        _, _, meta = _parse_html_document(xml_bytes)
+        return meta
+    if root.tag.rsplit("}", 1)[-1].lower() != "ga":
+        _, _, meta = _parse_html_document(xml_bytes)
+        return meta
+
     meta: dict[str, str] = {}
     tipologia = (root.findtext(".//tipologia") or "").strip()
     if tipologia:
@@ -730,6 +814,7 @@ class GASession:
         self._client: httpx.AsyncClient | None = None
         self._p_auth: str = ""
         self._action: str = ""
+        self._form_hidden_fields: dict[str, str] = {}
         self.portlet_id: str = _PORTLET
 
     async def __aenter__(self) -> "GASession":
@@ -742,6 +827,7 @@ class GASession:
         html = resp.text
         self.portlet_id = _extract_portlet_id(html)
         self._p_auth = _extract_p_auth(html)
+        self._form_hidden_fields = _extract_form_hidden_fields(html, self.portlet_id)
         # The form action already carries p_p_id, lifecycle and p_auth — reuse it
         # verbatim so a future rename of any of those keeps working.
         self._action = _extract_form_action(html) or _build_action_url(
@@ -764,7 +850,18 @@ class GASession:
         if self._client is None:
             raise RuntimeError("GASession not entered — use `async with`")
         url = build_document_url(sede, nrg, nome_file)
-        resp = await retry_request(self._client, "GET", url, dataset="giustizia_amm")
+
+        # MDP is a separate document host. Fetch its public document in a clean
+        # client so the search site's cookies and Referer are not sent along.
+        document_headers = {key: value for key, value in _HEADERS.items() if key.lower() != "referer"}
+        async with httpx.AsyncClient(
+            timeout=_TIMEOUT,
+            headers=document_headers,
+            follow_redirects=True,
+        ) as document_client:
+            resp = await retry_request(
+                document_client, "GET", url, dataset="giustizia_amm",
+            )
         return resp.content
 
 
@@ -805,6 +902,7 @@ async def search_provvedimenti_page(
             sede=sede_val,
             numero=numero_val,
             page_size=rows,
+            form_hidden_fields=session._form_hidden_fields,
         )
         html = await session.search(params)
 
