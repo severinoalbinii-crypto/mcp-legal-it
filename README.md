@@ -86,7 +86,8 @@ claude plugin install legal-it@mcp-legal-it
 
 ```bash
 docker build -t mcp-legal-it .
-docker run -p 8000:8000 mcp-legal-it    # SSE su porta 8000
+# solo sul proprio computer; per un server pubblicato: docs/deployment.md, sezione 5
+docker run -p 127.0.0.1:8000:8000 -e MCP_LOCAL_NO_AUTH=1 mcp-legal-it    # porta 8000, endpoint /mcp
 ```
 
 Client MCP:
@@ -95,7 +96,7 @@ Client MCP:
 {
   "mcpServers": {
     "legal-it": {
-      "url": "http://localhost:8000/sse"
+      "url": "http://localhost:8000/mcp"
     }
   }
 }
@@ -488,7 +489,7 @@ Il plugin include hook che garantiscono l'accuratezza delle citazioni normative:
 
 | Variabile | Default | Descrizione |
 |-----------|---------|-------------|
-| `MCP_TRANSPORT` | `stdio` | Transport: `stdio` o `sse` |
+| `MCP_TRANSPORT` | `stdio` | Transport: `stdio`, `http` o `sse`; `http` e `sse` richiedono l'accesso GitHub ([docs/deployment.md](docs/deployment.md), sezione 5) |
 | `MCP_HOST` | `0.0.0.0` | Bind address (solo SSE) |
 | `MCP_PORT` | `8000` | Porta (solo SSE) |
 | `LEGAL_PROFILE` | `full` | Profilo tool da caricare |

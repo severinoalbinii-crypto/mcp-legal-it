@@ -5,10 +5,14 @@ services:
   mcp-legal-it:
     build: .
     ports:
-      - "8000:8000"
+      # 127.0.0.1: raggiungibile solo da questo computer, non dalla rete.
+      - "127.0.0.1:8000:8000"
     environment:
       - LEGAL_PROFILE=full
       - MCP_TRANSPORT=http
+      # Solo sul proprio computer: per pubblicarlo togliere questa riga e
+      # configurare l'accesso GitHub (docs/deployment.md, sezione 5).
+      - MCP_LOCAL_NO_AUTH=1
     volumes:
       - mcp-cache:/app/.cache/mcp-legal-it
     restart: unless-stopped

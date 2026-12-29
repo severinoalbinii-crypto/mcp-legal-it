@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security (accesso GitHub)
+- **Cambia l'avvio di `MCP_TRANSPORT=http` e `sse`:** il server parte solo con l'accesso GitHub configurato (`GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `MCP_PUBLIC_BASE_URL`, `MCP_ALLOWED_GITHUB_USERS`) e risponde solo agli account elencati. `stdio` è invariato.
+- Sul proprio computer si può avviare senza accesso con `MCP_LOCAL_NO_AUTH=1`, rifiutato su un server pubblicato. `docker-compose.yml` la usa e ora apre la porta solo su `127.0.0.1`.
+- Un valore sconosciuto di `MCP_TRANSPORT` è un errore: prima avviava `stdio`.
+
 ### Added (leggi regionali Abruzzo)
 - `cerca_leggi_regione_abruzzo`, `leggi_legge_regione_abruzzo`, `verifica_modifiche_legge_abruzzo`: ricerca per estremi o parole nel BURAT, lettura del testo pubblicato (anche di un solo articolo) e atti che citano una legge nel titolo. Il testo è letto dall'allegato "Articolato": il PDF principale del BURAT è il solo atto di promulgazione. Mai presentato come testo vigente.
 - Limiti dichiarati: per i bollettini anteriori al 2023 circa è indicato il bollettino da aprire, perché il robots.txt del sito esclude l'archivio dei PDF storici; le modifiche contenute negli articoli di altre leggi non risultano dai titoli.

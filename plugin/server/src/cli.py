@@ -25,10 +25,12 @@ def main(argv: list[str] | None = None) -> None:
 
     MCP_TRANSPORT: stdio (default) | http | sse
     MCP_HOST / MCP_PORT / MCP_PATH: used by http and sse
+    http and sse require the GitHub login (src.remote_auth, docs/deployment.md)
     LEGAL_PROFILE: tool profile, read by src.server at import time
     """
     _build_parser().parse_args(argv)
-    transport = os.environ.get("MCP_TRANSPORT", "stdio")
+    # Same reading as remote_auth, which has already refused unknown values.
+    transport = os.environ.get("MCP_TRANSPORT", "").strip().lower() or "stdio"
     host = os.environ.get("MCP_HOST", "0.0.0.0")
     port = int(os.environ.get("MCP_PORT", "8000"))
     path = os.environ.get("MCP_PATH", "/mcp")

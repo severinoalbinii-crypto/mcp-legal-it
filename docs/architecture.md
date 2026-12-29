@@ -27,11 +27,11 @@ Entry point effettivo del processo. Seleziona il transport tramite env var e
 avvia FastMCP con i parametri corretti:
 
 ```python
-transport = os.environ.get("MCP_TRANSPORT", "stdio")
+transport = os.environ.get("MCP_TRANSPORT", "").strip().lower() or "stdio"
 
-if transport == "sse":
-    host = os.environ.get("MCP_HOST", "0.0.0.0")
-    port = int(os.environ.get("MCP_PORT", "8000"))
+if transport == "http":
+    mcp.run(transport="http", host=host, port=port, path=path)
+elif transport == "sse":
     mcp.run(transport="sse", host=host, port=port)
 else:
     mcp.run(transport="stdio")
@@ -41,6 +41,9 @@ Con `MCP_TRANSPORT=http` l'endpoint Streamable HTTP è `MCP_PATH` (default
 `/mcp`); `sse` resta come transport legacy. La logica vive in `src/cli.py`
 (`run_server.py` è un guscio che vi delega), che è anche l'entry point
 `mcp-legal-it` della wheel.
+
+`http` e `sse` richiedono l'accesso GitHub (`src/remote_auth.py`): senza le
+variabili necessarie il server non si avvia. Vedi `docs/deployment.md`, sezione 5.
 
 ### `src/server.py` — FastMCP init
 

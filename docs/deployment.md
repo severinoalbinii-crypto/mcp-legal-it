@@ -12,7 +12,8 @@ Per la configurazione delle variabili d'ambiente e i profili vedere anche
 2. [Setup manuale](#2-setup-manuale)
 3. [Docker](#3-docker)
 4. [Variabili d'ambiente](#4-variabili-dambiente)
-5. [Troubleshooting](#5-troubleshooting)
+5. [Accesso GitHub per un server pubblicato](#5-accesso-github-per-un-server-pubblicato)
+6. [Troubleshooting](#6-troubleshooting)
 
 ---
 
@@ -160,13 +161,13 @@ Aprire una nuova sessione Claude Code nella cartella del progetto per attivare.
 docker build -t mcp-legal-it .
 
 # Run Streamable HTTP su porta 8000 (endpoint /mcp — default dell'immagine)
-docker run -p 8000:8000 mcp-legal-it
+docker run -p 127.0.0.1:8000:8000 -e MCP_LOCAL_NO_AUTH=1 mcp-legal-it
 
 # Run legacy SSE (deprecato, retrocompatibilità)
-docker run -p 8000:8000 -e MCP_TRANSPORT=sse mcp-legal-it
+docker run -p 127.0.0.1:8000:8000 -e MCP_LOCAL_NO_AUTH=1 -e MCP_TRANSPORT=sse mcp-legal-it
 
 # Run con profilo specifico
-docker run -p 8000:8000 -e LEGAL_PROFILE=privacy mcp-legal-it
+docker run -p 127.0.0.1:8000:8000 -e MCP_LOCAL_NO_AUTH=1 -e LEGAL_PROFILE=privacy mcp-legal-it
 
 # Run con docker-compose (porta 8000, profilo full, volume cache persistente)
 docker compose up
@@ -204,10 +205,11 @@ services:
   mcp-legal-it:
     build: .
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"   # solo questo computer, non la rete
     environment:
       - LEGAL_PROFILE=full
-      - MCP_TRANSPORT=sse
+      - MCP_TRANSPORT=http
+      - MCP_LOCAL_NO_AUTH=1     # vedi sezione 5
     volumes:
       - mcp-cache:/app/.cache/mcp-legal-it
     restart: unless-stopped
@@ -250,6 +252,8 @@ curl -s -X POST http://localhost:8000/mcp -H 'Content-Type: application/json' \
 | `MCP_HOST` | `0.0.0.0` | Bind address — solo `http`/`sse` |
 | `MCP_PORT` | `8000` | Porta — solo `http`/`sse` |
 | `MCP_PATH` | `/mcp` | Path dell'endpoint Streamable HTTP |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `MCP_PUBLIC_BASE_URL`, `MCP_ALLOWED_GITHUB_USERS` | — | Accesso GitHub: obbligatorie con `http`/`sse` (sezione 5) |
+| `MCP_LOCAL_NO_AUTH` | *(spento)* | `1`: `http`/`sse` senza accesso, solo sul proprio computer (sezione 5) |
 | `LEGAL_PROFILE` | `full` | Profilo tool: vedi tabella sopra |
 | `MCP_CACHE_DIR` | `~/.cache/mcp-legal-it` | Directory delle cache su disco (atti AKN, URL Brocardi, massime Consulta, determinazioni DPA, verbale) |
 | `LEGAL_CACHE` | *(attiva)* | `off` (anche `no`, `false`, `0`, `none`, `disabled`): nessuna lettura o scrittura su disco, cache solo in memoria per la vita del processo |
@@ -262,7 +266,45 @@ curl -s -X POST http://localhost:8000/mcp -H 'Content-Type: application/json' \
 
 ---
 
-## 5. Troubleshooting
+## 5. Accesso GitHub per un server pubblicato
+
+Con `MCP_TRANSPORT=http` o `sse` il server si avvia solo se l'accesso GitHub è
+configurato: entrano unicamente gli account elencati, e la verifica vale per
+ogni richiesta. In `stdio` (Claude Desktop, Claude Code) non cambia nulla.
+
+1. Su GitHub: *Settings → Developer settings → OAuth Apps → New OAuth App*.
+   - Homepage URL: l'indirizzo pubblico del server, es. `https://esempio.onrender.com`
+   - Authorization callback URL: lo stesso indirizzo seguito da `/auth/callback`
+2. Nelle impostazioni del servizio che ospita il server (mai nel repository):
+
+| Variabile | Valore |
+|-----------|--------|
+| `GITHUB_CLIENT_ID` | Client ID dell'app OAuth |
+| `GITHUB_CLIENT_SECRET` | Client secret dell'app OAuth |
+| `MCP_PUBLIC_BASE_URL` | Indirizzo pubblico `https://…`, senza `/mcp` finale |
+| `MCP_ALLOWED_GITHUB_USERS` | Account GitHub ammessi, separati da virgole |
+
+3. Nel client MCP indicare `<MCP_PUBLIC_BASE_URL>/mcp`: si apre l'accesso GitHub.
+
+Se manca una variabile il server non parte e il log ne indica il nome, mai il
+valore. Chi non ha un token riceve 401; un account GitHub non elencato riceve
+«GitHub account is not authorized».
+
+Gli accessi già fatti sono conservati sul disco del server: dove il disco non è
+persistente, dopo una nuova pubblicazione può servire ricollegarsi.
+
+### Uso sul proprio computer
+
+`MCP_LOCAL_NO_AUTH=1` avvia `http`/`sse` senza accesso. Va chiesto in modo
+esplicito, con la porta aperta solo su `127.0.0.1` come negli esempi. Il server
+rifiuta di partire se la variabile è presente insieme a una di quelle sopra o su
+una piattaforma di hosting riconosciuta (Render, Cloud Run, Fly, Railway,
+Heroku, Azure, Kubernetes). Su un'altra piattaforma non viene riconosciuto: non
+usarla mai per un server pubblicato.
+
+---
+
+## 6. Troubleshooting
 
 ### Il server non si avvia
 
@@ -275,6 +317,7 @@ curl -s -X POST http://localhost:8000/mcp -H 'Content-Type: application/json' \
 ```
 
 Errori comuni:
+- `Remote MCP authentication is required` → server `http`/`sse` senza accesso GitHub → sezione 5
 - `ModuleNotFoundError: fastmcp` → dipendenze non installate → `pip install -e .`
 - `ImportError` su `lxml` → librerie C mancanti → `apt install libxml2-dev libxslt1-dev` (Linux)
 

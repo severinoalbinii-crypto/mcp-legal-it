@@ -100,6 +100,14 @@ Girano in CI, mai nel server:
 | `www.finanze.gov.it` | coefficienti usufrutto — indicato come fonte |
 | `www.mimit.gov.it` | DM danno biologico — indicato come fonte |
 
+### Solo per un server pubblicato: accesso GitHub
+
+Con `MCP_TRANSPORT=http` o `sse` il server riconosce chi si collega tramite
+GitHub (`src/remote_auth.py`, libreria FastMCP): contatta `github.com` per
+l'accesso e `api.github.com` per verificare l'account. A GitHub arriva solo la
+verifica dell'accesso, mai le interrogazioni. In `stdio` non avviene nulla di
+tutto questo. Gli indirizzi stanno nella libreria, non in `src/`.
+
 ### Cosa il test garantisce, e cosa no
 
 Il controllo è **statico**: legge gli URL scritti nel codice. Intercetta
