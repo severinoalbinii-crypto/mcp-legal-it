@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (leggi regionali Abruzzo)
+- `cerca_leggi_regione_abruzzo`, `leggi_legge_regione_abruzzo`, `verifica_modifiche_legge_abruzzo`: ricerca per estremi o parole nel BURAT, lettura del testo pubblicato (anche di un solo articolo) e atti che citano una legge nel titolo. Il testo è letto dall'allegato "Articolato": il PDF principale del BURAT è il solo atto di promulgazione. Mai presentato come testo vigente.
+- Limiti dichiarati: per i bollettini anteriori al 2023 circa è indicato il bollettino da aprire, perché il robots.txt del sito esclude l'archivio dei PDF storici; le modifiche contenute negli articoli di altre leggi non risultano dai titoli.
+- Nuova dipendenza `pypdf`.
+
 ### Added (API OpenData Normattiva)
 - `cite_law` e `fetch_law_article` indicano il **periodo di vigenza** della versione restituita ("Versione in vigore dal GG/MM/AAAA al GG/MM/AAAA", o "senza termine finale"), letto dall'API OpenData di Normattiva (`api.normattiva.it`); in JSON i campi `periodo_vigenza`, `prossima_versione_dal`, `nota_vigenza`.
 - Avviso quando Normattiva ha già pubblicato una versione dell'articolo con decorrenza futura (es. art. 1 L. 160/2019: nuova versione dal 01/01/2027).

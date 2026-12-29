@@ -18,7 +18,7 @@ necessarie per rispondere alla domanda che hai posto.
 Verificabile in un comando:
 
 ```bash
-grep -rnE "https?://" --include="*.py" src/ | grep -vE "normattiva|gazzettaufficiale|italgiure|giustizia-amministrativa|cortecostituzionale|def\.finanze|garanteprivacy|gpdp|consob|senato\.it|camera\.it|europa\.eu|brocardi|tmdn\.org|w3\.org|oasis-open|esempio\.it"
+grep -rnE "https?://" --include="*.py" src/ | grep -vE "normattiva|gazzettaufficiale|italgiure|giustizia-amministrativa|cortecostituzionale|def\.finanze|garanteprivacy|gpdp|consob|senato\.it|camera\.it|europa\.eu|brocardi|bura\.regione\.abruzzo|tmdn\.org|w3\.org|oasis-open|esempio\.it"
 ```
 
 Se non stampa nulla, nel codice non esiste alcun host oltre a quelli dichiarati.
@@ -37,6 +37,7 @@ questo documento. Le due liste non possono divergere.
 | `www.normattiva.it` | Normattiva — Istituto Poligrafico e Zecca dello Stato |
 | `api.normattiva.it` | Normattiva OpenData API — IPZS (periodi di vigenza, testo originale; richiesta POST di sola lettura) |
 | `www.gazzettaufficiale.it` | Gazzetta Ufficiale — IPZS |
+| `bura.regione.abruzzo.it` | BURAT — Bollettino ufficiale della Regione Abruzzo |
 | `www.italgiure.giustizia.it` | Corte di cassazione — Ministero della giustizia |
 | `www.giustizia-amministrativa.it` | Giustizia amministrativa (TAR e Consiglio di Stato) |
 | `mdp.giustizia-amministrativa.it` | Giustizia amministrativa — testi integrali |
