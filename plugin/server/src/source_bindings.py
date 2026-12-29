@@ -49,7 +49,7 @@ TOOL_SOURCES: dict[str, tuple[str, ...]] = {
     "leggi_pronuncia_costituzionale": ("corte_cost",),
     "leggi_provvedimento_amm": ("giustizia_amm",),
     "leggi_provvedimento_garante": ("gpdp",),
-    "leggi_sentenza": ("italgiure",),
+    "leggi_sentenza": ("cerdef", "italgiure"),
     "leggi_sentenza_cgue": ("cgue",),
     "mappa_orientamento": ("brocardi", "italgiure"),
     "orientamento_su_norma": ("italgiure",),

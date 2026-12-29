@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (Italgiure non raggiungibile)
+- Il sito della Cassazione scarta le connessioni dai server in cloud (Render, GitHub): il DNS risponde, la connessione TCP scade. Da un server pubblicato `leggi_sentenza` rispondeva "italgiure non raggiungibile." senza altro. Ora spiega il motivo e **cerca la stessa decisione su CeRDEF** (MEF, solo materia tributaria), con numero, anno e Corte verificati e la fonte dichiarata in testa. Vale anche per le decisioni anteriori all'archivio Italgiure, che parte dal 2021.
+- `giurisprudenza_articolo` durante l'interruzione rispondeva "Nessuna sentenza trovata": ora è un errore, non zero risultati.
+- La ricerca per parole in altre materie resta non disponibile da un server in cloud.
+
 ### Changed (dati di fine 2026, dalla Gazzetta Ufficiale)
 - `tegm.json`: tassi soglia del 4° trimestre 2026 (DM 28/09/2026, GU n. 227 del 30-09-2026); ogni soglia ricalcolata coincide con quella del decreto.
 - `indici_foi.json`: settembre 104,3, ottobre 105,4 e novembre 105,1 (base 2025=100) con le variazioni ufficiali (GU n. 248, 274 e 299 del 2026).

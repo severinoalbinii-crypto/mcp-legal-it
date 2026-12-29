@@ -184,6 +184,28 @@ def _first(val) -> str:
     return str(val) if val is not None else ""
 
 
+def describe_failure(exc: BaseException) -> str:
+    """Say what went wrong in words: a connection timeout has an empty `str()`.
+
+    The site drops connections from cloud data centres before any data is exchanged (read
+    2026-12-14 from GitHub runners and 2026-12-27 from Render: DNS answers, TCP times out),
+    so a refused connection is worth telling apart from a query the site rejected.
+    """
+    detail = str(exc).strip()
+    if isinstance(exc, (httpx.ConnectTimeout, httpx.ConnectError)):
+        text = (
+            "Il sito non accetta il collegamento da questo server: la connessione non si apre "
+            "(accade con i server in cloud, mentre da un computer con rete italiana il sito può "
+            "essere raggiungibile)"
+        )
+    elif isinstance(exc, httpx.TimeoutException):
+        text = "Il sito non ha risposto in tempo"
+    else:
+        text = "Consultazione non riuscita"
+    cause = type(exc).__name__ + (f": {detail}" if detail else "")
+    return f"{text} [{cause}]. Non equivale a zero risultati."
+
+
 class SolrSession:
     """Reusable Solr session — fetches homepage cookie once, reuses for N queries."""
 
@@ -192,7 +214,13 @@ class SolrSession:
 
     async def __aenter__(self) -> SolrSession:
         self._client = httpx.AsyncClient(verify=False, timeout=_TIMEOUT, headers=_HEADERS)
-        await self._client.get(_HOMEPAGE)
+        try:
+            await self._client.get(_HOMEPAGE)
+        except BaseException:
+            # __aexit__ does not run when __aenter__ fails: close the client here.
+            await self._client.aclose()
+            self._client = None
+            raise
         return self
 
     async def __aexit__(self, *exc: object) -> None:

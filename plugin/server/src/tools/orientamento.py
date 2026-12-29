@@ -29,6 +29,7 @@ from src.lib.italgiure.client import (
     SolrSession,
     build_norma_variants,
     build_orientamento_params,
+    describe_failure,
     resolve_sezione,
     format_estremi,
     format_summary,
@@ -341,7 +342,7 @@ async def _orientamento_su_norma_impl(
     except Exception as exc:
         return SearchResult(
             success=False, source="italgiure",
-            error_type="source_down", error_message=str(exc),
+            error_type="source_down", error_message=describe_failure(exc),
         )
 
     num_found = data.get("response", {}).get("numFound", 0)
@@ -412,7 +413,7 @@ async def _orientamento_su_principio_impl(
     except Exception as exc:
         return SearchResult(
             success=False, source="italgiure",
-            error_type="source_down", error_message=str(exc),
+            error_type="source_down", error_message=describe_failure(exc),
         )
 
     num_found = data.get("response", {}).get("numFound", 0)

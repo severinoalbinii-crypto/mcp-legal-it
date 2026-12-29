@@ -10,6 +10,7 @@ import re
 from src.server import mcp
 from src.lib._paging import invalid_start
 from src.lib._result import SearchResult
+from src.lib.cerdef.client import fetch_provvedimento, format_detail, search_giurisprudenza
 from src.lib.brocardi.client import fetch_brocardi, parse_massime_references
 from src.lib.visualex import resolve_atto
 from src.lib.italgiure.client import (
@@ -21,6 +22,7 @@ from src.lib.italgiure.client import (
     build_lookup_params,
     build_norma_variants,
     build_search_params,
+    describe_failure,
     format_estremi,
     format_facets,
     format_full_text,
@@ -30,6 +32,11 @@ from src.lib.italgiure.client import (
     quote_fq_value,
     resolve_sezione,
     solr_query,
+)
+
+_ALTERNATIVA_RICERCA = (
+    "Per la materia tributaria usare cerca_giurisprudenza_tributaria(ente=\"corte_suprema\"), "
+    "che consulta CeRDEF."
 )
 
 _SCORE_RATIO_THRESHOLD = 0.2
@@ -234,7 +241,7 @@ async def _leggi_sentenza_impl(
                         )
 
     except Exception as exc:
-        return SearchResult(success=False, source="italgiure", error_type="source_down", error_message=str(exc))
+        return SearchResult(success=False, source="italgiure", error_type="source_down", error_message=describe_failure(exc))
 
     return SearchResult(
         success=False,
@@ -248,6 +255,59 @@ async def _leggi_sentenza_impl(
             f"**Suggerimento**: prova `cerca_giurisprudenza()` con il tema della sentenza."
         ),
     )
+
+
+async def _leggi_da_cerdef(numero: int, anno: int, da_carattere: int = 1) -> str | None:
+    """The text of a Cassazione decision from CeRDEF (MEF), or None when it is not there.
+
+    CeRDEF holds tax decisions only, and not all of them. The number is matched again on
+    the estremi: the answer must be that decision, not one that resembles it.
+    """
+    esito = await search_giurisprudenza(
+        numero=str(numero), data_da=f"01/01/{anno}", data_a=f"31/12/{anno}",
+        ente="corte_suprema", rows=10,
+    )
+    estremi = re.compile(rf"\bdel \d{{1,2}}/\d{{1,2}}/{anno} n\. 0*{numero}\b.*Cassazione")
+    trovati = [doc for doc in esito.risultati if estremi.search(doc.estremi)]
+    if len(trovati) != 1:
+        return None
+    return format_detail(await fetch_provvedimento(trovati[0].guid), da_carattere)
+
+
+async def _con_ripiego_cerdef(
+    result: SearchResult, numero: int, anno: int, sezione: str, archivio: str, da_carattere: int,
+) -> SearchResult:
+    """When Italgiure cannot give a decision, look for the same one on CeRDEF, saying so."""
+    if result.success or result.error_type not in ("source_down", "no_results"):
+        return result
+    codice, archivio = resolve_sezione(sezione, archivio)
+    if archivio == "penale" or codice not in ("", "5", "U", "6"):
+        return result  # CeRDEF has no criminal or labour decisions
+    motivo = "Italgiure non è raggiungibile" if result.error_type == "source_down" else "Non è su Italgiure"
+    try:
+        testo = await _leggi_da_cerdef(numero, anno, da_carattere)
+    except Exception as exc:
+        nota = f"Anche la ricerca su CeRDEF non è riuscita ({type(exc).__name__})."
+    else:
+        if testo is not None:
+            avviso = (
+                f"> **Fonte: CeRDEF (MEF)**, non Italgiure. {motivo}: il testo viene dalla banca dati "
+                "tributaria del Ministero. Le posizioni di da_carattere contano questo testo."
+            )
+            if archivio == "tutti":
+                avviso += " Una decisione penale con lo stesso numero non è stata cercata."
+            return SearchResult(
+                success=True, source="cerdef", num_found=1, results_text=f"{avviso}\n\n{testo}",
+            )
+        nota = (
+            f"La n. {numero}/{anno} non risulta neppure su CeRDEF, che contiene solo decisioni "
+            "tributarie e non tutte: non prova che la decisione non esista."
+        )
+    if result.error_type == "source_down":
+        result.error_message = f"{result.error_message} {nota}"
+    else:
+        result.results_text = f"{result.results_text}\n{nota}"
+    return result
 
 
 async def _cerca_giurisprudenza_impl(
@@ -304,7 +364,10 @@ async def _cerca_giurisprudenza_impl(
     try:
         data = await solr_query(params)
     except Exception as exc:
-        return SearchResult(success=False, source="italgiure", error_type="source_down", error_message=str(exc))
+        return SearchResult(
+            success=False, source="italgiure", error_type="source_down",
+            error_message=f"{describe_failure(exc)} {_ALTERNATIVA_RICERCA}",
+        )
 
     num_found = data.get("response", {}).get("numFound", 0)
     facet_counts = data.get("facet_counts", {})
@@ -401,7 +464,7 @@ async def _esplora_impl(
     try:
         data = await solr_query(params)
     except Exception as exc:
-        return f"Errore nell'esplorazione: {exc}"
+        return f"Errore nell'esplorazione: {describe_failure(exc)} {_ALTERNATIVA_RICERCA}"
     num_found = data.get("response", {}).get("numFound", 0)
     if num_found == 0:
         return "Nessuna decisione trovata per la ricerca indicata."
@@ -689,7 +752,7 @@ async def _giurisprudenza_su_norma_impl(
             plain = {k: v for k, v in params.items() if not k.startswith("hl")}
             data = await solr_query(plain)
     except Exception as exc:
-        return SearchResult(success=False, source="italgiure", error_type="source_down", error_message=str(exc))
+        return SearchResult(success=False, source="italgiure", error_type="source_down", error_message=describe_failure(exc))
     docs = data.get("response", {}).get("docs", [])
     num_found = data.get("response", {}).get("numFound", 0)
     highlighting = data.get("highlighting", {})
@@ -747,7 +810,7 @@ async def _ultime_pronunce_impl(
     try:
         data = await solr_query(params)
     except Exception as exc:
-        return SearchResult(success=False, source="italgiure", error_type="source_down", error_message=str(exc))
+        return SearchResult(success=False, source="italgiure", error_type="source_down", error_message=describe_failure(exc))
     docs = data.get("response", {}).get("docs", [])
     num_found = data.get("response", {}).get("numFound", 0)
     if not docs:
@@ -789,6 +852,8 @@ async def leggi_sentenza(
     27/09/2021): le decisioni anteriori risultano "non trovate". Con archivio="tutti" un numero
     può indicare una decisione civile e una penale: il tool restituisce la prima e segnala le altre;
     indicare archivio per scegliere.
+    Se Italgiure non è raggiungibile o non ha la decisione, il tool cerca la stessa decisione su
+    CeRDEF (MEF, solo materia tributaria) e lo dichiara in testa alla risposta.
 
     Args:
         numero: Numero della decisione (es. 10787)
@@ -799,6 +864,8 @@ async def leggi_sentenza(
             la nota indica il valore con cui ripetere la chiamata per leggere il seguito
     """
     result = await _leggi_sentenza_impl(numero, anno, sezione=sezione, archivio=archivio, da_carattere=da_carattere)
+    if isinstance(result, SearchResult):
+        result = await _con_ripiego_cerdef(result, numero, anno, sezione, archivio, da_carattere)
     return result.to_str() if isinstance(result, SearchResult) else result
 
 
@@ -1004,7 +1071,7 @@ async def _giurisprudenza_articolo_impl(
             # decisions makes the report tens of thousands of characters long.
             return await _leggi_sentenza_impl(numero, anno, archivio=archivio, formatter=format_summary)
         except Exception as exc:
-            return SearchResult(success=False, source="italgiure", error_type="source_down", error_message=str(exc))
+            return SearchResult(success=False, source="italgiure", error_type="source_down", error_message=describe_failure(exc))
 
     async def _safe_search(query: str) -> SearchResult:
         try:
@@ -1021,7 +1088,7 @@ async def _giurisprudenza_articolo_impl(
             )
             return result if isinstance(result, SearchResult) else SearchResult(success=False, source="italgiure", error_type="no_results")
         except Exception as exc:
-            return SearchResult(success=False, source="italgiure", error_type="source_down", error_message=str(exc))
+            return SearchResult(success=False, source="italgiure", error_type="source_down", error_message=describe_failure(exc))
 
     lookup_coros = [_safe_lookup(ref["numero"], ref["anno"]) for ref in cass_refs]
     search_coros = [_safe_search(m.testo[:300]) for m in query_massime]
@@ -1061,6 +1128,9 @@ async def _giurisprudenza_articolo_impl(
         search_lines.append(sr.results_text)
 
     if not direct_lines and not search_lines:
+        down = next((sr for sr in all_results if sr.error_type == "source_down"), None)
+        if down is not None:
+            return down
         return SearchResult(
             success=False,
             source="italgiure",
