@@ -1,0 +1,24 @@
+# Servizio Render del server MCP Legal IT, pubblicato dal ramo main.
+# Accesso GitHub obbligatorio: docs/deployment.md, sezione 5.
+services:
+  - type: web
+    name: mcp-legal-it-oauth-test
+    runtime: docker
+    repo: https://github.com/severinoalbinii-crypto/mcp-legal-it
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    region: frankfurt
+    plan: free
+    numInstances: 1
+    autoDeployTrigger: "off"   # si pubblica solo a comando
+    envVars:
+      # Valori solo nelle impostazioni di Render, mai nel repository.
+      - key: GITHUB_CLIENT_ID
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
+        sync: false
+      - key: MCP_PUBLIC_BASE_URL
+        sync: false
+      - key: MCP_ALLOWED_GITHUB_USERS
+        sync: false
