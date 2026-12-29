@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (CeRDEF)
+- `ultime_sentenze_tributarie` rispondeva "Nessun provvedimento" per le Corti di giustizia tributaria quando gli ultimi 12 mesi erano vuoti, benché il portale ne avesse decine di migliaia: le pubblica con molti mesi di ritardo. Ora risale a passi di sei mesi fino ai più recenti disponibili e avvisa che non sono novità.
+
 ### Security (accesso GitHub)
 - **Cambia l'avvio di `MCP_TRANSPORT=http` e `sse`:** il server parte solo con l'accesso GitHub configurato (`GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `MCP_PUBLIC_BASE_URL`, `MCP_ALLOWED_GITHUB_USERS`) e risponde solo agli account elencati. `stdio` è invariato.
 - Sul proprio computer si può avviare senza accesso con `MCP_LOCAL_NO_AUTH=1`, rifiutato su un server pubblicato. `docker-compose.yml` la usa e ora apre la porta solo su `127.0.0.1`.

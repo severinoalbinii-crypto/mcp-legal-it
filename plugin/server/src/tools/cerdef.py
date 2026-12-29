@@ -4,7 +4,8 @@ TRIGGER: usare quando l'utente chiede di giurisprudenza tributaria, sentenze CTP
 Cassazione tributaria, IVA, IRES, IRPEF, accertamento, riscossione, contenzioso tributario.
 """
 
-from datetime import timedelta
+from collections.abc import Iterator
+from datetime import date, timedelta
 
 from src.server import mcp
 from src.lib import _clock
@@ -25,6 +26,12 @@ from src.lib.cerdef.client import (
 # CeRDEF refuses a search without criteria, and ordering a whole CGT group by date
 # takes 20-100 s: "latest" means the latest decisions of the last twelve months.
 _ULTIME_FINESTRA_GIORNI = 365
+# The CGT decisions reach the portal many months late (on 29/12/2026 the newest of
+# second instance was of 10/12/2025), so the last twelve months can be empty while
+# the portal holds tens of thousands. Then the search goes further back, one short
+# window at a time: six months answer in about 5 s, three years in one go take 72 s.
+_ULTIME_PASSO_GIORNI = 182
+_ULTIME_PASSI = 4
 
 
 # ---------------------------------------------------------------------------
@@ -124,30 +131,61 @@ async def _cerdef_leggi_provvedimento_impl(guid: str, da_carattere: int = 1) -> 
     return SearchResult(success=True, source="cerdef", num_found=1, results_text=format_detail(detail, da_carattere))
 
 
+def _finestre_ultime(oggi: date, senza_limite: bool) -> Iterator[tuple[date | None, date]]:
+    """Periods to search for the latest decisions, newest first and without overlaps.
+
+    The last one has no start date (None): it is left out for the first-instance
+    courts, which the portal cannot search without one in a reasonable time.
+    """
+    inizio, fine = oggi - timedelta(days=_ULTIME_FINESTRA_GIORNI), oggi
+    yield inizio, fine
+    for _ in range(_ULTIME_PASSI):
+        fine = inizio - timedelta(days=1)
+        inizio = fine - timedelta(days=_ULTIME_PASSO_GIORNI)
+        yield inizio, fine
+    if senza_limite:
+        yield None, inizio - timedelta(days=1)
+
+
 async def _ultime_sentenze_tributarie_impl(
     ente: str = "",
     tipo_provvedimento: str = "",
     max_risultati: int = 10,
 ) -> SearchResult:
     max_risultati = min(max_risultati, 250)
-    fine = _clock.today()
-    inizio = fine - timedelta(days=_ULTIME_FINESTRA_GIORNI)
-    periodo = f"dal {inizio:%d/%m/%Y} al {fine:%d/%m/%Y}"
+    primo_grado = ente.strip().lower() == "cgt_primo_grado"
+    filtri = _descrivi_filtri(ente, tipo_provvedimento)
+    avviso = ""
 
-    try:
-        esito = await search_giurisprudenza(
-            tipo_estremi=tipo_provvedimento,
-            ente=ente,
-            data_da=f"{inizio:%d/%m/%Y}",
-            data_a=f"{fine:%d/%m/%Y}",
-            ordinamento="data",
-            rows=max_risultati,
-        )
-    except Exception as exc:
-        return _errore(exc)
+    for inizio, fine in _finestre_ultime(_clock.today(), senza_limite=not primo_grado):
+        periodo = f"dal {inizio:%d/%m/%Y} al {fine:%d/%m/%Y}" if inizio else f"fino al {fine:%d/%m/%Y}"
+        try:
+            esito = await search_giurisprudenza(
+                tipo_estremi=tipo_provvedimento,
+                ente=ente,
+                data_da=f"{inizio:%d/%m/%Y}" if inizio else "",
+                data_a=f"{fine:%d/%m/%Y}",
+                ordinamento="data",
+                rows=max_risultati,
+            )
+        except Exception as exc:
+            return _errore(exc)
+        if esito.risultati or esito.troncato:
+            break
+        if not avviso:
+            avviso = (
+                f"_Attenzione: nessun provvedimento emesso {periodo}, gli ultimi 12 mesi. CeRDEF li pubblica "
+                "anche con molti mesi di ritardo: questi sono i più recenti trovati, non novità._\n"
+            )
+            periodo_recente = periodo
+    else:
+        # Every window is empty: say how far back the search went.
+        if primo_grado:
+            periodo = f"dal {inizio:%d/%m/%Y} al {_clock.today():%d/%m/%Y}"
+        else:
+            periodo = f"{periodo_recente}, né in precedenza"
 
     docs = esito.risultati
-    filtri = _descrivi_filtri(ente, tipo_provvedimento)
     if not docs:
         if esito.troncato:
             testo = f"Nessun provvedimento di primo grado tra quelli esaminati, emessi {periodo} — {_esame_parziale(esito)}."
@@ -156,6 +194,8 @@ async def _ultime_sentenze_tributarie_impl(
         return SearchResult(success=False, source="cerdef", error_type="no_results", results_text=testo)
 
     lines = [f"**Ultime sentenze tributarie CeRDEF** — provvedimenti emessi {periodo}{filtri}, dal più recente\n"]
+    if avviso:
+        lines.append(avviso)
     for doc in docs:
         lines.append(format_result(doc))
         lines.append("")
@@ -252,9 +292,11 @@ async def ultime_sentenze_tributarie(
 
     Copre i provvedimenti emessi negli ultimi 12 mesi, dal piu' recente (per data di
     emissione: CeRDEF non espone la data di pubblicazione, e le decisioni delle CGT
-    possono arrivarvi con mesi di ritardo). Se CeRDEF risponde in modo anomalo il tool
+    possono arrivarvi con molti mesi di ritardo). Se in quel periodo non ce ne sono,
+    cerca all'indietro i piu' recenti disponibili e lo segnala con "Attenzione":
+    non vanno presentati come novita'. Se CeRDEF risponde in modo anomalo il tool
     restituisce un **Errore** esplicito, mai una lista vuota: "Nessun provvedimento"
-    significa che il portale non ne ha nel periodo.
+    significa che il portale non ne ha nel periodo indicato.
     Dopo questo tool: cerdef_leggi_provvedimento() con il GUID per il testo completo.
     Restituisce: lista cronologica delle ultime sentenze tributarie con estremi, ente e data.
 

@@ -16,7 +16,7 @@ search form, and let every CeRDEF search answer "nessun risultato" -- including
 """
 
 import re
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 from urllib.parse import parse_qs
@@ -56,6 +56,7 @@ from src.lib.cerdef.client import (
 from src.tools.cerdef import (
     _cerca_giurisprudenza_tributaria_impl,
     _cerdef_leggi_provvedimento_impl,
+    _finestre_ultime,
     _ultime_sentenze_tributarie_impl,
 )
 
@@ -605,15 +606,54 @@ class TestUltimeSentenzeTributarieImpl:
         assert result.to_str().startswith("**Errore**")
 
     async def test_genuine_zero_names_period_and_filters(self, oggi):
-        portale = _Portale(_pagina("risultati_zero.html"))
+        portale = _Portale(*[_pagina("risultati_zero.html")] * 6)
         with portale.attiva():
             result = await _ultime_sentenze_tributarie_impl(ente="corte_suprema", tipo_provvedimento="sentenza")
+        # the last twelve months, four windows of six months, then everything before
+        assert len(portale.richieste) == 6
         assert result.error_type == "no_results"
         testo = result.to_str()
         assert not testo.startswith("**Errore**")
         assert "dal 28/09/2025 al 28/09/2026" in testo
         assert "Corte di Cassazione" in testo
         assert "Sentenza" in testo
+
+    async def test_an_empty_year_goes_further_back_and_says_so(self, oggi):
+        portale = _Portale(_pagina("risultati_zero.html"), _pagina("risultati_zero.html"), _pagina("risultati_cassazione.html"))
+        with portale.attiva():
+            result = await _ultime_sentenze_tributarie_impl(ente="cgt_secondo_grado", max_risultati=3)
+        assert result.success and result.num_found == 3
+        assert "nessun provvedimento emesso dal 28/09/2025 al 28/09/2026" in result.results_text
+        assert "non novità" in result.results_text
+        assert "emessi dal 27/09/2024 al 28/03/2025" in result.results_text
+        assert len(portale.richieste) == 3
+
+    async def test_recent_results_carry_no_warning(self, oggi):
+        portale = _Portale(_pagina("risultati_cassazione.html"))
+        with portale.attiva():
+            result = await _ultime_sentenze_tributarie_impl(max_risultati=3)
+        assert "Attenzione" not in result.results_text
+        assert len(portale.richieste) == 1
+
+    async def test_first_instance_never_asks_without_a_start_date(self, oggi):
+        portale = _Portale(*[_pagina("risultati_zero.html")] * 5)
+        with portale.attiva():
+            result = await _ultime_sentenze_tributarie_impl(ente="cgt_primo_grado")
+        assert result.error_type == "no_results"
+        assert len(portale.richieste) == 5
+        assert "al 28/09/2026" in result.to_str()
+
+    async def test_failure_while_going_back_is_not_no_news(self, oggi):
+        portale = _Portale(_pagina("risultati_zero.html"), *[httpx.ConnectError("connection refused")] * 3)
+        with portale.attiva(), _senza_attese():
+            result = await _ultime_sentenze_tributarie_impl(ente="cgt_secondo_grado")
+        assert result.error_type == "source_down"
+
+    def test_windows_are_contiguous(self):
+        finestre = list(_finestre_ultime(date(2026, 9, 28), senza_limite=True))
+        assert finestre[-1][0] is None
+        for (inizio, _), (_, fine) in zip(finestre, finestre[1:]):
+            assert fine == inizio - timedelta(days=1)
 
     async def test_network_failure_is_source_down(self, oggi):
         portale = _Portale(*[httpx.ConnectError("connection refused")] * 3)
@@ -1101,8 +1141,8 @@ async def test_live_ultime_cassazione():
 @pytest.mark.parametrize("ente, grado", [("cgt_primo_grado", "primo grado"), ("cgt_secondo_grado", "secondo grado")])
 async def test_live_ultime_cgt(ente, grado):
     result = await _ultime_sentenze_tributarie_impl(ente=ente, max_risultati=5)
-    # the CGT are published with months of delay: an empty year is possible, an error is not
-    assert result.success or result.error_type == "no_results", result.to_str()[:800]
+    # the CGT are published with many months of delay: an empty year is possible, an empty answer is not
+    assert result.success, result.to_str()[:800]
     for blocco in _blocchi(result.results_text):
         assert grado in blocco, blocco[:300]
 
@@ -1132,5 +1172,5 @@ async def test_live_leggi_ssuu_24823_2015():
 @pytest.mark.live
 async def test_live_guid_inesistente():
     result = await _cerdef_leggi_provvedimento_impl("{00000000-0000-4000-8000-000000000000}")
-    assert result.error_type == "source_error", result.to_str()[:400]
-    assert "inesistente" in result.to_str()
+    assert result.error_type == "not_found", result.to_str()[:400]
+    assert "provvedimento non trovato" in result.to_str()

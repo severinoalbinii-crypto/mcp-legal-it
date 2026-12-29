@@ -30,6 +30,7 @@ Chiama **tutte e sei** le `ultime_*`. Se l'utente ha indicato un tema o un setto
 
 - Usa `max_risultati` contenuto (5-10 per fonte) per mantenere il briefing sintetico.
 - Se una fonte restituisce un errore o e' irraggiungibile, **non interrompere**: registra la fonte come "non disponibile questa settimana" e continua con le altre. Il digest degrada visibilmente, mai silenziosamente.
+- Se `ultime_sentenze_tributarie` avvisa che negli ultimi 12 mesi non ci sono provvedimenti, quelli elencati sono arretrati, non novita': indica "nessuna novita'" per la fonte.
 
 ### 2. Deduplica
 

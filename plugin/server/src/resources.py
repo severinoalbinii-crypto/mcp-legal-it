@@ -1194,7 +1194,7 @@ TOOL DISPONIBILI
 |------|-----|------------------|
 | `cerca_giurisprudenza_tributaria` | Ricerca nel database | query, tipo_provvedimento, ente, data_da, data_a, numero, criterio, ordinamento |
 | `cerdef_leggi_provvedimento` | Testo completo provvedimento | guid |
-| `ultime_sentenze_tributarie` | Più recenti degli ultimi 12 mesi (per data di emissione) | ente, tipo_provvedimento, max_risultati |
+| `ultime_sentenze_tributarie` | Più recenti degli ultimi 12 mesi (per data di emissione); se non ce ne sono, i più recenti disponibili con avviso | ente, tipo_provvedimento, max_risultati |
 
 ═══════════════════════════════════════════════════════════
 ENTI (filtro per organo giudicante)
@@ -1265,7 +1265,7 @@ Ricerca tematica:
 3. cite_law("art. N TUIR") → norma tributaria di riferimento
 
 Monitoraggio novità:
-1. ultime_sentenze_tributarie() → provvedimenti degli ultimi 12 mesi, dal più recente
+1. ultime_sentenze_tributarie() → provvedimenti degli ultimi 12 mesi, dal più recente (se nessuno, i più recenti disponibili con avviso)
 2. ultime_sentenze_tributarie(ente="corte_suprema") → solo Cassazione
 3. cerdef_leggi_provvedimento(guid) → approfondimento
 
