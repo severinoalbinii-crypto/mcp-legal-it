@@ -307,6 +307,13 @@ class TestRavvedimentoOperoso:
         assert r["tipo_ravvedimento"] == "sprint (entro 15 giorni)"
         assert r["sanzione"] < 1000
 
+    @pytest.mark.parametrize("oggi, tasso, importo", [("2026-12-29", 1.6, 16.0), ("2027-01-01", 3.4, 34.0)])
+    def test_senza_scadenza_usa_il_tasso_in_vigore_oggi(self, monkeypatch, oggi, tasso, importo):
+        # Il tasso 2027 (3,40%) e' gia' in tabella: non deve valere prima del suo giorno.
+        monkeypatch.setenv("LEGAL_TODAY", oggi)
+        r = _call("ravvedimento_operoso", imposta_dovuta=1000, giorni_ritardo=365)
+        assert (r["interessi_legali"]["tasso_pct"], r["interessi_legali"]["importo"]) == (tasso, importo)
+
     def test_breve_30_giorni(self):
         r = _call("ravvedimento_operoso", imposta_dovuta=1000, giorni_ritardo=20)
         assert r["tipo_ravvedimento"] == "breve (16-30 giorni)"

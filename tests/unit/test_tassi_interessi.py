@@ -1,9 +1,10 @@
 import importlib
 import json
-from datetime import date
 from pathlib import Path
 
 import pytest
+
+from src.lib import _clock
 
 
 def _call(fn_name: str, **kwargs):
@@ -492,7 +493,7 @@ class TestVerificaUsura:
         trimestri = json.loads(
             (Path(__file__).parents[2] / "src" / "data" / "tegm.json").read_text()
         )["trimestri"]
-        today = date.today().isoformat()
+        today = _clock.today().isoformat()  # the tool's clock, which a pin can move
         expected = next(
             (key for key, q in trimestri.items() if q["dal"] <= today <= q["al"]),
             max(trimestri),
@@ -504,6 +505,33 @@ class TestVerificaUsura:
 # ---------------------------------------------------------------------------
 # interessi_acconti
 # ---------------------------------------------------------------------------
+
+
+class TestDatiFine2026:
+    """Values pinned to the Gazzetta Ufficiale."""
+
+    def test_tegm_quarto_trimestre_2026(self):
+        # DM 28-9-2026, GU n.227 del 30-9-2026 (26A05180): (TEGM, soglia del decreto)
+        attesi = {
+            "apertura_credito": (10.80, 17.50), "apertura_credito_oltre_5000": (9.12, 15.40),
+            "scoperti_senza_affidamento": (16.08, 24.08), "credito_personale": (12.08, 19.10),
+            "credito_finalizzato": (11.30, 18.125), "factoring": (6.58, 12.225),
+            "leasing_immobiliare_fisso": (6.52, 12.15), "leasing_immobiliare_variabile": (5.82, 11.275),
+            "leasing_auto": (9.51, 15.8875), "leasing": (10.27, 16.8375),
+            "mutuo_prima_casa": (4.52, 9.65), "mutuo_tasso_variabile": (4.34, 9.425),
+            "cessione_quinto": (14.23, 21.7875), "cessione_quinto_oltre_15000": (9.88, 16.35),
+            "carte_revolving": (16.50, 24.50),
+        }
+        dati = json.loads((Path(__file__).parents[2] / "plugin/server/src/data/tegm.json").read_text())
+        voci = dati["trimestri"]["2026-Q4"]["categorie"]
+        assert {k: v["tegm"] for k, v in voci.items()} == {k: t for k, (t, _) in attesi.items()}
+        for tegm, soglia in attesi.values():
+            assert min(tegm * 1.25 + 4, tegm + 8) == pytest.approx(soglia, abs=1e-4)
+
+    def test_tasso_legale_2027(self):
+        # DM 14-12-2026, GU n.291 del 15-12-2026
+        r = _call("interessi_legali", capitale=10000, data_inizio="2026-12-31", data_fine="2027-12-31")
+        assert r["totale_interessi"] == pytest.approx(340.0)
 
 
 class TestInteressiAcconti:

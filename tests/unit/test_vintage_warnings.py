@@ -52,7 +52,7 @@ UNVERIFIED_TABLE = "codici_ateco"
 STABLE = "festivita"
 
 PRESENT = {"LEGAL_TODAY": "2026-09-15", "LEGAL_NOW": "2026-09-15T12:00:00", "TZ": "UTC"}
-FUTURE = {"LEGAL_TODAY": "2027-06-01", "LEGAL_NOW": "2027-06-01T12:00:00", "TZ": "UTC"}
+FUTURE = {"LEGAL_TODAY": "2028-06-01", "LEGAL_NOW": "2028-06-01T12:00:00", "TZ": "UTC"}
 #: Tools that answer from one of the three tables above, plus
 #: `ricerca_codici_ateco`, which reads an unverified table (`codici_ateco`) and
 #: answers at a lowered grade -- the shape an unverified provenance takes now
@@ -117,7 +117,7 @@ def _footer_tables(reply: dict) -> set[str]:
 def sessions():
     """The watched tools, called once at the pinned present and once in the future.
 
-    Two runs are the point: `tassi_legali` covers 2026, so at the first date it
+    Two runs are the point: `tassi_legali` covers 2027, so at the first date it
     must be silent and at the second it must be flagged. If the flag were a
     property of the table rather than of the clock, one of the two would be wrong.
     """
@@ -154,11 +154,11 @@ def test_only_the_two_states_that_carry_weight_are_flagged(monkeypatch):
 
 
 def test_an_elapsed_period_is_a_different_state_from_an_unverified_one(monkeypatch):
-    monkeypatch.setenv("LEGAL_TODAY", "2027-01-01")
+    monkeypatch.setenv("LEGAL_TODAY", "2028-01-01")
     expired = warnings([IN_FORCE])
     assert _states(expired) == [(IN_FORCE, "scaduta")]
     assert expired[0]["verificata"] is True, "the source is known; the period is what ended"
-    assert expired[0]["copre_fino_a"] == "2026-12-31"
+    assert expired[0]["copre_fino_a"] == "2027-12-31"
 
     both = warnings([IN_FORCE, UNVERIFIED_TABLE])
     assert _states(both) == [

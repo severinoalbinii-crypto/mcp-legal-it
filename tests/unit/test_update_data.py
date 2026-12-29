@@ -184,6 +184,17 @@ def test_usufrutto_fresh_when_table_matches_rate_above_floor(data_dir):
     assert ud.check_usufrutto(date(2026, 7, 30)) is False
 
 
+def test_usufrutto_next_year_rate_counts_only_from_january(data_dir):
+    # The December DM adds next year's row early: it must not flag the table before its day.
+    _usufrutto_fixtures(data_dir, tasso_legale=1.6, tabella=2.5, anno=2026)
+    _write(data_dir, "tassi_legali.json", {"tassi": [
+        {"dal": "2026-01-01", "al": "2026-12-31", "tasso": 1.6},
+        {"dal": "2027-01-01", "al": "2027-12-31", "tasso": 3.4},
+    ]})
+    assert ud.check_usufrutto(date(2026, 12, 29)) is False
+    assert ud.check_usufrutto(date(2027, 1, 1)) is True
+
+
 def test_usufrutto_annual_confirmation_grace_then_stale(data_dir):
     _usufrutto_fixtures(data_dir, tasso_legale=1.6, tabella=2.5, anno=2025)
     assert ud.check_usufrutto(date(2026, 1, 15)) is False

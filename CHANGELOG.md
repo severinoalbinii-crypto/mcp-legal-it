@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed (dati di fine 2026, dalla Gazzetta Ufficiale)
+- `tegm.json`: tassi soglia del 4° trimestre 2026 (DM 28/09/2026, GU n. 227 del 30-09-2026); ogni soglia ricalcolata coincide con quella del decreto.
+- `indici_foi.json`: settembre 104,3, ottobre 105,4 e novembre 105,1 (base 2025=100) con le variazioni ufficiali (GU n. 248, 274 e 299 del 2026).
+- `tassi_legali.json`: tasso legale 2027 al 3,40% (DM 14/12/2026, GU n. 291 del 15-12-2026).
+- `usufrutto_coefficienti.json`: nota che dal 2027 servono i coefficienti del nuovo decreto, non ancora pubblicato al 29/12/2026.
+
+### Fixed (tasso legale)
+- `ravvedimento_operoso` senza `data_scadenza` prendeva l'ultima riga della tabella: con il tasso 2027 già inserito avrebbe applicato il 3,40% da dicembre 2026. Ora usa il tasso in vigore oggi; lo stesso vale per il controllo dell'usufrutto in `scripts/update-data.py`.
+
 ### Fixed (CeRDEF)
 - `cerca_giurisprudenza_tributaria` con la sola `data_da` (e `cerca_giurisprudenza_unificata` con il solo `anno_da`) rispondeva "Nessun provvedimento" anche quando ce n'erano: senza data finale il portale cerca quel solo giorno. Ora la data finale mancante è oggi. **Le ricerche fatte con la sola data iniziale vanno ripetute.**
 - `ultime_sentenze_tributarie` rispondeva "Nessun provvedimento" per le Corti di giustizia tributaria quando gli ultimi 12 mesi erano vuoti, benché il portale ne avesse decine di migliaia: le pubblica con molti mesi di ritardo. Ora risale a passi di sei mesi fino ai più recenti disponibili e avvisa che non sono novità.

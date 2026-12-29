@@ -1,8 +1,8 @@
 {
   "_vintage": {
-    "copre_fino_a": "2026-12-31",
-    "fonte": "DM MEF 10 dicembre 2025 (GU n.289 del 13/12/2025), art. 1284 c.c.; art. 1 L. 353/1990 (10% dal 16/12/1990, art. 92 co. 1 stessa legge)",
-    "aggiornato_al": "2026-09-29",
+    "copre_fino_a": "2027-12-31",
+    "fonte": "DM MEF 14 dicembre 2026 (GU n.291 del 15/12/2026) e DM MEF 10 dicembre 2025 (GU n.289 del 13/12/2025), art. 1284 c.c.; art. 1 L. 353/1990 (10% dal 16/12/1990, art. 92 co. 1 stessa legge)",
+    "aggiornato_al": "2026-12-29",
     "verifica": "manuale"
   },
   "_description": "Tassi di interesse legale art. 1284 c.c. — dal 1942 a oggi",
@@ -30,6 +30,7 @@
     {"dal": "2023-01-01", "al": "2023-12-31", "tasso": 5.0},
     {"dal": "2024-01-01", "al": "2024-12-31", "tasso": 2.5},
     {"dal": "2025-01-01", "al": "2025-12-31", "tasso": 2.0},
-    {"dal": "2026-01-01", "al": "2026-12-31", "tasso": 1.6, "fonte": "DM MEF 10 dicembre 2025, GU n.289 del 13/12/2025"}
+    {"dal": "2026-01-01", "al": "2026-12-31", "tasso": 1.6, "fonte": "DM MEF 10 dicembre 2025, GU n.289 del 13/12/2025"},
+    {"dal": "2027-01-01", "al": "2027-12-31", "tasso": 3.4, "fonte": "DM MEF 14 dicembre 2026, GU n.291 del 15/12/2026"}
   ]
 }

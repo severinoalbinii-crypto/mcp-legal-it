@@ -289,7 +289,9 @@ def check_usufrutto(today: date) -> bool:
     anno_verifica = data["anno_verifica"]
 
     legali = json.loads((DATA_DIR / "tassi_legali.json").read_text())["tassi"]
-    tasso_corrente = max(legali, key=lambda t: t["al"])["tasso"]
+    # The December DM adds next year's rate early: compare with the one in force today.
+    in_vigore = [t for t in legali if t["dal"] <= today.isoformat() <= t["al"]]
+    tasso_corrente = max(in_vigore or legali, key=lambda t: t["al"])["tasso"]
     tasso_richiesto = max(tasso_corrente, USUFRUTTO_FLOOR)
 
     rate_mismatch = tasso_tabella != tasso_richiesto

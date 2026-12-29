@@ -267,8 +267,8 @@ def test_an_expired_table_under_a_figure_about_today_is_not_negotiable():
 
 def test_a_table_expired_under_a_call_that_read_the_clock_stops_it(monkeypatch):
     """The clock is what makes the difference, and it is observed, not guessed."""
-    monkeypatch.setenv("LEGAL_TODAY", "2027-06-01")
-    monkeypatch.setenv("LEGAL_NOW", "2027-06-01T12:00:00")
+    monkeypatch.setenv("LEGAL_TODAY", "2028-06-01")
+    monkeypatch.setenv("LEGAL_NOW", "2028-06-01T12:00:00")
     body = _tool(
         "Interessi.\n    Precisione: ESATTO per tassi legali storici.\n",
         {"interessi": 100.0},

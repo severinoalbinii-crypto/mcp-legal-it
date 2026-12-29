@@ -368,6 +368,15 @@ def _round_cent(x) -> float:
     return float(d.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 
+def _tasso_legale_oggi() -> float:
+    """Legal interest rate (%) in force today; the table may already hold next year's row."""
+    oggi = _clock.today().isoformat()
+    for riga in _TASSI_LEGALI:
+        if riga["dal"] <= oggi <= riga["al"]:
+            return riga["tasso"]
+    return _TASSI_LEGALI[-1]["tasso"]
+
+
 def _interessi_legali_giorno_per_giorno(imposta, dal, al) -> tuple:
     """Interest at the legal rate of each period, day by day (art. 13, c. 2, D.Lgs. 472/1997).
 
@@ -416,7 +425,7 @@ def ravvedimento_operoso(
     della lett. b) e' il termine della dichiarazione dell'anno della violazione (31 ottobre
     dell'anno successivo, art. 2 D.P.R. 322/1998, persone fisiche e societa' di persone) e gli
     interessi seguono il tasso di ogni anno; senza data la soglia e' approssimata a 365 giorni
-    e gli interessi usano l'ultimo tasso. Le violazioni anteriori al 01/09/2024 (base 30%,
+    e gli interessi usano il tasso in vigore oggi. Le violazioni anteriori al 01/09/2024 (base 30%,
     riduzioni previgenti) non sono calcolate: con `data_scadenza` anteriore il tool rifiuta.
     Non calcola le riduzioni b-ter) e seguenti (dopo lo schema d'atto o la constatazione).
 
@@ -466,7 +475,7 @@ def ravvedimento_operoso(
         oltre_termine = giorni_ritardo > 365
         avvertenze.append(
             "Senza data_scadenza la soglia della lett. b) e' approssimata a 365 giorni e gli "
-            "interessi usano l'ultimo tasso legale: indicare data_scadenza per il calcolo esatto"
+            "interessi usano il tasso legale in vigore oggi: indicare data_scadenza per il calcolo esatto"
         )
 
     # Reduced sanction (art. 13 D.Lgs. 472/1997), kept as an exact fraction of the tax
@@ -497,10 +506,10 @@ def ravvedimento_operoso(
     if scadenza is not None:
         tot_int, segmenti = _interessi_legali_giorno_per_giorno(imposta_dovuta, scadenza, pagamento)
         interessi = _round_cent(tot_int)
-        tasso_legale = segmenti[-1]["tasso_pct"] if segmenti else _TASSI_LEGALI[-1]["tasso"]
+        tasso_legale = segmenti[-1]["tasso_pct"] if segmenti else _tasso_legale_oggi()
     else:
         segmenti = None
-        tasso_legale = _TASSI_LEGALI[-1]["tasso"]  # last known rate
+        tasso_legale = _tasso_legale_oggi()
         interessi = _round_cent(
             Fraction(str(imposta_dovuta)) * Fraction(str(tasso_legale)) / 100 * giorni_ritardo / 365
         )

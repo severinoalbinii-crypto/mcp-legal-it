@@ -925,10 +925,11 @@ class TestSerieFoiUfficiale:
 
     def test_serie_2026_raccordata(self):
         # Base 2025=100 (GU n.144 del 24-6-2026, GU n.201 del 31-8-2026,
-        # ISTAT 16-9-2026 per agosto) x 1.214
+        # n.248 del 24-10-2026, n.274 del 24-11-2026, n.299 del 24-12-2026) x 1.214
         attesi = {
             "01": 121.9, "02": 122.5, "03": 123.2,
             "04": 124.4, "05": 124.8, "06": 124.8, "07": 125.2, "08": 125.9,
+            "09": 126.6, "10": 128.0, "11": 127.6,
         }
         assert _mod()._INDICI_FOI["2026"] == attesi
 
@@ -936,6 +937,7 @@ class TestSerieFoiUfficiale:
         attesi = {
             "01": 100.4, "02": 100.9, "03": 101.5,
             "04": 102.5, "05": 102.8, "06": 102.8, "07": 103.1, "08": 103.7,
+            "09": 104.3, "10": 105.4, "11": 105.1,
         }
         assert _mod()._FOI_DATA["indici_base_2025"]["2026"] == attesi
 
@@ -953,6 +955,7 @@ class TestSerieFoiUfficiale:
         attese = {
             "01": (0.8, 2.2), "02": (1.1, 2.7), "03": (1.5, 3.2),
             "04": (2.6, 4.3), "05": (3.0, 4.4), "06": (2.9, 4.4), "07": (2.8, 4.3),
+            "08": (3.4, 4.8), "09": (4.0, 5.5), "10": (5.4, 6.5), "11": (5.2, 6.2),
         }
         var = _mod()._FOI_DATA["variazioni_ufficiali"]["2026"]
         for mese, (annuale, biennale) in attese.items():
