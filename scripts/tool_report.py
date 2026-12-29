@@ -52,6 +52,7 @@ CLIENT_SOURCES = {
     "cgue": "Corte di giustizia UE (CELLAR SPARQL)",
     "consob": "CONSOB delibere",
     "corte_cost": "Corte costituzionale (open data)",
+    "bura_abruzzo": "BURAT (Bollettino ufficiale Regione Abruzzo)",
     "gazzetta": "Gazzetta Ufficiale (ELI)",
     "giustizia_amm": "Giustizia amministrativa (TAR/CdS)",
     "gpdp": "Garante privacy",
