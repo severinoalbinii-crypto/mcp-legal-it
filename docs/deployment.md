@@ -184,7 +184,7 @@ FROM python:3.12-slim AS base
 RUN apt-get update && apt-get install -y gcc libxml2-dev libxslt1-dev ...
 
 COPY pyproject.toml .
-RUN pip install --no-cache-dir .
+RUN pip install --no-cache-dir ".[remote]"
 COPY src/ src/
 COPY run_server.py .
 
@@ -253,6 +253,7 @@ curl -s -X POST http://localhost:8000/mcp -H 'Content-Type: application/json' \
 | `MCP_PORT` | `8000` | Porta — solo `http`/`sse` |
 | `MCP_PATH` | `/mcp` | Path dell'endpoint Streamable HTTP |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `MCP_PUBLIC_BASE_URL`, `MCP_ALLOWED_GITHUB_USERS` | — | Accesso GitHub: obbligatorie con `http`/`sse` (sezione 5) |
+| `MCP_OAUTH_STORAGE_URL` | *(disco del server)* | Redis esterno in cui conservare gli accessi GitHub, cifrati (sezione 5) |
 | `MCP_LOCAL_NO_AUTH` | *(spento)* | `1`: `http`/`sse` senza accesso, solo sul proprio computer (sezione 5) |
 | `LEGAL_PROFILE` | `full` | Profilo tool: vedi tabella sopra |
 | `MCP_CACHE_DIR` | `~/.cache/mcp-legal-it` | Directory delle cache su disco (atti AKN, URL Brocardi, massime Consulta, determinazioni DPA, verbale) |
@@ -290,8 +291,31 @@ Se manca una variabile il server non parte e il log ne indica il nome, mai il
 valore. Chi non ha un token riceve 401; un account GitHub non elencato riceve
 «GitHub account is not authorized».
 
-Gli accessi già fatti sono conservati sul disco del server: dove il disco non è
-persistente, dopo una nuova pubblicazione può servire ricollegarsi.
+### Conservare gli accessi dopo un riavvio
+
+Senza altra configurazione gli accessi già fatti stanno sul disco del server.
+Dove il disco non è persistente vanno persi a ogni riavvio e bisogna
+ricollegarsi. È il caso del piano gratuito di Render, che spegne il servizio
+dopo 15 minuti senza richieste.
+
+`MCP_OAUTH_STORAGE_URL` li conserva in un Redis esterno:
+
+1. Creare un database Redis che salvi i dati in modo permanente. Il Key Value
+   gratuito di Render non va bene (tiene i dati solo in memoria), il suo Postgres
+   gratuito nemmeno (scade dopo 30 giorni). Upstash ha un piano gratuito con dati
+   persistenti; un database inutilizzato per settimane può essere archiviato.
+2. Copiare l'indirizzo `rediss://default:PASSWORD@host:6379` nelle impostazioni
+   del servizio che ospita il server, mai nel repository.
+3. Ricollegarsi una volta: gli accessi precedenti non vengono trasferiti.
+
+- I dati sono cifrati con una chiave ricavata da `GITHUB_CLIENT_SECRET`. Se il
+  secret cambia, gli accessi salvati sono ignorati e bisogna ricollegarsi.
+- Su Internet è ammesso solo `rediss://` (TLS); `redis://` solo verso `localhost`
+  o un nome della rete privata.
+- L'elenco `MCP_ALLOWED_GITHUB_USERS` resta verificato a ogni richiesta: togliere
+  un account lo esclude anche se il suo accesso è ancora salvato.
+- Se Redis non risponde il server non apre l'accesso a nessuno: risponde 401.
+- Fuori da Docker serve l'extra `remote`: `pip install -e ".[remote]"`.
 
 ### Uso sul proprio computer
 

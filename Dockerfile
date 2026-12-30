@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     rm -rf /var/lib/apt/lists/*
 
 COPY pyproject.toml .
-RUN pip install --no-cache-dir .
+RUN pip install --no-cache-dir ".[remote]"
 
 # Replicate plugin/server structure expected by run_server.py
 COPY plugin/server/src/ plugin/server/src/
