@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (coefficienti del regime forfettario)
+- `ricerca_codici_ateco` dava un coefficiente di redditività errato per 7 codici. Valori corretti secondo l'allegato 4 della L. 190/2014, come sostituito dall'allegato 2 della L. 145/2018: 01.11.10 67% (era 40), 25.11.00 67% (era 86), 45.20.10 40% (era 67), 68.20.02 86% (era 40), 77.11.00 67% (era 40), 79.11.00 67% (era 40), 88.91.00 78% (era 67). **I calcoli fatti con quei valori vanno ripetuti.** Un test confronta ora tutta la tabella con l'allegato.
+
 ### Fixed (accesso GitHub perso a ogni riavvio)
 - Su un server con disco non persistente (piano gratuito di Render) ogni riavvio cancellava gli accessi e il connettore chiedeva di ricollegarsi. Con la nuova variabile facoltativa `MCP_OAUTH_STORAGE_URL` gli accessi sono conservati, cifrati, in un Redis esterno. Senza la variabile non cambia nulla. Istruzioni in `docs/deployment.md`, sezione 5.
 

@@ -667,3 +667,34 @@ class TestRicercaCodiciAteco:
     def test_nota_forfettario(self):
         r = _call("ricerca_codici_ateco", keyword="pane")
         assert "coefficiente" in r["nota"].lower() or "forfett" in r["nota"].lower()
+
+    def test_coefficienti_come_da_allegato(self):
+        """Ogni coefficiente coincide con l'allegato 4 L. 190/2014 (all. 2 L. 145/2018)."""
+        import json
+        from pathlib import Path
+
+        import src
+
+        def atteso(codice):
+            div, gruppo, classe = int(codice[:2]), codice[:4], codice[:5]
+            if div == 46:
+                return 62 if gruppo == "46.1" else 40
+            if div == 47:
+                return 54 if classe in ("47.82", "47.89") else 40
+            if div in (10, 11, 45, 55, 56):
+                return 40
+            if div in (41, 42, 43, 68):
+                return 86
+            if div in (64, 65, 66, *range(69, 76), 85, 86, 87, 88):
+                return 78
+            return 67
+
+        tabella = Path(src.__file__).parent / "data" / "codici_ateco.json"
+        voci = json.loads(tabella.read_text(encoding="utf-8"))["voci"]
+        assert voci
+        errate = {
+            v["codice"]: (v["coefficiente"], atteso(v["codice"]))
+            for v in voci
+            if v["coefficiente"] != atteso(v["codice"])
+        }
+        assert errate == {}
