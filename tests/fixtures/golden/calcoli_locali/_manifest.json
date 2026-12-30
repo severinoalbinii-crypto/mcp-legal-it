@@ -257,6 +257,7 @@
     "indice_documenti",
     "interessi_tasso_fisso",
     "istanza_visibilita_fascicolo",
+    "link_corte_conti",
     "menomazioni_plurime",
     "nota_precisazione_credito",
     "nota_spese",
@@ -578,6 +579,7 @@
   "lettera_adeguamento_canone": [
    "indici_foi"
   ],
+  "link_corte_conti": [],
   "lista_categorie_atti": [
    "modelli_atti"
   ],

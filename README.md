@@ -11,7 +11,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square" alt="License"></a>
   <img src="https://img.shields.io/badge/python-%3E%3D3.10-3776ab?style=flat-square" alt="Python">
   <a href="https://github.com/capazme/mcp-legal-it/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/capazme/mcp-legal-it/ci.yml?branch=develop&style=flat-square&label=CI" alt="CI"></a>
-  <img src="https://img.shields.io/badge/tool-231-green?style=flat-square" alt="Tools">
+  <img src="https://img.shields.io/badge/tool-232-green?style=flat-square" alt="Tools">
 </p>
 
 
@@ -50,7 +50,7 @@ Un avvocato che usa Claude non dovrebbe cercare manualmente testi di legge, rica
 1. Installa `uv` (vedi sopra).
 2. Scarica **`legal-it-X.Y.Z.mcpb`** dall'ultima [Release](https://github.com/capazme/mcp-legal-it/releases/latest).
 3. In Claude Desktop: **doppio click sul file** — oppure **Impostazioni → Estensioni → Impostazioni avanzate → Sviluppatore estensioni → Installa file `.mcpb`**.
-4. Riavvia Claude. I 231 tool girano in locale.
+4. Riavvia Claude. I 232 tool girano in locale.
 
 > **Il primo avvio è lento** (~1 min: scarica Python 3.12 e le dipendenze) e Claude Desktop
 > può mostrare il server come *disconnesso* mentre sta ancora scaricando. Attendi un minuto
@@ -136,7 +136,7 @@ Configurazione in `claude_desktop_config.json`:
 
 ---
 
-## Tool disponibili — 231 tool, 35 moduli
+## Tool disponibili — 232 tool, 36 moduli
 
 | # | Categoria | Tool | Esempi |
 |---|-----------|:----:|--------|
@@ -173,7 +173,8 @@ Configurazione in `claude_desktop_config.json`:
 | 31 | Modelli di atti | 3 | `genera_modello_atto`, `esporta_atto_docx`, `lista_categorie_atti` |
 | 32 | Recupero crediti seriale (DOCX) | 2 | `genera_procura_liti_docx`, `genera_quotazione_docx` |
 | 33 | Leggi regionali Abruzzo (BURAT) | 3 | `cerca_leggi_regione_abruzzo`, `leggi_legge_regione_abruzzo`, `verifica_modifiche_legge_abruzzo` |
-| 34 | Utilità e provenienza dei dati | 14 | `codice_fiscale`, `verifica_iban`, `verbale_mensile` |
+| 34 | Corte dei conti (collegamenti) | 1 | `link_corte_conti` |
+| 35 | Utilità e provenienza dei dati | 14 | `codice_fiscale`, `verifica_iban`, `verbale_mensile` |
 
 ---
 
@@ -500,7 +501,7 @@ Il plugin include hook che garantiscono l'accuratezza delle citazioni normative:
 
 | Profilo | Tool caricati |
 |---------|---------------|
-| `full` | Tutti i 231 tool |
+| `full` | Tutti i 232 tool |
 | `calcoli` | Solo tool di calcolo (nessuna connessione HTTP) |
 | `normativa` | Normattiva + EUR-Lex + Brocardi + Italgiure + TAR/CdS + CGUE + CONSOB |
 | `fiscale` | Calcoli fiscali + IRPEF + investimenti + CeRDEF + CONSOB |

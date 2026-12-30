@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (Corte dei conti)
+- `link_corte_conti`: dagli estremi (numero, anno, sezione, tipo) dà il collegamento ufficiale a sentenze, pareri e deliberazioni, da aprire nel browser. Non cerca per parole e non legge il testo: il robots.txt della banca dati esclude ogni accesso automatico. Per questo la ricerca BDU sviluppata su un ramo a parte, che apriva il portale con un browser automatico, non è stata riportata.
+
 ### Fixed (modifiche alle leggi regionali Abruzzo)
 - `verifica_modifiche_legge_abruzzo` guardava solo i titoli: per la L.R. 58/2023 rispondeva che nessuna legge la citava, con `ricerca_completa: true`. Ora **legge il testo di tutte le leggi regionali successive** (dal 2023) e riporta articolo e passo di ogni modifica, distinta dalla semplice citazione. **Le verifiche fatte prima vanno ripetute.**
 - Nuovo parametro `articolo`: solo le modifiche a quell'articolo, ognuna riportata fino alla fine; un passo tagliato è segnalato.

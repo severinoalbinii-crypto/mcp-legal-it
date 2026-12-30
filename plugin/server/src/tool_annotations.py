@@ -25,7 +25,7 @@ that reads the switch, and the only one that resolves `MCP_CACHE_DIR`).
 `docs/cache-inventory.md` carries the per-cache and per-tool detail.
 
 `openWorldHint` marks the tools that reach outside the process (Normattiva,
-EUR-Lex, Italgiure, the Garante, SPARQL endpoints, VIES, ...); the 170
+EUR-Lex, Italgiure, the Garante, SPARQL endpoints, VIES, ...); the 171
 local-only ones are pure calculations over the bundled JSON tables.
 
 `ONLINE_SOURCES` names those same tools from the provenance side: every one of
@@ -95,22 +95,23 @@ READ_ONLY: frozenset[str] = frozenset({
     "interessi_vari_capitale_rivalutato", "istanza_visibilita_fascicolo", "iter_ddl", "leggi_atto_gazzetta",
     "leggi_delibera_consob", "leggi_legge_regione_abruzzo", "leggi_marchio", "leggi_provvedimento_amm",
     "leggi_provvedimento_garante", "leggi_sentenza", "leggi_sentenza_cgue", "lettera_adeguamento_canone",
-    "lista_categorie_atti", "menomazioni_plurime", "modello_notula", "nota_precisazione_credito",
-    "nota_spese", "note_iscrizione_ruolo", "note_trattazione_scritta", "offerta_conciliativa",
-    "orientamento_su_norma", "orientamento_su_principio", "parcella_avvocato_civile", "parcella_avvocato_penale",
-    "parcella_stragiudiziale", "parcella_volontaria_giurisdizione", "pena_concordata", "pensione_reversibilita",
-    "pignoramento_stipendio", "prescrizione_diritti", "prescrizione_reato", "preventivo_civile",
-    "preventivo_stragiudiziale", "preventivo_volontaria_giurisdizione", "procura_alle_liti",
-    "pronti_termine", "quorum_assembleari", "rateizzazione_imposte", "ravvedimento_operoso",
-    "regime_forfettario", "relata_notifica_pec", "rendimento_bot", "rendimento_btp", "rendimento_buoni_postali",
-    "ricerca_codici_ateco", "ricevuta_prestazione_occasionale", "risarcimento_inail", "ritenuta_acconto",
-    "rivalutazione_annuale_media", "rivalutazione_mensile", "rivalutazione_monetaria", "rivalutazione_storica",
-    "rivalutazione_tfr", "scadenza_processuale", "scadenze_impugnazioni", "scadenze_licenziamento",
-    "scadenze_multe", "scadenze_societarie", "scarica_pdf_gazzetta", "scorporo_iva", "sfratto_morosita",
-    "soglie_organo_controllo_srl", "sollecito_pagamento", "sommario_gazzetta", "spese_condominiali",
-    "spese_mediazione", "spese_trasferta_avvocati", "stato_server", "tariffe_mediazione",
-    "tassazione_atti", "tasso_alcolemico", "termini_183_190_cpc", "termini_deposito_atti_appello",
-    "termini_deposito_ctu", "termini_esecuzioni", "termini_memorie_repliche", "termini_procedimento_semplificato",
+    "link_corte_conti", "lista_categorie_atti", "menomazioni_plurime", "modello_notula",
+    "nota_precisazione_credito", "nota_spese", "note_iscrizione_ruolo", "note_trattazione_scritta",
+    "offerta_conciliativa", "orientamento_su_norma", "orientamento_su_principio", "parcella_avvocato_civile",
+    "parcella_avvocato_penale", "parcella_stragiudiziale", "parcella_volontaria_giurisdizione",
+    "pena_concordata", "pensione_reversibilita", "pignoramento_stipendio", "prescrizione_diritti",
+    "prescrizione_reato", "preventivo_civile", "preventivo_stragiudiziale", "preventivo_volontaria_giurisdizione",
+    "procura_alle_liti", "pronti_termine", "quorum_assembleari", "rateizzazione_imposte",
+    "ravvedimento_operoso", "regime_forfettario", "relata_notifica_pec", "rendimento_bot",
+    "rendimento_btp", "rendimento_buoni_postali", "ricerca_codici_ateco", "ricevuta_prestazione_occasionale",
+    "risarcimento_inail", "ritenuta_acconto", "rivalutazione_annuale_media", "rivalutazione_mensile",
+    "rivalutazione_monetaria", "rivalutazione_storica", "rivalutazione_tfr", "scadenza_processuale",
+    "scadenze_impugnazioni", "scadenze_licenziamento", "scadenze_multe", "scadenze_societarie",
+    "scarica_pdf_gazzetta", "scorporo_iva", "sfratto_morosita", "soglie_organo_controllo_srl",
+    "sollecito_pagamento", "sommario_gazzetta", "spese_condominiali", "spese_mediazione",
+    "spese_trasferta_avvocati", "stato_server", "tariffe_mediazione", "tassazione_atti",
+    "tasso_alcolemico", "termini_183_190_cpc", "termini_deposito_atti_appello", "termini_deposito_ctu",
+    "termini_esecuzioni", "termini_memorie_repliche", "termini_procedimento_semplificato",
     "termini_processuali_civili", "termini_separazione_divorzio", "test_crisi_impresa", "testimonianza_scritta",
     "ultime_delibere_consob", "ultime_gazzette", "ultime_pronunce", "ultime_sentenze_cgue",
     "ultime_sentenze_tributarie", "ultimi_provvedimenti_amm", "ultimi_provvedimenti_garante",

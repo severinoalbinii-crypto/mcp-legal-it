@@ -3,7 +3,7 @@
 Riferimento completo di tutti i tool esposti dal server MCP. Fonte di verità per nome, firma e
 descrizione di ogni tool.
 
-**Totale tool: 231.**
+**Totale tool: 232.**
 
 ---
 
@@ -652,6 +652,19 @@ descrizione di ogni tool.
 
 ---
 
+## 36. Corte dei conti (collegamenti)
+
+**Modulo:** `src/tools/corte_conti.py`
+**Tag:** `giurisprudenza`
+**API esterne:** nessuna
+**Note:** il robots.txt di banchedati.corteconti.it esclude gli accessi automatici: lo strumento costruisce il collegamento dagli estremi, non cerca per parole, non legge il testo e non verifica che l'atto esista. Sezioni di controllo senza codice verificato: Basilicata, Sardegna, Friuli Venezia Giulia, Valle d'Aosta, Trento e Bolzano.
+
+| Tool | Firma | Descrizione |
+|------|-------|-------------|
+| `link_corte_conti` | `link_corte_conti(numero: int, anno: int, sezione: str, tipo: str = 'SENTENZA')` | Dà il collegamento ufficiale a un provvedimento della Corte dei conti, dagli estremi. |
+
+---
+
 ## Riepilogo per sezione
 
 | # | Categoria | N. tool |
@@ -691,7 +704,8 @@ descrizione di ogni tool.
 | 33 | Iter parlamentare (DDL) | 3 |
 | 34 | Marchi (TMview) | 3 |
 | 35 | Leggi regionali Abruzzo (BURAT) | 3 |
-| | **Totale** | **231** |
+| 36 | Corte dei conti (collegamenti) | 1 |
+| | **Totale** | **232** |
 
 ---
 

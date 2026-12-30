@@ -62,6 +62,7 @@ CI_ONLY_HOSTS: dict[str, str] = {
 #: URIs that look like hosts but are never fetched: XML/RDF namespace
 #: identifiers and placeholder domains inside docstrings.
 NON_NETWORK_HOSTS: dict[str, str] = {
+    "banchedati.corteconti.it": "Corte dei conti — solo collegamento da aprire nel browser: il robots.txt vieta gli accessi automatici",
     "www.w3.org": "namespace XMLSchema nei PREFIX SPARQL",
     "purl.org": "namespace Dublin Core nei PREFIX SPARQL (dati.camera.it)",
     "www.senato.it": "link scheda DDL emesso per l'utente — mai richiesto dal server (il sito risponde 202/WAF alle richieste automatiche)",

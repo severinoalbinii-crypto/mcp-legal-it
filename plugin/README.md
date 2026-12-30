@@ -36,6 +36,7 @@ Il plugin avvia automaticamente il server MCP locale — nessun server remoto ri
 | Ricerca unificata e orientamenti | 4 | `cerca_giurisprudenza_unificata`, `orientamento_su_norma`, `mappa_orientamento` |
 | Gazzetta Ufficiale | 5 | `cerca_gazzetta_ufficiale`, `leggi_atto_gazzetta`, `ultime_gazzette` |
 | Leggi regionali Abruzzo (BURAT) | 3 | `cerca_leggi_regione_abruzzo`, `leggi_legge_regione_abruzzo`, `verifica_modifiche_legge_abruzzo` |
+| Corte dei conti (collegamenti) | 1 | `link_corte_conti` |
 | Iter parlamentare (DDL) | 3 | `cerca_ddl`, `iter_ddl`, `ddl_su_norma` |
 | Recepimento UE → Italia | 3 | `get_italian_implementation`, `get_eu_basis` |
 | Delibere CONSOB | 3 | `cerca_delibere_consob`, `leggi_delibera_consob` |

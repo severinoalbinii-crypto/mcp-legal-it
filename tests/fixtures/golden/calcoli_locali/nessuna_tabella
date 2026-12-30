@@ -476,6 +476,14 @@
    },
    "expected": "{\"testo\":\"ISTANZA DI VISIBILITA' DEL FASCICOLO TELEMATICO\\n\\nAl Presidente del x / Al Giudice designato\\nUfficio _______________\\n\\nR.G. n. x\\n\\n***\\n\\nIl sottoscritto Avv. x, C.F. ___, del Foro di ___, con studio in ___, PEC: ___,\\n\\nnell'interesse di x, C.F. ___,\\n\\nESPONE\\n\\ndi doversi costituire nel procedimento sopra indicato in qualità di difensore della parte convenuta/resistente e necessitando pertanto di prendere visione degli atti contenuti nel fascicolo telematico per predisporre la propria difesa;\\n\\nche allo stato attuale il fascicolo telematico non risulta visibile al sottoscritto difensore, non essendosi ancora costituito in giudizio;\\n\\nCHIEDE\\n\\nche venga concessa la visibilità del fascicolo telematico relativo al procedimento R.G. n. x, al fine di consentire al sottoscritto difensore di prendere visione degli atti e documenti in esso contenuti.\\n\\nSi allega copia del mandato difensivo.\\n\\nCon osservanza.\\n\\n[Luogo], [Data]\\n\\nAvv. x\\n(firmato digitalmente)\",\"tipo_atto\":\"istanza_visibilita_fascicolo\",\"motivo\":\"costituzione\",\"rg_numero\":\"x\",\"riferimento_normativo\":\"Art. 76 co. 2 e art. 196-quater disp. att. c.p.c.; art. 105 c.p.c.; specifiche tecniche PCT (DM 44/2011)\"}"
   },
+  "link_corte_conti": {
+   "arguments": {
+    "anno": 2024,
+    "numero": 2,
+    "sezione": "x"
+   },
+   "expected": "{\n  \"esito\": \"sezione_non_riconosciuta\",\n  \"sezione\": \"x\",\n  \"sezioni_ammesse\": [\n    \"ABRUZZO\",\n    \"BASILICATA\",\n    \"CALABRIA\",\n    \"CAMPANIA\",\n    \"EMILIA ROMAGNA\",\n    \"FRIULI VENEZIA GIULIA\",\n    \"LAZIO\",\n    \"LIGURIA\",\n    \"LOMBARDIA\",\n    \"MARCHE\",\n    \"MOLISE\",\n    \"PIEMONTE\",\n    \"PUGLIA\",\n    \"SARDEGNA\",\n    \"SICILIA\",\n    \"TOSCANA\",\n    \"UMBRIA\",\n    \"VALLE D'AOSTA\",\n    \"VENETO\",\n    \"TRENTINO ALTO ADIGE - TN\",\n    \"TRENTINO ALTO ADIGE - BZ\",\n    \"PRIMA SEZIONE CENTRALE DI APPELLO\",\n    \"SECONDA SEZIONE CENTRALE DI APPELLO\",\n    \"TERZA SEZIONE CENTRALE DI APPELLO\",\n    \"SEZIONE DI APPELLO PER LA SICILIA\",\n    \"SEZIONI RIUNITE\"\n  ],\n  \"portale\": \"https://banchedati.corteconti.it/\",\n  \"avvertenza\": \"Nessun collegamento prodotto: la sezione è ambigua o il suo codice non è stato verificato. Cercare il provvedimento dal portale.\"\n}"
+  },
   "menomazioni_plurime": {
    "arguments": {
     "percentuali": [
