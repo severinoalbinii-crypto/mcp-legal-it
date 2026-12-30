@@ -16,6 +16,7 @@ import httpx
 
 from src.server import mcp
 from src.lib import _clock
+from src.lib._consegna import file_pronto
 from src.lib.visualex import (
     Norma,
     NormaVisitata,
@@ -1063,6 +1064,7 @@ async def _download_law_pdf_impl(reference: str) -> str:
             # CELLAR, see download_eurlex_pdf).
             pdf_url = f"https://eur-lex.europa.eu/legal-content/IT/TXT/PDF/?uri=CELEX:{_build_celex(norma)}"
 
+            file_pronto(filepath)
             return (
                 f"**PDF scaricato** ({act_name})\n\n"
                 f"File: `{filepath}`\n"
@@ -1089,6 +1091,7 @@ async def _download_law_pdf_impl(reference: str) -> str:
         _generate_pdf_from_text(title, text, url, filepath)
         size = os.path.getsize(filepath)
 
+        file_pronto(filepath)
         return (
             f"**PDF generato** ({title})\n\n"
             f"File: `{filepath}`\n"

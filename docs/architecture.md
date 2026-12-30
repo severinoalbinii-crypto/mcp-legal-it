@@ -270,6 +270,7 @@ non parlano con fonti esterne: osservano le chiamate.
 | `_cache.py` | Unico lettore di `MCP_CACHE_DIR` e dello switch `LEGAL_CACHE=off`; le cache su disco dichiarate sono in `docs/cache-inventory.md` (generato) |
 | `_sources.py`, `_http.py` | Provenienza delle fonti online: ogni fetch con `dataset=` viene annotato e la risposta espone `mcp-legal-it/fonti_consultate` (host e momento, URL senza query string) |
 | `_refusals.py` | Verbale JSONL opt-in (`LEGAL_REFUSAL_LEDGER=on`) dei rifiuti e delle accettazioni — solo tool, tabelle, stati e timestamp, mai dati di causa; letto da `verbale_mensile` e `backlog_riconciliazione` |
+| `_consegna.py` | Su http/sse allega alla risposta i file creati (Word, Excel, PDF) e registra il riquadro MCP App con il pulsante «Scarica»; in locale non è attivo |
 | `_egress.py` | Allowlist degli host contattabili, verificata da `tests/unit/test_egress_allowlist.py` e pubblicata in `SECURITY.md` |
 
 Tre file in `src/` sono **generati** da `scripts/audit_tool_annotations.py --write`

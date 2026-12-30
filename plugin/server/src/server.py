@@ -116,19 +116,28 @@ for _auth_middleware in _http_middleware:
     mcp.add_middleware(_auth_middleware)
 
 from src import prompts, resources  # noqa: E402, F401
+from src.lib._consegna import attiva_consegna, remoto  # noqa: E402
 from src.lib._ledger import apply_table_ledger  # noqa: E402
 from src.lib._regime import ENV_SWITCH as _PREVIGENTE_SWITCH  # noqa: E402
 from src.lib._regime import TAG as _PREVIGENTE_TAG  # noqa: E402
 from src.lib._regime import hidden_by_environment as _previgenti_nascosti  # noqa: E402
 from src.source_bindings import TOOL_SOURCES  # noqa: E402
 from src.table_bindings import TABLE_CONSTANTS, TOOL_ALTERNATIVES, TOOL_TABLES  # noqa: E402
-from src.tool_annotations import PREVIGENTE, apply_tool_annotations  # noqa: E402
+from src.tool_annotations import CACHE_WRITES, PREVIGENTE, WRITES_FILES, apply_tool_annotations  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Tool annotations: readOnlyHint/openWorldHint per tool, so hosts can tell a
 # lookup from a file writer (see src/tool_annotations.py for the audit rule).
 # ---------------------------------------------------------------------------
 apply_tool_annotations(mcp)
+
+# ---------------------------------------------------------------------------
+# File delivery: on http/sse the documents a tool writes sit on the server's
+# disk, out of the user's reach, so they travel in the answer with a download
+# button (src/lib/_consegna.py). Local stdio use keeps returning the path.
+# ---------------------------------------------------------------------------
+if remoto():
+    attiva_consegna(mcp, WRITES_FILES - CACHE_WRITES)
 
 # ---------------------------------------------------------------------------
 # Table ledger: every call declares in its result `_meta` which hand-maintained

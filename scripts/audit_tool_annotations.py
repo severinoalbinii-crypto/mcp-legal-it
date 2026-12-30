@@ -124,6 +124,7 @@ NET_BASES = {"httpx", "client", "_client", "http", "_http", "session", "async_cl
 LOCAL_LIB_MODULES = {
     "_cache",
     "_clock",
+    "_consegna",
     "_data",
     "_regime",
     "_egress",

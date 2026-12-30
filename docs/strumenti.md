@@ -1971,5 +1971,5 @@ Verifica una partita IVA sul VIES: validità + denominazione/indirizzo registrat
 Genera l'Excel standard dell'analisi privacy fornitori (foglio Avvertenze + 11 colonne, responsabili senza DPA in cima). Input: record canonici già classificati (vedi skill `analisi-fornitori`).
 
 - **Parametri**: `fornitori` (lista record), `cliente`, `data_analisi`, `file_sorgente`, `nome_file`
-- **Uso tipico**: passo finale dello screening del mastrino; il file è scritto in `$TMPDIR/mcp-legal-it/`
+- **Uso tipico**: passo finale dello screening del mastrino; il file è scritto in `$TMPDIR/mcp-legal-it/`; con il server online arriva allegato alla risposta ([deployment.md, sezione 5](deployment.md#file-creati-dal-server-online))
 - **Esempio**: `genera_report_fornitori(fornitori=[...], cliente="Cliente S.r.l.")` → `File salvato: /tmp/mcp-legal-it/analisi_fornitori_cliente_srl_ab12cd34.xlsx (12.3 KB)`

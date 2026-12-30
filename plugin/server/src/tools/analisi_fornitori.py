@@ -17,6 +17,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from src.lib import _clock
+from src.lib._consegna import file_pronto
 from src.lib.dpa_probe import cache as dpa_cache
 from src.lib.dpa_probe.client import (
     VERDETTO_IRRAGGIUNGIBILE,
@@ -376,6 +377,7 @@ def genera_report_fornitori(
     filepath = os.path.join(_OUTPUT_DIR, os.path.basename(nome_file))
     wb.save(filepath)
     size_kb = round(os.path.getsize(filepath) / 1024, 1)
+    file_pronto(filepath)
     esito = f"File salvato: {filepath} ({size_kb} KB)"
     if rimossi[0]:
         esito += f" — rimossi {rimossi[0]} caratteri di controllo non ammessi in Excel dai testi ricevuti"

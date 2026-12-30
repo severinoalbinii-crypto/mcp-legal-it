@@ -55,7 +55,7 @@ Presenta l'atto completo con:
 - Riferimenti normativi verificati
 - Checklist allegati necessari
 - Avvertenze
-- Su richiesta, esporta l'atto in .docx con `esporta_atto_docx(testo=..., titolo=..., autore=...)` e comunica il percorso file restituito.
+- Su richiesta, esporta l'atto in .docx con `esporta_atto_docx(testo=..., titolo=..., autore=...)` e comunica come ottenere il file: il percorso restituito se il server è locale; il pulsante «Scarica» del riquadro se è online. Se il file non è stato consegnato, dillo e riporta il testo nella chat.
 
 ## Mapping parole chiave → tipo_atto
 

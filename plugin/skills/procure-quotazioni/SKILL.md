@@ -36,7 +36,7 @@ Per ogni posizione chiama:
 1. `legal-it:genera_procura_liti_docx` — passa la clausola debitore verbatim in `controparte`
 2. `legal-it:genera_quotazione_docx` — `tipo` dalla fase rilevata; `livello` "minimi" salvo diversa indicazione dell'utente (es. una posizione specifica "ai medi")
 
-I tool salvano in una directory temporanea e restituiscono il percorso: sposta i file nella cartella di destinazione (es. `NUOVE PROCURE/<Cliente>/`, o quella indicata dall'utente) con nomi parlanti, una sottocartella per cliente, così i nuovi documenti non si confondono con quelli storici.
+Con il server online i file arrivano allegati alla risposta, con il pulsante «Scarica»: non c'è un percorso da aprire. Con il server locale i tool salvano in una directory temporanea e restituiscono il percorso: sposta i file nella cartella di destinazione (es. `NUOVE PROCURE/<Cliente>/`, o quella indicata dall'utente) con nomi parlanti, una sottocartella per cliente, così i nuovi documenti non si confondono con quelli storici.
 
 ### 6. Report finale
 

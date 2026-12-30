@@ -13,6 +13,7 @@ from pathlib import Path
 
 from src.lib import _clock
 from src.server import mcp
+from src.lib._consegna import file_pronto
 from src.lib._data import sourced
 
 _DATA = Path(__file__).resolve().parent.parent / "data"
@@ -104,6 +105,7 @@ def _salva(doc, prefisso: str) -> str:
     filepath = os.path.join(_OUTPUT_DIR, filename)
     doc.save(filepath)
     size_kb = round(os.path.getsize(filepath) / 1024, 1)
+    file_pronto(filepath)
     return f"File salvato: {filepath} ({size_kb} KB)"
 
 

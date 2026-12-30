@@ -317,6 +317,24 @@ dopo 15 minuti senza richieste.
 - Se Redis non risponde il server non apre l'accesso a nessuno: risponde 401.
 - Fuori da Docker serve l'extra `remote`: `pip install -e ".[remote]"`.
 
+### File creati dal server online
+
+`esporta_atto_docx`, `genera_procura_liti_docx`, `genera_quotazione_docx`,
+`genera_report_fornitori` e `download_law_pdf` creano un file sul disco del server,
+che l'utente remoto non può aprire. Con `MCP_TRANSPORT=http` o `sse` il file viaggia
+quindi nella risposta, e un riquadro mostra il pulsante «Scarica». Non esiste un
+indirizzo pubblico del file. I documenti Word ed Excel vengono cancellati dal server
+subito dopo la consegna.
+
+- Limite: 100 KB per file, perché Claude non passa al riquadro risposte oltre circa
+  150.000 caratteri. Un atto Word di 20 pagine pesa circa 40 KB; i PDF delle leggi più
+  lunghe superano il limite, e in quel caso la risposta lo dice e resta il link alla
+  fonte ufficiale.
+- Dopo l'aggiornamento scollegare e ricollegare il connettore, perché Claude rilegga
+  l'elenco degli strumenti.
+- Dove il client non mostra riquadri il file resta comunque allegato alla risposta, ma
+  dipende dal client se e come lo rende disponibile.
+
 ### Uso sul proprio computer
 
 `MCP_LOCAL_NO_AUTH=1` avvia `http`/`sse` senza accesso. Va chiesto in modo

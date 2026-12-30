@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (consegna dei file dal server online)
+- I file Word, Excel e PDF creati dal server pubblicato erano irraggiungibili: la risposta dava un percorso sul disco del server. Ora il file è allegato alla risposta e un riquadro mostra il pulsante «Scarica», senza indirizzi pubblici; Word ed Excel vengono cancellati dal server dopo la consegna. Limite 100 KB: oltre, la risposta lo dice e indica la fonte ufficiale. L'uso locale (stdio) non cambia.
+
 ### Added (precetto)
 - `atto_di_precetto`: nuovi tipi `consegna` (beni mobili) e `rilascio` (immobili, anche dopo lo sfratto) dell'art. 605 c.p.c., con `beni` e `termine_titolo`; le somme si aggiungono solo se il titolo le contiene. Il precetto di pagamento resta quello di prima. Gli obblighi di fare non sono coperti.
 
