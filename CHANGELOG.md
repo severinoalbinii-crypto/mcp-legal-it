@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security (dipendenze)
+- `pypdf` passa a `>=7.2,<8`: la 6.x è esposta a CVE-2026-150312 (un PDF costruito apposta può esaurire la memoria) e il vincolo precedente impediva di installare la correzione.
+- I controlli periodici su dipendenze e freschezza dei dati puntano a `main`: indicavano un ramo `develop` che in questo repository non esiste. Se le segnalazioni sono disattivate, l'esito resta nell'esecuzione.
+- CVE-2026-137940 di Pillow è esclusa dal controllo: non c'è ancora una versione corretta e la funzione interessata (`ImageMath`) non è usata. L'esclusione va tolta quando esce la correzione.
+
 ### Fixed (Italgiure non raggiungibile)
 - Il sito della Cassazione scarta le connessioni dai server in cloud (Render, GitHub): il DNS risponde, la connessione TCP scade. Da un server pubblicato `leggi_sentenza` rispondeva "italgiure non raggiungibile." senza altro. Ora spiega il motivo e **cerca la stessa decisione su CeRDEF** (MEF, solo materia tributaria), con numero, anno e Corte verificati e la fonte dichiarata in testa. Vale anche per le decisioni anteriori all'archivio Italgiure, che parte dal 2021.
 - `giurisprudenza_articolo` durante l'interruzione rispondeva "Nessuna sentenza trovata": ora è un errore, non zero risultati.

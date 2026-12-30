@@ -31,7 +31,7 @@
         "--with",
         "beautifulsoup4>=4.12",
         "--with",
-        "pypdf>=5.0,<7",
+        "pypdf>=7.2,<8",
         "--with",
         "lxml>=5.0",
         "--with",

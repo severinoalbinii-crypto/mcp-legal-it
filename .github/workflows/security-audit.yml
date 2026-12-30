@@ -8,9 +8,9 @@ name: Security Audit
 
 on:
   pull_request:
-    branches: [develop, main]
+    branches: [main]
   push:
-    branches: [develop]
+    branches: [main]
   schedule:
     - cron: '0 6 * * 1'  # Monday 06:00 UTC
   workflow_dispatch:
@@ -35,6 +35,12 @@ jobs:
         uses: pypa/gh-action-pip-audit@1220774d901786e6f652ae159f7b6bc8fea6d266  # v1.1.0
         with:
           inputs: .
+          # Pillow, CVE-2026-137940: an ImageMath integer division can crash the
+          # process. No fixed release exists yet, and neither this server nor
+          # fpdf2 (which brings Pillow in) uses ImageMath. Remove this line as
+          # soon as a fixed Pillow is published.
+          ignore-vulns: |
+            GHSA-rr9w-vmjp-9cg9
 
   report:
     name: Open issue on scheduled failure
@@ -48,6 +54,14 @@ jobs:
       - uses: actions/github-script@v7
         with:
           script: |
+            const {data: repo} = await github.rest.repos.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+            });
+            if (!repo.has_issues) {
+              core.warning('Issues are disabled in this repository: read this run instead.');
+              return;
+            }
             const title = '⚠️ Vulnerable dependency detected by pip-audit';
             const {data: issues} = await github.rest.issues.listForRepo({
               owner: context.repo.owner,

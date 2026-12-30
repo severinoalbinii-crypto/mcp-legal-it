@@ -36,10 +36,10 @@ jobs:
           git add plugin/server/src/data/indici_foi.json plugin/server/src/data/tassi_mora.json
           git commit -m "chore(data): auto-refresh FOI / tassi mora from official sources"
           git push -f origin data-refresh/auto
-          gh pr create --base develop --head data-refresh/auto \
+          gh pr create --base main --head data-refresh/auto \
             --title "chore(data): auto-refresh legal data (FOI / tassi mora)" \
             --body "Monthly automated refresh from official sources (ISTAT rivalutazioni page, ECB Data Portal MRO series). Review the values against the sources cited in scripts/refresh_data.py before merging." \
-            || echo "PR already open — branch updated in place"
+            || echo "::warning::No new PR: one is already open, or this repository does not let Actions create PRs. The refreshed data is on branch data-refresh/auto."
 
       # Runs on the refreshed tree: fails (and opens the issue) only for
       # what auto-refresh cannot cover — TEGM quarters and tassi legali.
@@ -51,6 +51,14 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
+            const {data: repo} = await github.rest.repos.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+            });
+            if (!repo.has_issues) {
+              core.warning('Issues are disabled in this repository: read this run instead.');
+              return;
+            }
             const title = '⚠️ Legal data files need update';
             const {data: issues} = await github.rest.issues.listForRepo({
               owner: context.repo.owner,
