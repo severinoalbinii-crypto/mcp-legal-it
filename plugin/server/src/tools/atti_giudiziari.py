@@ -16,18 +16,18 @@ from src.lib._data import sourced
 
 _DATA = Path(__file__).resolve().parent.parent / "data"
 
-with open(_DATA / "contributo_unificato.json") as f:
+with open(_DATA / "contributo_unificato.json", encoding="utf-8") as f:
     _CU = json.load(f)
 
-with open(_DATA / "tassi_mora.json") as f:
+with open(_DATA / "tassi_mora.json", encoding="utf-8") as f:
     _TASSI_MORA = json.load(f)["tassi"]
 
-with open(_DATA / "tribunali_competenti.json") as f:
+with open(_DATA / "tribunali_competenti.json", encoding="utf-8") as f:
     _TRIBUNALI_COMPETENTI = {
         k: v for k, v in json.load(f).items() if not k.startswith("_")
     }  # `_`-prefixed keys are metadata (see src/lib/_data.py), not records
 
-with open(_DATA / "codici_ruolo.json") as f:
+with open(_DATA / "codici_ruolo.json", encoding="utf-8") as f:
     _CODICI_RUOLO = json.load(f)["codici"]
 
 
@@ -767,7 +767,12 @@ Avv. [LEGALE]"""
             "motivi_pe": motivi_pe if provvisoria_esecuzione else None,
         },
         "termini": {
-            "opposizione": "40 giorni dalla notifica del decreto (50 se l'ingiunto risiede in altro Stato UE, 60 fuori UE) — art. 641 c.p.c.",
+            "opposizione": (
+                "nel termine fissato nel decreto, dalla notifica: di regola 40 giorni, riducibile fino a 10 o "
+                "aumentabile a 60 per giusti motivi; 50 giorni, riducibili fino a 20, se l'ingiunto risiede in "
+                "altro Stato UE; 60 giorni, tra 30 e 120, in altri Stati — art. 641 c.p.c.; dopo la scadenza solo "
+                "nei casi dell'art. 650 c.p.c."
+            ),
             "notifica_decreto": "entro 60 giorni dalla pronuncia (90 se all'estero), altrimenti il decreto perde efficacia — art. 644 c.p.c.",
         },
         "riferimento_normativo": (
@@ -1616,7 +1621,15 @@ def atto_di_precetto(
         interessi: Interessi maturati fino alla data del precetto in euro (€)
         spese: Spese legali e di procedimento in euro (€)
     """
+    if min(importo_capitale, interessi, spese) < 0:
+        return {"errore": "gli importi non possono essere negativi"}
     totale = round(importo_capitale + interessi + spese, 2)
+    if totale <= 0:
+        return {
+            "errore": "Questa bozza intima il pagamento di una somma: con importo zero il precetto sarebbe senza oggetto. "
+                      "Per la consegna di beni mobili o il rilascio di un immobile il precetto descrive sommariamente i beni "
+                      "e si riferisce al termine fissato dal titolo (art. 605 c.p.c.): questo tool non lo genera.",
+        }
 
     testo = f"""ATTO DI PRECETTO
 (Art. 480 c.p.c.)
@@ -1644,7 +1657,7 @@ oltre interessi dalla data odierna al saldo effettivo, oltre spese del presente 
 
 AVVERTE
 
-il debitore che, in mancanza di pagamento nel termine suindicato, si procederà ad esecuzione forzata; che l'opposizione agli atti esecutivi per vizi del titolo o del precetto va proposta nel termine perentorio di venti giorni dalla notificazione del presente atto (art. 617 c.p.c.), mentre l'opposizione all'esecuzione ex art. 615 c.p.c. non è soggetta a termine; e che, ai sensi dell'art. 480 co. 2 c.p.c., può porre rimedio alla situazione di sovraindebitamento concludendo con i creditori un accordo di composizione della crisi o proponendo un piano del consumatore, con l'ausilio di un organismo di composizione della crisi o di un professionista nominato dal giudice (D.Lgs. 14/2019).
+il debitore che, in mancanza di pagamento nel termine suindicato, si procederà ad esecuzione forzata; che l'opposizione agli atti esecutivi per vizi del titolo o del precetto va proposta nel termine perentorio di venti giorni dalla notificazione, rispettivamente, del titolo o del precetto (art. 617 co. 1 c.p.c.), mentre l'opposizione all'esecuzione ex art. 615 c.p.c., nell'espropriazione, è inammissibile dopo che è stata disposta la vendita o l'assegnazione, salvi i fatti sopravvenuti e la causa non imputabile (art. 615 co. 2 c.p.c.); e che, ai sensi dell'art. 480 co. 2 c.p.c., può porre rimedio alla situazione di sovraindebitamento concludendo con i creditori un accordo di composizione della crisi o proponendo un piano del consumatore, con l'ausilio di un organismo di composizione della crisi o di un professionista nominato dal giudice (D.Lgs. 14/2019).
 
 Giudice competente per l'esecuzione: ___________________ (art. 480 co. 3 c.p.c.).
 
@@ -1664,6 +1677,18 @@ Avv. _______________
         "interessi": interessi,
         "spese": spese,
         "totale_intimato": totale,
+        "da_verificare_prima_della_notifica": [
+            "La bozza intima SOLO il pagamento: se il titolo ordina la consegna di beni mobili o il rilascio di un immobile "
+            "serve il precetto dell'art. 605 c.p.c., che questo tool non genera.",
+            "La data di notificazione del titolo va indicata A PENA DI NULLITÀ se il titolo è notificato separatamente dal "
+            "precetto (art. 480 co. 2 c.p.c.): completare il campo lasciato in bianco. Se il titolo è notificato insieme al "
+            "precetto, togliere la premessa sulla notificazione.",
+            "Cambiale, assegno e scrittura privata autenticata vanno trascritti nel precetto (art. 63 R.D. 1669/1933; art. 55 "
+            "R.D. 1736/1933; art. 474 co. 3 c.p.c.), a pena di nullità, e l'ufficiale giudiziario certifica prima della "
+            "relazione di notificazione che la trascrizione corrisponde all'originale (art. 480 co. 2 c.p.c.): aggiungerla.",
+            "Decreto ingiuntivo: menzionare il provvedimento che ne ha disposto l'esecutorietà (art. 654 co. 2 c.p.c.).",
+            "Il precetto diventa inefficace se entro novanta giorni dalla notificazione non è iniziata l'esecuzione (art. 481 c.p.c.).",
+        ],
         "riferimento_normativo": "Artt. 475, 479 e 480 c.p.c. — forma e contenuto del precetto",
     }
 

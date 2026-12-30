@@ -1219,6 +1219,27 @@ class TestAttoDiPrecetto:
         assert "organismo di composizione della crisi" in t
         assert "Giudice competente per l'esecuzione" in t
 
+    def test_opposizioni_artt_615_e_617(self):
+        # Art. 617 co. 1: twenty days from the notification of the title or of the precetto. Art. 615 co. 2:
+        # in the expropriation the opposition is inadmissible once the sale or the assignment is ordered.
+        t = _call("atto_di_precetto", creditore="A", debitore="B", titolo_esecutivo="T", importo_capitale=1000.0)["testo"]
+        assert "rispettivamente, del titolo o del precetto" in t
+        assert "non è soggetta a termine" not in t and "art. 615 co. 2" in t
+
+    def test_dichiara_cosa_verificare_prima_della_notifica(self):
+        r = _call("atto_di_precetto", creditore="A", debitore="B", titolo_esecutivo="T", importo_capitale=1000.0)
+        testo = " ".join(r["da_verificare_prima_della_notifica"])
+        for norma in ("art. 605", "NULLITÀ", "art. 654", "art. 481"):
+            assert norma in testo
+
+    @pytest.mark.parametrize("importi", [
+        {"importo_capitale": 0.0},
+        {"importo_capitale": 1000.0, "interessi": -1.0},
+    ])
+    def test_importi_senza_senso_rifiutati(self, importi):
+        r = _call("atto_di_precetto", creditore="A", debitore="B", titolo_esecutivo="T", **importi)
+        assert "errore" in r and "testo" not in r
+
 
 # ---------------------------------------------------------------------------
 # nota_precisazione_credito

@@ -522,6 +522,13 @@ def scorporo_iva(
     }
 
 
+_NON_VERIFICATO_PATENTE = [
+    "punteggio sotto venti punti: per molte violazioni si aggiunge la sospensione breve di 7 o 15 giorni (art. 218-ter CdS)",
+    "violazioni uguali nei due anni precedenti: per diverse violazioni fanno scattare o allungano la sospensione",
+    "patente da meno di tre anni: di regola i punti si raddoppiano (tabella dell'art. 126-bis CdS) e la sospensione aumenta (art. 218-bis CdS)",
+]
+
+
 @mcp.tool(tags={"utility"})
 @sourced("violazioni_patente", alternativa="tabella_violazioni")
 def decurtazione_punti_patente(violazione: str, tabella_violazioni: dict | None = None) -> dict:
@@ -549,7 +556,7 @@ def decurtazione_punti_patente(violazione: str, tabella_violazioni: dict | None 
     # Exact match
     if violazione_lower in violazioni:
         v = violazioni[violazione_lower]
-        return {"violazione": violazione_lower, **v}
+        return {"violazione": violazione_lower, **v, "non_verificato": _NON_VERIFICATO_PATENTE}
 
     # Keyword search
     risultati = []
@@ -558,7 +565,7 @@ def decurtazione_punti_patente(violazione: str, tabella_violazioni: dict | None 
             risultati.append({"violazione": key, **v})
 
     if risultati:
-        return {"ricerca": violazione, "risultati": risultati}
+        return {"ricerca": violazione, "risultati": risultati, "non_verificato": _NON_VERIFICATO_PATENTE}
 
     return {
         "errore": f"Violazione '{violazione}' non trovata",
@@ -618,8 +625,11 @@ def tasso_alcolemico(
         sanzione = None
     elif tasso_attuale <= 0.5:
         # art. 186 co. 2 lett. a) starts "superiore a 0,5 g/l": exactly 0.5 is below the band
-        fascia = "nessuna (non superiore a 0.5 g/l)"
-        sanzione = None
+        fascia = "nessuna (non superiore a 0.5 g/l), salvo i conducenti dell'art. 186-bis"
+        sanzione = (
+            "Nessuna per il conducente ordinario. Per chi ha meno di 21 anni, la patente B da meno di tre anni o guida per "
+            "professione o mezzi pesanti: sanzione amministrativa 168-672€, raddoppiata in caso di incidente (art. 186-bis co. 1-2)"
+        )
     elif tasso_attuale <= 0.8:
         fascia = "art. 186 co. 2 lett. a)"
         sanzione = "Sanzione amministrativa 543-2.170€, sospensione patente 3-6 mesi (illecito amministrativo, non reato)"
@@ -644,6 +654,12 @@ def tasso_alcolemico(
         "fascia_sanzione_cds": fascia,
         "sanzione": sanzione,
         "avvertenza": "Calcolo puramente indicativo basato su formula di Widmark. Il tasso reale dipende da metabolismo individuale, farmaci, condizioni fisiche.",
+        "non_verificato": [
+            "conducente con meno di 21 anni, neopatentato o professionale: vietato ogni tasso sopra zero, sanzioni aumentate (art. 186-bis)",
+            "incidente provocato: sanzioni raddoppiate e, oltre 1,5 g/l, revoca della patente (art. 186 co. 2-bis)",
+            "conducente di mezzi pesanti oltre 1,5 g/l, o altro conducente dell'art. 186-bis recidivo nel triennio: revoca della patente",
+            "precedenti, veicolo di un'altra persona, ora notturna: cambiano pena, sospensione, revoca e confisca (art. 186)",
+        ] if tasso_attuale > 0 else [],
         "riferimento_normativo": "Art. 186 D.Lgs. 285/1992 (Codice della Strada)",
     }
 

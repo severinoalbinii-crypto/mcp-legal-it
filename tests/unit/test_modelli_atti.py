@@ -3,6 +3,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from src.tools.modelli_atti import genera_modello_atto, lista_categorie_atti, _CATALOGO
 
 
@@ -231,6 +233,7 @@ class TestCrossReference:
         "preventivo_civile", "preventivo_stragiudiziale", "preventivo_volontaria_giurisdizione",
         "contributo_unificato", "parcella_avvocato_civile", "parcella_avvocato_penale",
         "interessi_legali", "interessi_mora", "rivalutazione_monetaria",
+        "interessi_corso_causa", "interessi_acconti", "modello_notula",
         "scadenza_processuale", "scadenze_impugnazioni", "pignoramento_stipendio",
         "conta_giorni", "calcolo_hash", "calcolo_valore_catastale",
         "spese_mediazione", "compenso_ctu", "variazioni_istat",
@@ -293,6 +296,25 @@ class TestCatalogoNormeVigenti:
         avv = " ".join(_CATALOGO["sfratto_morosita"]["avvertenze"])
         assert ">= 2 canoni" not in avv and "20 gg" in avv
 
+    def test_gravi_g493_non_tornano(self):
+        # G-493: the four entries no longer carry the claims that lost the act or the right
+        for tipo in ("opposizione_decreto_ingiuntivo", "relata_pec_opposizione_di"):
+            avv = " ".join(_CATALOGO[tipo]["avvertenze"])
+            assert "40 giorni dalla notifica" not in avv and "fissato nel decreto" in avv, tipo
+            assert "art. 641 c.p.c." in _CATALOGO[tipo]["riferimenti_normativi"], tipo
+        assert "termine_fissato_nel_decreto" in _CATALOGO["opposizione_decreto_ingiuntivo"]["campi_obbligatori"]
+        for tipo in ("opposizione_decreto_ingiuntivo", "relata_pec_opposizione_di"):
+            assert "C. Cost. 120/1976" in " ".join(_CATALOGO[tipo]["avvertenze"]), tipo  # art. 650, nota (26)
+        assert "art. 316 co. 1" in " ".join(_CATALOGO["opposizione_decreto_ingiuntivo"]["avvertenze"])
+        avviso = _CATALOGO["avviso_543_5_cpc"]
+        assert "debitore pignorato" not in avviso["descrizione"] and "terzo pignorato" in avviso["descrizione"]
+        assert {"numero_ruolo", "data_udienza_comparizione"} <= set(avviso["campi_obbligatori"])
+        assert "solo verso quelli non avvisati" not in " ".join(avviso["avvertenze"])
+        vendita = _CATALOGO["vendita_immobili"]
+        assert "stima" not in vendita["campi_opzionali"] and "calcolo_valore_catastale" not in vendita["tool_calcolo"]
+        assert not any(a.lower().startswith("allegare relazione di stima") for a in vendita["avvertenze"])
+        assert {"art. 497 c.p.c.", "art. 501 c.p.c."} <= set(vendita["riferimenti_normativi"])
+
     def test_relata_penale_art_152_cpp(self):
         rif = _CATALOGO["relata_pec_penale"]["riferimenti_normativi"]
         assert "art. 152 c.p.p." in rif and "L. 53/1994" not in rif
@@ -300,3 +322,63 @@ class TestCatalogoNormeVigenti:
     def test_parametri_fissi_solo_parametri_del_tool_e_variante_separata(self):
         r = genera_modello_atto("relata_pec_appello")
         assert r["parametri_fissi"] == {} and r["variante"] == {"tipo_relata": "appello"}
+
+
+class TestAvvertenzeNullitaEDecadenza:
+    """Warnings on nullity, lapse and time limits, read on Normattiva on 2026-12-30."""
+
+    @staticmethod
+    def _avv(tipo):
+        return " ".join(_CATALOGO[tipo]["avvertenze"])
+
+    @pytest.mark.parametrize("tipo, attesi", [
+        ("sfratto_morosita", ["venti giorni liberi", "art. 660", "art. 663"]),
+        ("citazione_ordinaria", ["NULLITÀ", "settanta giorni", "n. 3-bis", "art. 165"]),
+        ("ricorso_semplificato", ["quaranta giorni liberi", "art. 281-undecies"]),
+        ("atto_appello", ["INAMMISSIBILITÀ", "IMPROCEDIBILE", "art. 358"]),
+        ("pignoramento_presso_terzi", ["TRENTA giorni", "art. 543 co. 5", "art. 497"]),
+        ("pignoramento_immobiliare", ["QUINDICI giorni", "QUARANTACINQUE giorni", "art. 557 co. 2"]),
+        ("dichiarazione_553_cpc", ["DIECI giorni", "art. 548"]),
+        ("relata_pec_decreto_ingiuntivo", ["INEFFICACE", "sessanta giorni", "art. 644"]),
+        ("relata_pec_appello", ["procuratore costituito", "art. 330"]),
+        ("relata_pec_sentenza_giudicato", ["PROCURATORE COSTITUITO", "285 e 170"]),
+        ("relata_pec_opposizione_di", ["art. 638", "art. 645 co. 1"]),
+    ])
+    def test_avvertenza_presente(self, tipo, attesi):
+        testo = self._avv(tipo)
+        for atteso in attesi:
+            assert atteso in testo, f"{tipo}: {atteso}"
+
+    def test_precetto(self):
+        # Art. 644 c.p.c. is the decreto ingiuntivo's rule; the precetto's own are artt. 480 and 481.
+        testo = self._avv("atto_di_precetto")
+        assert "644" not in testo
+        assert "novanta giorni dalla sua notificazione" in testo and "art. 605" in testo and "art. 654" in testo
+        assert "modello_notula" in _CATALOGO["atto_di_precetto"]["tool_calcolo"]
+
+    def test_esecutorieta_senza_dieci_giorni_in_piu(self):
+        testo = self._avv("istanza_esecutorieta")
+        assert "40 giorni + 10" not in testo and "fissato NEL DECRETO" in testo
+
+    def test_novanta_giorni_riguardano_il_precetto_non_il_titolo(self):
+        voce = _CATALOGO["termine_efficacia_titolo"]
+        assert "PRECETTO" in voce["descrizione"]
+        assert "NON perde efficacia" in self._avv("termine_efficacia_titolo")
+
+    def test_procura_generale_e_firma_certificata(self):
+        voce = _CATALOGO["procura_generale"]
+        assert "speciale" in voce["descrizione"]
+        assert "atto pubblico" in self._avv("procura_generale") and "art. 365" in self._avv("procura_generale")
+
+    def test_compenso_del_monitorio_e_del_precetto_sulla_loro_tabella(self):
+        for tipo in ("decreto_ingiuntivo_ordinario", "decreto_ingiuntivo_professionale", "atto_di_precetto"):
+            assert "parcella_avvocato_civile" not in _CATALOGO[tipo]["tool_calcolo"], tipo
+
+    def test_campi_delle_relate_accettati_dal_tool(self):
+        import inspect
+        from src.tools import atti_giudiziari
+        from .mcp_harness import tool_body
+        ammessi = set(inspect.signature(tool_body(atti_giudiziari.relata_notifica_pec)).parameters)
+        for tipo in ("relata_pec_generica", "relata_pec_opposizione_di", "relata_pec_appello",
+                     "relata_pec_sentenza_giudicato"):
+            assert set(_CATALOGO[tipo]["campi_opzionali"]) <= ammessi, tipo

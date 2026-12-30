@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (citazioni: articolo sbagliato o perso)
+- `cite_law`, `verifica_citazioni` e gli strumenti che ne dipendono: con l'atto scritto prima dell'articolo ("D.P.R. 380/2001 art. 31") l'articolo andava perso; "art. 30 D.Lgs. 36/2023, allegato I.7" leggeva il testo del decreto invece dell'allegato; "art. 3-5 c.c." diventava l'articolo 35. Ora i primi due sono letti correttamente e gli intervalli sono rifiutati con una spiegazione.
+- Codice del turismo, TULPS, processo penale minorile e altri testi approvati come allegato puntavano al decreto di approvazione: ora puntano al testo. Corretta la data delle disposizioni di attuazione del c.p.c. (18/12/1941).
+- Il testo scaricato da Normattiva è servito solo se l'intestazione della pagina corrisponde all'atto e all'articolo chiesti; altrimenti la risposta è un errore.
+- `verifica_citazioni` controlla anche le pronunce della Corte costituzionale e non attribuisce alla Cassazione quelle di altre corti.
+
+### Fixed (atti: nullità, decadenze e termini)
+- `atto_di_precetto`: il testo diceva che l'opposizione all'esecuzione "non è soggetta a termine"; nell'espropriazione è inammissibile dopo l'ordinanza di vendita o assegnazione (art. 615 co. 2 c.p.c.). Aggiunto l'elenco `da_verificare_prima_della_notifica`; importi nulli o negativi sono rifiutati.
+- `decreto_ingiuntivo` e modelli di opposizione: il termine è quello **fissato nel decreto** (di regola 40 giorni, da 10 a 60; altri termini all'estero), art. 641 c.p.c.
+- `genera_modello_atto`, istanza di esecutorietà: tolto "40 giorni + 10", che nessuna norma prevede. "Efficacia del titolo": dopo novanta giorni è inefficace il precetto, non il titolo (art. 481 c.p.c.).
+- Avvertenze aggiunte per citazione, ricorso semplificato, appello, sfratto, pignoramenti, avviso ex art. 543 co. 5, vendita immobiliare, dichiarazione del terzo, procura e relate PEC civili, rilette su Normattiva il 30/12/2026.
+
+### Fixed (sanzioni accessorie della patente)
+- `decurtazione_punti_patente`: per semaforo rosso, precedenza, stop, cintura e distanza con danni gravi ai veicoli la sospensione scatta **solo dalla seconda violazione in due anni**; distanza con lesioni gravi: revoca, o sospensione senza aggravanti (art. 222 co. 2 CdS, Corte cost. 88/2019); assicurazione: 866-3.464 euro (era 849-3.387). I punti non cambiano. La risposta elenca ciò che non verifica (`non_verificato`).
+- `tasso_alcolemico`: fino a 0,5 g/l segnala la sanzione dell'art. 186-bis (168-672 euro) per minori di 21 anni, neopatentati e conducenti professionali.
+
+### Security (indirizzi della giurisprudenza UE)
+- Gli strumenti CGUE leggono solo indirizzi di `publications.europa.eu`.
+
+### Fixed (altro)
+- L'avviso su una data di prova malformata esce sul canale degli errori: su quello principale rompeva il protocollo MCP. Tolta un'importazione circolare tra `parlamento.py` e `legal_citations.py`.
+
 ### Fixed (coefficienti del regime forfettario)
 - `ricerca_codici_ateco` dava un coefficiente di redditività errato per 7 codici. Valori corretti secondo l'allegato 4 della L. 190/2014, come sostituito dall'allegato 2 della L. 145/2018: 01.11.10 67% (era 40), 25.11.00 67% (era 86), 45.20.10 40% (era 67), 68.20.02 86% (era 40), 77.11.00 67% (era 40), 79.11.00 67% (era 40), 88.91.00 78% (era 67). **I calcoli fatti con quei valori vanno ripetuti.** Un test confronta ora tutta la tabella con l'allegato.
 

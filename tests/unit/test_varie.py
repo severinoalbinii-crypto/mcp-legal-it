@@ -329,6 +329,33 @@ class TestDecurtazionePuntiPatente:
         r = _call("decurtazione_punti_patente", violazione="assicurazione")
         assert r["punti"] == 5
 
+    # Accessory sanctions read on Normattiva on 2026-12-30.
+    @pytest.mark.parametrize("violazione, articolo, sospensione", [
+        ("semaforo_rosso", "art. 146 c.3-bis", "1-3 mesi"),
+        ("precedenza", "art. 145 c.11", "1-3 mesi"),
+        ("stop", "art. 145 c.11", "1-3 mesi"),
+        ("distanza_sicurezza_collisione", "art. 149 c.5", "1-3 mesi"),
+        ("cintura", "art. 172 c.10", "da 15 giorni a 2 mesi"),
+    ])
+    def test_sospensione_solo_dalla_seconda_violazione(self, violazione, articolo, sospensione):
+        accessoria = _call("decurtazione_punti_patente", violazione=violazione)["sanzione_accessoria"]
+        assert accessoria.startswith("Dalla seconda violazione in due anni")
+        assert articolo in accessoria and sospensione in accessoria
+
+    def test_distanza_con_lesioni_gravi_revoca_o_sospensione(self):
+        # Art. 222 c.2 CdS after Corte cost. 88/2019, not the 1-3 months of art. 149 c.5.
+        accessoria = _call("decurtazione_punti_patente", violazione="distanza_sicurezza_lesioni")["sanzione_accessoria"]
+        assert "revoca" in accessoria and "88/2019" in accessoria and "1-3 mesi" not in accessoria
+
+    def test_assicurazione_importi_vigenti(self):
+        accessoria = _call("decurtazione_punti_patente", violazione="assicurazione")["sanzione_accessoria"]
+        assert "da 866 a 3.464 euro" in accessoria and "193 c.2-bis" in accessoria
+
+    @pytest.mark.parametrize("violazione", ["cintura", "guida"])
+    def test_dichiara_cio_che_non_verifica(self, violazione):
+        testo = " ".join(_call("decurtazione_punti_patente", violazione=violazione)["non_verificato"])
+        assert "218-ter" in testo and "218-bis" in testo
+
 
 # ---------------------------------------------------------------------------
 # tasso_alcolemico
@@ -341,8 +368,21 @@ class TestTassoAlcolemico:
         # quindi esattamente 0,5 g/l resta fuori (M 60 kg, 1,75 unita' alcoliche, picco 0,50).
         r = _call("tasso_alcolemico", sesso="M", peso_kg=60, unita_alcoliche=1.75, ore_trascorse=0)
         assert r["tasso_attuale_g_l"] == 0.5
-        assert r["sanzione"] is None
+        # Below the band for an ordinary driver; art. 186-bis co. 2 punishes any level above zero
+        # (168-672 euro) for the drivers it lists.
         assert r["fascia_sanzione_cds"].startswith("nessuna")
+        assert r["sanzione"].startswith("Nessuna per il conducente ordinario")
+        assert "168-672" in r["sanzione"] and "186-bis" in r["sanzione"]
+
+    def test_tasso_zero_nessuna_sanzione(self):
+        r = _call("tasso_alcolemico", sesso="M", peso_kg=70, unita_alcoliche=0, ore_trascorse=0)
+        assert r["sanzione"] is None
+        assert r["non_verificato"] == []
+
+    def test_dichiara_cio_che_non_verifica(self):
+        r = _call("tasso_alcolemico", sesso="M", peso_kg=70, unita_alcoliche=8, ore_trascorse=0)
+        testo = " ".join(r["non_verificato"])
+        assert "186-bis" in testo and "186 co. 2-bis" in testo
 
 
     def test_fascia_a(self):

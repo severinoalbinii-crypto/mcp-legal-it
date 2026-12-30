@@ -46,7 +46,7 @@ _REPO = Path(__file__).resolve().parents[2]
 _CATALOGO_JSON = _REPO / "src" / "data" / "modelli_atti.json"
 _DOCX_DIR = "/tmp/mcp-legal-it"  # fixed by the tool (src/tools/modelli_atti.py)
 _NORMATTIVA = "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:"
-_DISP_ATT_CPC = "regio.decreto:1941-08-25;1368:1"
+_DISP_ATT_CPC = "regio.decreto:1941-12-18;1368:1"
 _BATCH = 20  # verifica_citazioni resolves at most 20 references per call
 
 
@@ -233,7 +233,7 @@ def test_piano_atto_di_precetto_artt_479_481_e_avvertimento_art_480_co_2():
     r = _genera("atto_di_precetto")
     assert r["riferimenti_normativi"] == ["artt. 479-481 c.p.c."]
     assert r["tool_diretto"] == "atto_di_precetto"
-    assert not contiene(" ".join(r["avvertenze"]), "90 giorni", "art. 481")
+    assert not contiene(" ".join(r["avvertenze"]), "novanta giorni", "art. 481")
 
     precetto = _tool("atti_giudiziari", "atto_di_precetto")(
         creditore="Alfa S.r.l.", debitore="Mario Rossi",
@@ -249,7 +249,7 @@ def test_piano_citazione_ordinaria_art_163_bis_120_150_giorni():
     (150 abroad) under art. 163-bis co. 1 as rewritten by the Cartabia reform."""
     assert_parole("art. 163-bis c.p.c.", "centoventi giorni", "centocinquanta giorni")
     r = _genera("citazione_ordinaria")
-    assert r["riferimenti_normativi"] == ["art. 163 c.p.c.", "D.Lgs. 149/2022"]
+    assert r["riferimenti_normativi"] == ["art. 163 c.p.c.", "D.Lgs. 149/2022", "art. 164 c.p.c.", "art. 165 c.p.c."]
     assert not contiene(" ".join(r["avvertenze"]), "120 giorni", "150 giorni")
     assert r["resource_modello"] == "legal://modelli-atti/introduttivi"
     assert "non ancora disponibile" in r["istruzioni"]
@@ -429,7 +429,49 @@ def test_riferimenti_normativi_in_vigore():
 _AVVERTENZE_CORRETTE = [
     ("citazione_ordinaria", ["120 giorni", "150 giorni"], "art. 163-bis c.p.c.",
      ["centoventi giorni", "centocinquanta giorni"]),
-    ("opposizione_decreto_ingiuntivo", ["40 giorni"], "art. 641 c.p.c.", ["quaranta giorni"]),
+    # G-493: the term is the decree's (art. 641 co. 1-2), a late opposition only under art. 650.
+    ("opposizione_decreto_ingiuntivo", ["fissato nel decreto", "fino a 10", "a 60 per giusti motivi", "fino a 20",
+                                        "tra 30 e 120"], "art. 641 c.p.c.",
+     ["ridotto sino a dieci giorni oppure aumentato a sessanta", "puo' essere ridotto fino a venti giorni",
+      "non puo' essere inferiore a trenta ne' superiore a centoventi"]),
+    ("opposizione_decreto_ingiuntivo", ["irregolarità della notifica", "10 giorni dal primo atto di esecuzione",
+                                        "art. 650"], "art. 650 c.p.c.",
+     ["per irregolarita' della notificazione o per caso fortuito o forza maggiore",
+      "decorsi dieci giorni dal primo atto di esecuzione"]),
+    # C. Cost. 120/1976, in the note under art. 650: also who knew of the decree in time.
+    ("opposizione_decreto_ingiuntivo", ["pur avendone avuto conoscenza", "C. Cost. 120/1976"], "art. 650 c.p.c.",
+     ["pur avendo avuto conoscenza del decreto ingiuntivo, non abbia potuto, per caso fortuito o forza maggiore, "
+      "fare opposizione entro il termine fissato nel decreto"]),
+    ("relata_pec_opposizione_di", ["pur avendone avuto conoscenza", "C. Cost. 120/1976"], "art. 650 c.p.c.",
+     ["pur avendo avuto conoscenza del decreto ingiuntivo, non abbia potuto, per caso fortuito o forza maggiore"]),
+    ("opposizione_decreto_ingiuntivo", ["davanti al giudice di pace", "art. 316 co. 1"], "art. 316 c.p.c.",
+     ["davanti al giudice di pace la domanda si propone nelle forme del procedimento semplificato di cognizione"]),
+    ("opposizione_decreto_ingiuntivo", ["procedimento semplificato", "art. 281-decies"], "art. 281-decies c.p.c.",
+     ["alle opposizioni previste dagli articoli 615, primo comma, 617, primo comma, e 645"]),
+    ("opposizione_decreto_ingiuntivo", ["30 giorni dalla scadenza del termine minimo a comparire"], "art. 645 c.p.c.",
+     ["non oltre trenta giorni dalla scadenza del termine minimo a comparire"]),
+    ("relata_pec_opposizione_di", ["fissato nel decreto ingiuntivo", "fino a 10", "tra 30 e 120", "art. 650"],
+     "art. 641 c.p.c.", ["ridotto sino a dieci giorni oppure aumentato a sessanta"]),
+    # G-493: the notice goes to the third party, is deposited, and its lack makes the pignoramento inefficace.
+    ("avviso_543_5_cpc", ["terzo pignorato, non il debitore", "numero di ruolo",
+                          "notificato al terzo e, notificato, depositato nel fascicolo dell'esecuzione entro la data",
+                          "inefficace", "rispetto ai quali l'avviso non è notificato o depositato"], "art. 543 c.p.c.",
+     ["al terzo l'avviso di avvenuta iscrizione a ruolo con indicazione del numero di ruolo",
+      "deposita l'avviso notificato nel fascicolo dell'esecuzione", "determina l'inefficacia del pignoramento",
+      "solo nei confronti dei terzi rispetto ai quali non e' notificato o depositato l'avviso"]),
+    # G-493: the sale needs the art. 567 documentation within the art. 497 term; the judge sets the value.
+    ("vendita_immobili", ["10 giorni dal pignoramento", "art. 501"], "art. 501 c.p.c.",
+     ["non puo' essere proposta se non decorsi dieci giorni dal pignoramento"]),
+    ("vendita_immobili", ["45 giorni", "art. 497"], "art. 497 c.p.c.",
+     ["quarantacinque giorni senza che sia stata richiesta l'assegnazione o la vendita"]),
+    ("vendita_immobili", ["venti anni anteriori alla trascrizione del pignoramento", "certificato notarile",
+                          "inefficacia del pignoramento", "cancellazione della trascrizione del pignoramento",
+                          "estinzione del processo esecutivo"], "art. 567 c.p.c.",
+     ["nei venti anni anteriori alla trascrizione del pignoramento", "certificato notarile",
+      "dichiara l'inefficacia del pignoramento", "dispone la cancellazione della trascrizione del pignoramento",
+      "l'estinzione del processo esecutivo se non vi sono altri beni pignorati"]),
+    ("vendita_immobili", ["valore di mercato", "art. 569"], "art. 568 c.p.c.",
+     ["avuto riguardo al valore di mercato sulla base degli elementi forniti dalle parti e dall'esperto"]),
     ("relata_pec_appello", ["30 gg"], "art. 325 c.p.c.", ["trenta giorni"]),
     ("relata_pec_appello", ["6 mesi"], "art. 327 c.p.c.", ["sei mesi"]),
     ("atto_appello", ["10 gg dalla notifica"], "art. 165 c.p.c.", ["entro dieci giorni dalla notificazione"]),
@@ -439,10 +481,10 @@ _AVVERTENZE_CORRETTE = [
      ["ridotto alla meta' per i processi speciali previsti nel libro iv, titolo i"]),
     ("decreto_ingiuntivo_retribuzioni", ["tre volte", "art. 9 co. 1-bis"], "art. 9 DPR 115/2002",
      ["tre volte l'importo previsto dall'articolo 76"]),
-    ("atto_di_precetto", ["90 giorni", "art. 481"], "art. 481 c.p.c.", ["novanta giorni"]),
-    ("atto_di_precetto", ["60 giorni", "90 se all'estero", "art. 644"], "art. 644 c.p.c.",
+    ("atto_di_precetto", ["novanta giorni", "art. 481"], "art. 481 c.p.c.", ["novanta giorni"]),
+    ("relata_pec_decreto_ingiuntivo", ["sessanta giorni", "novanta fuori", "art. 644"], "art. 644 c.p.c.",
      ["sessanta giorni", "novanta giorni"]),
-    ("termine_efficacia_titolo", ["90 giorni"], "art. 481 c.p.c.", ["novanta giorni"]),
+    ("termine_efficacia_titolo", ["novanta giorni"], "art. 481 c.p.c.", ["novanta giorni"]),
     ("invito_negoziazione", ["30 giorni"], "art. 4 DL 132/2014", ["trenta giorni dalla ricezione"]),
     ("procura_negoziazione", ["circolazione"], "art. 3 DL 132/2014", ["danno da circolazione di veicoli"]),
     ("proroga_567_cpc", ["una sola volta"], "art. 567 c.p.c.", ["una sola volta"]),
