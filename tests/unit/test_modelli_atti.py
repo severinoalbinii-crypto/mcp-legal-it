@@ -382,3 +382,9 @@ class TestAvvertenzeNullitaEDecadenza:
         for tipo in ("relata_pec_generica", "relata_pec_opposizione_di", "relata_pec_appello",
                      "relata_pec_sentenza_giudicato"):
             assert set(_CATALOGO[tipo]["campi_opzionali"]) <= ammessi, tipo
+
+    def test_ogni_procura_del_catalogo_usa_un_tipo_del_tool(self):
+        from src.tools.atti_giudiziari import _TIPI_PROCURA
+        usati = [e["routing"]["parametri_fissi"]["tipo"] for t, e in _CATALOGO.items()
+                 if not t.startswith("_") and e["routing"].get("tool") == "procura_alle_liti"]
+        assert sorted(usati) == sorted(_TIPI_PROCURA)

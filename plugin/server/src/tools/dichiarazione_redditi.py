@@ -7,6 +7,7 @@ from datetime import date
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 from pathlib import Path
 
+from src.lib._numeri import numero_it
 from src.lib import _clock
 from src.server import mcp
 from src.lib._data import sourced
@@ -206,7 +207,7 @@ def regime_forfettario(
 
     if ricavi > limite:
         return {
-            "errore": f"Ricavi {ricavi}€ superano il limite di {limite}€ per il regime forfettario",
+            "errore": f"Ricavi {numero_it(ricavi)}€ superano il limite di {numero_it(limite)}€ per il regime forfettario",
             "limite_ricavi": limite,
         }
 

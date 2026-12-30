@@ -11,6 +11,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
 from pathlib import Path
 
+from src.lib._numeri import numero_it
 from src.server import mcp
 from src.lib._data import sourced
 
@@ -460,7 +461,7 @@ def pignoramento_stipendio(
         "minimo_impignorabile_pensioni": round(impignorabile_pensioni, 2),
         "nota_pensioni": (
             f"Per le pensioni è impignorabile la parte fino al doppio dell'assegno sociale, con un "
-            f"minimo di 1.000 euro (€{impignorabile_pensioni:.2f} con l'assegno sociale indicato); la "
+            f"minimo di 1.000 euro (€{numero_it(impignorabile_pensioni)} con l'assegno sociale indicato); la "
             f"quota si applica solo all'eccedenza (art. 545 co. 7 c.p.c.). Assegno sociale incluso: "
             f"anno {_ASSEGNO_SOCIALE_ANNO} — aggiornarlo con `assegno_sociale_mensile`."
         ),
@@ -723,7 +724,7 @@ Il/La sottoscritto/a Avv. [LEGALE], C.F. [...], con studio in [...], quale procu
 
 ESPONE
 
-Che il/la ricorrente vanta un credito di Euro {importo:,.2f} nei confronti di:
+Che il/la ricorrente vanta un credito di Euro {numero_it(importo)} nei confronti di:
 
 {debitore}, C.F./P.IVA [...], con sede in [...]
 
@@ -733,9 +734,9 @@ Che il credito è certo, liquido ed esigibile, come risulta dalla prova scritta 
 
 CHIEDE
 
-che l'Ill.mo {giudice} voglia emettere decreto con il quale si ingiunge a {debitore} di pagare la somma di Euro {importo:,.2f}, oltre interessi legali dalla messa in mora al saldo, oltre spese e competenze del procedimento.
+che l'Ill.mo {giudice} voglia emettere decreto con il quale si ingiunge a {debitore} di pagare la somma di Euro {numero_it(importo)}, oltre interessi legali dalla messa in mora al saldo, oltre spese e competenze del procedimento.
 
-Ai fini del contributo unificato si dichiara che il valore della controversia è di Euro {importo:,.2f} (art. 14 co. 2 DPR 115/2002) e che il contributo dovuto è di Euro {cu:,.2f}."""
+Ai fini del contributo unificato si dichiara che il valore della controversia è di Euro {numero_it(importo)} (art. 14 co. 2 DPR 115/2002) e che il contributo dovuto è di Euro {numero_it(cu)}."""
 
     if provvisoria_esecuzione:
         bozza += f"""
@@ -1153,6 +1154,148 @@ INDICE DOCUMENTI:
     }
 
 
+_CASSAZIONE_ESCLUSA = "escluso il ricorso per cassazione, che richiede una procura speciale apposita (art. 365 c.p.c.)"
+
+_PROCURE_IN_GIUDIZIO = {
+    # A lawyer may certify the signature only of a special power of attorney (art. 83 co. 3): this one is
+    # special for the proceeding named, and says that it covers every grade (co. 4) except the Cassazione.
+    "generale": (
+        "PROCURA ALLE LITI\n(speciale per il giudizio indicato, estesa a ogni grado: art. 83 c.p.c., commi 3 e 4)",
+        "con ogni più ampio potere in ogni stato e grado del giudizio, ivi compreso il potere di conciliare, transigere, "
+        "incassare, rinunciare agli atti e accettare la rinuncia, chiamare in causa terzi, proporre domande riconvenzionali e "
+        f"impugnare, {_CASSAZIONE_ESCLUSA}",
+    ),
+    "speciale": (
+        "PROCURA SPECIALE ALLE LITI",
+        "con ogni più ampio potere per il presente giudizio, ivi compreso il potere di conciliare, transigere, incassare, "
+        "rinunciare agli atti e accettare la rinuncia, chiamare in causa terzi, proporre domande riconvenzionali, "
+        f"{_CASSAZIONE_ESCLUSA}",
+    ),
+    "appello": (
+        "PROCURA SPECIALE ALLE LITI PER L'APPELLO",
+        "con ogni più ampio potere per il giudizio di appello avverso la sentenza n. ___ del ___, ivi compreso il potere di "
+        f"conciliare, transigere, incassare, rinunciare agli atti e accettare la rinuncia, {_CASSAZIONE_ESCLUSA}",
+    ),
+}
+
+_VERIFICA_MEDIAZIONE_ART_4 = (
+    "Al conferimento dell'incarico il cliente va informato chiaramente e per iscritto della possibilità della mediazione e "
+    "dei casi in cui è condizione di procedibilità: altrimenti il contratto con l'avvocato è annullabile. Il documento, "
+    "sottoscritto dal cliente, va allegato all'atto introduttivo dell'eventuale giudizio (art. 4 co. 3 D.Lgs. 28/2010)."
+)
+_VERIFICA_FIRMA_ENTE = (
+    "Se la parte è una società o un ente firma il legale rappresentante: indicare nome, cognome e carica (art. 75 c.p.c.)."
+)
+_VERIFICA_FORMA_ART_1392 = (
+    "Se l'accordo da concludere richiede una forma particolare (atto pubblico o scrittura privata autenticata, per esempio per "
+    "trascrivere un trasferimento immobiliare), il potere di concluderlo va conferito nella stessa forma (art. 1392 c.c.)."
+)
+
+# Powers of attorney outside the court proceeding. None of them carries the lawyer's certification of the
+# signature: art. 83 co. 3 c.p.c. grants that power only for the deeds it lists.
+_PROCURE_FUORI_GIUDIZIO = {
+    "mediazione": {
+        "intestazione": "PROCURA PER L'ASSISTENZA NEL PROCEDIMENTO DI MEDIAZIONE\n(D.Lgs. 28/2010)",
+        "conferimento": (
+            "CONFERISCE PROCURA\n\n"
+            "{avvocato}, affinché lo/la assista nel procedimento di mediazione davanti all'organismo ___, avente ad oggetto: "
+            "{oggetto},\n\n"
+            "con il potere di depositare la domanda di mediazione o l'adesione, ricevere le comunicazioni dell'organismo e "
+            "delle altre parti, produrre documenti, formulare e ricevere proposte da sottoporre alla parte, assistere la parte "
+            "agli incontri e sottoscrivere come avvocato il verbale e l'eventuale accordo.\n\n"
+            "La presente procura NON delega il difensore a partecipare agli incontri in luogo della parte né a conciliare, "
+            "transigere o disporre dei diritti controversi."
+        ),
+        "norme": "Artt. 4, 5, 8 e 12 D.Lgs. 28/2010",
+        "verifica": [
+            "La parte partecipa personalmente agli incontri; solo per GIUSTIFICATI MOTIVI può delegare un rappresentante a "
+            "conoscenza dei fatti e munito dei poteri per comporre la controversia (art. 8 co. 4 D.Lgs. 28/2010). La delega è "
+            "un atto distinto: tipo='mediazione_sostanziale'.",
+        ],
+    },
+    "mediazione_sostanziale": {
+        "intestazione": (
+            "DELEGA A PARTECIPARE ALLA MEDIAZIONE CON POTERE DI CONCILIARE\n(art. 8 D.Lgs. 28/2010, commi 4 e 4-bis)"
+        ),
+        "conferimento": (
+            "Documento di identità del/della delegante: tipo ___, n. ___, rilasciato da ___ il ___, scadenza ___,\n\n"
+            "PREMESSO\n\n"
+            "— che è pendente, o sta per essere avviato, il procedimento di mediazione davanti all'organismo ___, avente ad "
+            "oggetto: {oggetto};\n"
+            "— che non può partecipare personalmente per il seguente giustificato motivo: ___ [per società ed enti togliere "
+            "questa premessa: partecipano mediante rappresentanti o delegati];\n"
+            "— che il delegato è a conoscenza dei fatti della controversia;\n\n"
+            "DELEGA\n\n"
+            "{avvocato}, a partecipare in sua rappresentanza agli incontri di mediazione e gli/le conferisce tutti i poteri "
+            "necessari per la composizione della controversia, compresi quelli di conciliare, transigere, rinunciare a diritti "
+            "e pretese o accettarne la rinuncia, stabilire modalità e termini di adempimento, incassare e rilasciare quietanza, "
+            "sottoscrivere il verbale e l'accordo di conciliazione.\n\n"
+            "Limiti ai poteri conferiti: ___ [importo minimo o massimo, condizioni; scrivere «nessuno» se non ve ne sono]."
+        ),
+        "norme": "Art. 8 D.Lgs. 28/2010, commi 4 e 4-bis; art. 1392 c.c.",
+        "verifica": [
+            "La delega è un atto della parte con firma NON autenticata e deve contenere gli estremi del documento di identità "
+            "del delegante: completarli (art. 8 co. 4-bis D.Lgs. 28/2010).",
+            "Il delegato presenta la delega e una copia non autenticata del PROPRIO documento di identità, da acquisire agli "
+            "atti della procedura (art. 8 co. 4-bis).",
+            "Servono giustificati motivi, conoscenza dei fatti e poteri per comporre la lite (art. 8 co. 4): qui il delegato è "
+            "l'avvocato indicato, verificare che conosca davvero i fatti. La legge non chiede che il delegato sia un avvocato.",
+            "Nelle materie dell'art. 5 co. 1 e nella mediazione demandata dal giudice la parte è anche assistita da un avvocato "
+            "(art. 8 co. 5): la delega non sostituisce la procura per l'assistenza, tipo='mediazione'.",
+            _VERIFICA_FORMA_ART_1392,
+        ],
+    },
+    "negoziazione": {
+        "intestazione": "PROCURA PER LA NEGOZIAZIONE ASSISTITA\n(artt. 2 ss. D.L. 132/2014)",
+        "conferimento": (
+            "CONFERISCE PROCURA\n\n"
+            "{avvocato}, affinché lo/la assista nella procedura di negoziazione assistita avente ad oggetto: {oggetto},\n\n"
+            "con il potere di trasmettere e ricevere l'invito a stipulare la convenzione e la risposta, predisporre la "
+            "convenzione, condurre le trattative, scambiare documenti e proposte, certificare l'autografia delle firme nei casi "
+            "previsti dalla legge e redigere la dichiarazione di mancato accordo.\n\n"
+            "L'invito, la convenzione e l'accordo sono sottoscritti dalla parte. La presente procura NON conferisce al "
+            "difensore il potere di transigere o disporre dei diritti controversi in luogo della parte."
+        ),
+        "norme": "Artt. 2, 3, 4 e 5 D.L. 132/2014 (conv. L. 162/2014)",
+        "verifica": [
+            "La convenzione è conclusa dalle parti in forma scritta, a pena di nullità, con l'assistenza di almeno un avvocato "
+            "per ciascuna (art. 2 co. 1, 4 e 5 D.L. 132/2014); l'accordo è sottoscritto dalle parti e dagli avvocati (art. 5 co. 1).",
+            "L'invito indica l'oggetto della controversia e avverte che la mancata risposta entro trenta giorni o il rifiuto "
+            "può essere valutato dal giudice (art. 4 co. 1).",
+            "È condizione di procedibilità per i danni da circolazione di veicoli e natanti e per le domande di pagamento fino a "
+            "cinquantamila euro, con le eccezioni dell'art. 3, tra cui il procedimento per ingiunzione.",
+            _VERIFICA_FORMA_ART_1392,
+        ],
+    },
+    "arbitrato": {
+        "intestazione": "PROCURA SPECIALE PER IL GIUDIZIO ARBITRALE\n(art. 816-bis c.p.c.)",
+        "conferimento": (
+            "CONFERISCE PROCURA SPECIALE\n\n"
+            "{avvocato}, a rappresentarlo/a e difenderlo/a nel procedimento arbitrale avente ad oggetto: {oggetto}, da svolgersi "
+            "davanti a ___ [arbitro unico, collegio o camera arbitrale] in forza della convenzione d'arbitrato del ___,\n\n"
+            "con il potere di compiere ogni atto del procedimento, compresi proporre domande, eccezioni e domande "
+            "riconvenzionali, rinunciare agli atti e accettare la rinuncia, determinare o prorogare il termine per la pronuncia "
+            "del lodo e ricevere la comunicazione e la notificazione del lodo.\n\n"
+            "[SOLO SE LA PARTE LO VUOLE: conferisce inoltre espressamente il potere di conciliare, transigere, incassare e "
+            "disporre dei diritti controversi.]\n"
+            "[SOLO SE LA PARTE LO VUOLE: conferisce inoltre il potere di nominare l'arbitro di parte.]\n\n"
+            "Limiti alla procura: ___ [scrivere «nessuno» se non ve ne sono]."
+        ),
+        "norme": "Art. 816-bis c.p.c.",
+        "verifica": [
+            "Senza una limitazione ESPRESSA la procura si estende a qualsiasi atto processuale, compresa la rinuncia agli atti e "
+            "la proroga del termine per il lodo (art. 816-bis co. 1 c.p.c.): scrivere i limiti voluti.",
+            "Gli atti che dispongono del diritto controverso richiedono un potere conferito espressamente: tenere la clausola tra "
+            "parentesi quadre solo se la parte lo vuole.",
+            "Il regolamento della camera arbitrale può chiedere una forma particolare per la procura: controllarlo.",
+            "L'impugnazione del lodo davanti al giudice richiede una procura alle liti (art. 83 c.p.c.).",
+        ],
+    },
+}
+
+_TIPI_PROCURA = (*_PROCURE_IN_GIUDIZIO, *_PROCURE_FUORI_GIUDIZIO)
+
+
 @mcp.tool(tags={"giudiziario"})
 def procura_alle_liti(
     parte: str,
@@ -1162,62 +1305,89 @@ def procura_alle_liti(
     oggetto_causa: str,
     tipo: str = "generale",
 ) -> dict:
-    """Genera bozza di procura alle liti ex art. 83 c.p.c.
-    Vigenza: artt. 83 e 84 c.p.c. (testo vigente al 2026-09-29). La clausola antiriciclaggio rinvia
+    """Genera bozza di procura al difensore: in giudizio (art. 83 c.p.c.), mediazione, negoziazione assistita, arbitrato.
+    Vigenza: artt. 83, 84, 365 e 816-bis c.p.c., artt. 4, 5 e 8 D.Lgs. 28/2010, artt. 2-5 D.L. 132/2014 (testo
+    vigente al 2026-12-30). La clausola antiriciclaggio rinvia
     agli artt. 17 ss. D.Lgs. 231/2007 (come sostituiti dal D.Lgs. 90/2017; l'art. 4 e' abrogato), solo
     per le prestazioni dell'art. 3 co. 4 lett. c). Clausola privacy: basi giuridiche art. 6 par. 1
     lett. b) e art. 9 par. 2 lett. f) GDPR, non il consenso.
+    Precisione: INDICATIVO (bozza da completare; `da_verificare` elenca i controlli prima della firma)
 
     Args:
         parte: Nome della parte che conferisce la procura
         avvocato: Nome e cognome dell'avvocato incaricato
         cf_avvocato: Codice fiscale dell'avvocato
         foro: Foro di appartenenza dell'avvocato (es. "Milano", "Roma")
-        oggetto_causa: Descrizione sintetica dell'oggetto della causa
-        tipo: Tipo di procura: 'generale' (ogni stato e grado), 'speciale' (solo questo giudizio),
-              'appello' (solo per il giudizio di appello avverso sentenza specifica)
+        oggetto_causa: Descrizione sintetica dell'oggetto della causa o della controversia
+        tipo: Tipo di procura: 'generale' (ogni stato e grado, esclusa la cassazione), 'speciale' (solo questo giudizio),
+              'appello' (solo per il giudizio di appello avverso sentenza specifica), 'mediazione' (assistenza
+              dell'avvocato in mediazione), 'mediazione_sostanziale' (delega a partecipare in luogo della parte con
+              potere di conciliare), 'negoziazione' (negoziazione assistita), 'arbitrato'
     """
-    if tipo == "speciale":
-        intestazione = "PROCURA SPECIALE ALLE LITI"
-        clausola_tipo = "con ogni più ampio potere per il presente giudizio, ivi compreso il potere di conciliare, transigere, incassare, rinunciare agli atti e accettare la rinuncia, chiamare in causa terzi, proporre domande riconvenzionali"
-    elif tipo == "appello":
-        intestazione = "PROCURA SPECIALE ALLE LITI PER L'APPELLO"
-        clausola_tipo = "con ogni più ampio potere per il giudizio di appello avverso la sentenza n. ___ del ___, ivi compreso il potere di conciliare, transigere, incassare, rinunciare agli atti e accettare la rinuncia"
+    if tipo not in _TIPI_PROCURA:
+        return {
+            "errore": f"tipo non ammesso: {tipo!r}. Valori ammessi: {', '.join(_TIPI_PROCURA)}. La procura per il ricorso per "
+                      "cassazione non è generata: deve essere speciale (art. 365 c.p.c.). Il conferimento dell'incarico "
+                      "professionale è un contratto con il cliente, non una procura.",
+        }
+
+    difensore = f"l'Avv. {avvocato}, C.F. {cf_avvocato}, del Foro di {foro}, con studio in ___, PEC: ___"
+    certificazione = ""
+    if tipo in _PROCURE_IN_GIUDIZIO:
+        intestazione, clausola_tipo = _PROCURE_IN_GIUDIZIO[tipo]
+        conferimento = (
+            f"DELEGA\n\n{difensore}, a rappresentarlo/a e difenderlo/a nel giudizio avente ad oggetto: {oggetto_causa},\n\n"
+            f"{clausola_tipo}.\n\n"
+            "Elegge domicilio presso lo studio del predetto difensore e, ai fini delle comunicazioni e notificazioni, "
+            "all'indirizzo PEC dello stesso risultante da pubblici elenchi."
+        )
+        certificazione = f"\n\nÈ vera la firma apposta in mia presenza.\nAvv. {avvocato}"
+        norme = "Artt. 83 e 365 c.p.c. — Procura alle liti"
+        da_verificare = [
+            "NON usare questa bozza per il ricorso per cassazione: serve una procura speciale a un avvocato iscritto "
+            "nell'apposito albo, a pena d'inammissibilità (art. 365 c.p.c.).",
+            "L'avvocato può certificare la firma solo se la procura è in calce, a margine o congiunta a uno degli atti "
+            "dell'art. 83 co. 3 c.p.c.; una procura generale vuole l'atto pubblico o la scrittura privata autenticata (co. 2).",
+            _VERIFICA_MEDIAZIONE_ART_4,
+            _VERIFICA_FIRMA_ENTE,
+        ]
     else:
-        intestazione = "PROCURA ALLE LITI"
-        clausola_tipo = "con ogni più ampio potere in ogni stato e grado del giudizio, ivi compreso il potere di conciliare, transigere, incassare, rinunciare agli atti e accettare la rinuncia, chiamare in causa terzi, proporre domande riconvenzionali e impugnare"
+        modello = _PROCURE_FUORI_GIUDIZIO[tipo]
+        intestazione = modello["intestazione"]
+        # In the first person of the deed the lawyer is a complement: «conferisce procura all'Avv.», «delega l'Avv.»
+        legale = difensore if tipo == "mediazione_sostanziale" else f"al{difensore}"
+        conferimento = modello["conferimento"].format(avvocato=legale, oggetto=oggetto_causa)
+        norme = modello["norme"]
+        da_verificare = [
+            *modello["verifica"],
+            *([_VERIFICA_MEDIAZIONE_ART_4] if tipo == "mediazione" else []),
+            _VERIFICA_FIRMA_ENTE,
+        ]
 
     testo = f"""{intestazione}
 
 Il/La sottoscritto/a {parte}, nato/a a ___ il ___, C.F. ___, residente in ___,
+[SE LA PARTE È UNA SOCIETÀ O UN ENTE, in luogo dei dati anagrafici: con sede in ___, C.F./P.IVA ___, in persona del legale rappresentante ___ (nome, cognome e carica)]
 
-DELEGA
-
-l'Avv. {avvocato}, C.F. {cf_avvocato}, del Foro di {foro}, con studio in ___, PEC: ___, a rappresentarlo/a e difenderlo/a nel giudizio avente ad oggetto: {oggetto_causa},
-
-{clausola_tipo}.
-
-Elegge domicilio presso lo studio del predetto difensore e, ai fini delle comunicazioni e notificazioni, all'indirizzo PEC dello stesso risultante da pubblici elenchi.
+{conferimento}
 
 Dichiara di essere stato/a informato/a che, ove l'incarico comprenda prestazioni rientranti nell'art. 3 co. 4 lett. c) del D.Lgs. 231/2007 (operazioni finanziarie o immobiliari), il difensore è tenuto all'identificazione e all'adeguata verifica ai fini antiriciclaggio ai sensi degli artt. 17 ss. dello stesso decreto.
 
 Prende atto che i dati personali sono trattati dal difensore per l'esecuzione dell'incarico professionale (art. 6 par. 1 lett. b Reg. UE 2016/679) e, per le categorie particolari di dati eventualmente coinvolte, per l'accertamento, l'esercizio o la difesa di un diritto in sede giudiziaria (art. 9 par. 2 lett. f Reg. UE 2016/679), senza necessità di consenso.
 
-Dichiara di aver ricevuto l'informativa ai sensi dell'art. 13 del Reg. UE 2016/679.
+[SOLO SE CONSEGNATA: Dichiara di aver ricevuto l'informativa ai sensi dell'art. 13 del Reg. UE 2016/679.]
 
 Luogo e data _______________
 
 Firma _______________
-({parte})
-
-È vera la firma apposta in mia presenza.
-Avv. {avvocato}"""
+({parte}[; se società o ente: nome, cognome e carica di chi firma]){certificazione}"""
 
     return {
         "testo": testo,
         "tipo_atto": "procura_alle_liti",
         "tipo_procura": tipo,
-        "riferimento_normativo": "Art. 83 c.p.c. — Procura alle liti",
+        "da_verificare": da_verificare,
+        "riferimento_normativo": norme,
     }
 
 
@@ -1552,8 +1722,8 @@ Il/La sottoscritto/a {locatore}, C.F. ___, residente in ___, rappresentato/a e d
 PREMESSO
 
 — che in data {dt_contratto.strftime('%d/%m/%Y')} è stato stipulato un contratto di locazione avente ad oggetto l'immobile sito in {immobile};
-— che il canone mensile pattuito ammonta ad Euro {canone_mensile:,.2f};
-— che il/la conduttore/trice {conduttore} si è reso/a moroso/a nel pagamento di n. {mensilita_insolute} mensilità, per un importo complessivo di Euro {totale_dovuto:,.2f};
+— che il canone mensile pattuito ammonta ad Euro {numero_it(canone_mensile)};
+— che il/la conduttore/trice {conduttore} si è reso/a moroso/a nel pagamento di n. {mensilita_insolute} mensilità, per un importo complessivo di Euro {numero_it(totale_dovuto)};
 — che, nonostante i solleciti, il/la conduttore/trice non ha provveduto al pagamento;
 
 INTIMA
@@ -1574,7 +1744,7 @@ Con espresso avvertimento che:
 5. Tra la notificazione e l'udienza debbono intercorrere termini liberi non minori di venti giorni (art. 660 co. 4 c.p.c.).
 
 Si chiede inoltre l'ingiunzione di pagamento ai sensi degli artt. 658 co. 1 e 664 co. 1 c.p.c., con decreto ingiuntivo per:
-— Euro {totale_dovuto:,.2f} per canoni scaduti e non pagati;
+— Euro {numero_it(totale_dovuto)} per canoni scaduti e non pagati;
 — canoni a scadere fino all'esecuzione dello sfratto;
 — spese e competenze del procedimento.
 
@@ -1646,12 +1816,12 @@ INTIMA
 
 a {debitore}, C.F. ___, residente/con sede in ___,
 
-di pagare, entro il termine di dieci giorni dalla notificazione del presente atto, la complessiva somma di Euro {totale:,.2f}, così composta:
+di pagare, entro il termine di dieci giorni dalla notificazione del presente atto, la complessiva somma di Euro {numero_it(totale)}, così composta:
 
-— Capitale:                Euro {importo_capitale:>12,.2f}
-— Interessi:               Euro {interessi:>12,.2f}
-— Spese legali:            Euro {spese:>12,.2f}
-— TOTALE:                  Euro {totale:>12,.2f}
+— Capitale:                Euro {numero_it(importo_capitale):>12}
+— Interessi:               Euro {numero_it(interessi):>12}
+— Spese legali:            Euro {numero_it(spese):>12}
+— TOTALE:                  Euro {numero_it(totale):>12}
 
 oltre interessi dalla data odierna al saldo effettivo, oltre spese del presente atto di precetto e successive occorrende.
 
@@ -1737,12 +1907,12 @@ PRECISA
 
 il proprio credito come segue, aggiornato alla data odierna:
 
-1. Capitale:                  Euro {capitale:>12,.2f}
-2. Interessi maturati:        Euro {interessi:>12,.2f}
-3. Spese legali:              Euro {spese_legali:>12,.2f}
-4. Spese di esecuzione:       Euro {spese_esecuzione:>12,.2f}
+1. Capitale:                  Euro {numero_it(capitale):>12}
+2. Interessi maturati:        Euro {numero_it(interessi):>12}
+3. Spese legali:              Euro {numero_it(spese_legali):>12}
+4. Spese di esecuzione:       Euro {numero_it(spese_esecuzione):>12}
    ——————————————————————————————————————
-   TOTALE:                    Euro {totale:>12,.2f}
+   TOTALE:                    Euro {numero_it(totale):>12}
 
 Oltre ulteriori interessi dalla data odierna al saldo effettivo al tasso legale vigente.
 

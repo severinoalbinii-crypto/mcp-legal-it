@@ -177,8 +177,8 @@
     "campi_obbligatori": ["parte", "avvocato", "cf_avvocato", "foro", "oggetto_causa"],
     "campi_opzionali": [],
     "tool_calcolo": [],
-    "riferimenti_normativi": ["art. 83 c.p.c."],
-    "avvertenze": []
+    "riferimenti_normativi": ["art. 83 c.p.c.", "art. 365 c.p.c."],
+    "avvertenze": ["L'avvocato può certificare la firma solo se la procura è in calce, a margine o congiunta a uno degli atti dell'art. 83 co. 3 c.p.c.", "La bozza esclude il ricorso per cassazione, che vuole una procura speciale a un avvocato iscritto nell'apposito albo (art. 365 c.p.c.)"]
   },
   "procura_appello": {
     "categoria": "procure",
@@ -188,63 +188,63 @@
     "campi_obbligatori": ["parte", "avvocato", "cf_avvocato", "foro", "oggetto_causa"],
     "campi_opzionali": [],
     "tool_calcolo": [],
-    "riferimenti_normativi": ["art. 83 c.p.c."],
-    "avvertenze": []
+    "riferimenti_normativi": ["art. 83 c.p.c.", "art. 365 c.p.c."],
+    "avvertenze": ["L'avvocato può certificare la firma solo se la procura è in calce, a margine o congiunta a uno degli atti dell'art. 83 co. 3 c.p.c.", "La bozza esclude il ricorso per cassazione, che vuole una procura speciale a un avvocato iscritto nell'apposito albo (art. 365 c.p.c.)"]
   },
   "procura_mediazione": {
     "categoria": "procure",
-    "descrizione": "Procura speciale per procedimento di mediazione ex D.Lgs. 28/2010",
-    "tier": 2,
-    "routing": {"tipo": "tool_enhance", "tool": "procura_alle_liti", "parametri_fissi": {"tipo": "mediazione"}, "fase": 2},
+    "descrizione": "Procura all'avvocato per l'assistenza nella mediazione ex D.Lgs. 28/2010, senza potere di conciliare",
+    "tier": 1,
+    "routing": {"tipo": "tool_diretto", "tool": "procura_alle_liti", "parametri_fissi": {"tipo": "mediazione"}},
     "campi_obbligatori": ["parte", "avvocato", "cf_avvocato", "foro", "oggetto_causa"],
     "campi_opzionali": ["organismo_mediazione"],
     "tool_calcolo": ["spese_mediazione"],
-    "riferimenti_normativi": ["art. 83 c.p.c.", "D.Lgs. 28/2010"],
-    "avvertenze": ["La parte deve partecipare personalmente salvo impossibilità (art. 8 D.Lgs. 28/2010)"]
+    "riferimenti_normativi": ["D.Lgs. 28/2010", "art. 8 D.Lgs. 28/2010"],
+    "avvertenze": ["Le parti partecipano personalmente; in presenza di GIUSTIFICATI MOTIVI possono delegare un rappresentante a conoscenza dei fatti e munito dei poteri per comporre la controversia. Società ed enti partecipano con rappresentanti o delegati (art. 8 co. 4 D.Lgs. 28/2010)", "Per farsi sostituire all'incontro serve la delega: tipo procura_mediazione_sostanziale"]
   },
   "procura_mediazione_sostanziale": {
     "categoria": "procure",
-    "descrizione": "Procura speciale per mediazione con poteri sostanziali di conciliazione",
-    "tier": 2,
-    "routing": {"tipo": "tool_enhance", "tool": "procura_alle_liti", "parametri_fissi": {"tipo": "mediazione_sostanziale"}, "fase": 2},
+    "descrizione": "Delega a partecipare alla mediazione con poteri sostanziali di conciliazione",
+    "tier": 1,
+    "routing": {"tipo": "tool_diretto", "tool": "procura_alle_liti", "parametri_fissi": {"tipo": "mediazione_sostanziale"}},
     "campi_obbligatori": ["parte", "avvocato", "cf_avvocato", "foro", "oggetto_causa"],
     "campi_opzionali": ["organismo_mediazione", "limiti_conciliazione"],
     "tool_calcolo": ["spese_mediazione"],
-    "riferimenti_normativi": ["art. 83 c.p.c.", "D.Lgs. 28/2010"],
-    "avvertenze": ["Include poteri di transigere e conciliare"]
+    "riferimenti_normativi": ["art. 8 D.Lgs. 28/2010", "art. 1392 c.c."],
+    "avvertenze": ["Le parti partecipano personalmente; in presenza di GIUSTIFICATI MOTIVI possono delegare un rappresentante a conoscenza dei fatti e munito dei poteri per comporre la controversia. Società ed enti partecipano con rappresentanti o delegati (art. 8 co. 4 D.Lgs. 28/2010)", "Include poteri di transigere e conciliare", "Firma NON autenticata, estremi del documento di identità del delegante, consegna con copia del documento del delegato (art. 8 co. 4-bis D.Lgs. 28/2010)", "Se l'accordo richiede l'atto pubblico o la scrittura autenticata, il potere va conferito nella stessa forma (art. 1392 c.c.)"]
   },
   "procura_negoziazione": {
     "categoria": "procure",
     "descrizione": "Procura per procedimento di negoziazione assistita ex D.L. 132/2014",
-    "tier": 2,
-    "routing": {"tipo": "tool_enhance", "tool": "procura_alle_liti", "parametri_fissi": {"tipo": "negoziazione"}, "fase": 2},
+    "tier": 1,
+    "routing": {"tipo": "tool_diretto", "tool": "procura_alle_liti", "parametri_fissi": {"tipo": "negoziazione"}},
     "campi_obbligatori": ["parte", "avvocato", "cf_avvocato", "foro", "oggetto_causa"],
     "campi_opzionali": [],
     "tool_calcolo": [],
     "riferimenti_normativi": ["D.L. 132/2014 conv. L. 162/2014"],
-    "avvertenze": ["Obbligatoria per controversie in materia di risarcimento del danno da circolazione"]
+    "avvertenze": ["L'invito alla negoziazione assistita è condizione di procedibilità per il risarcimento del danno da circolazione di veicoli e natanti E per le domande di pagamento, a qualsiasi titolo, di somme fino a cinquantamila euro, fuori dai casi di mediazione obbligatoria e con le eccezioni di legge, tra cui il procedimento per decreto ingiuntivo (art. 3 D.L. 132/2014)", "Convenzione e accordo sono sottoscritti dalle parti, con l'assistenza di almeno un avvocato per ciascuna (artt. 2 e 5 D.L. 132/2014)"]
   },
   "procura_arbitrato": {
     "categoria": "procure",
     "descrizione": "Procura speciale per procedimento arbitrale",
-    "tier": 2,
-    "routing": {"tipo": "tool_enhance", "tool": "procura_alle_liti", "parametri_fissi": {"tipo": "arbitrato"}, "fase": 2},
+    "tier": 1,
+    "routing": {"tipo": "tool_diretto", "tool": "procura_alle_liti", "parametri_fissi": {"tipo": "arbitrato"}},
     "campi_obbligatori": ["parte", "avvocato", "cf_avvocato", "foro", "oggetto_causa"],
     "campi_opzionali": ["camera_arbitrale"],
     "tool_calcolo": [],
-    "riferimenti_normativi": ["artt. 806-840 c.p.c."],
-    "avvertenze": []
+    "riferimenti_normativi": ["artt. 806-840 c.p.c.", "art. 816-bis c.p.c."],
+    "avvertenze": ["Senza una limitazione espressa la procura si estende a ogni atto processuale, compresa la rinuncia agli atti e la proroga del termine per il lodo (art. 816-bis co. 1 c.p.c.)", "Controllare la forma richiesta dal regolamento della camera arbitrale"]
   },
   "procura_incarico_professionale": {
     "categoria": "procure",
     "descrizione": "Mandato di conferimento incarico professionale",
-    "tier": 2,
-    "routing": {"tipo": "tool_enhance", "tool": "procura_alle_liti", "parametri_fissi": {"tipo": "incarico_professionale"}, "fase": 2},
+    "tier": 3,
+    "routing": {"tipo": "resource", "resource": "legal://riferimenti/modelli-atti-catalogo", "fase": 3},
     "campi_obbligatori": ["parte", "avvocato", "cf_avvocato", "foro", "oggetto_causa"],
     "campi_opzionali": ["compenso_pattuito"],
     "tool_calcolo": ["parcella_avvocato_civile"],
-    "riferimenti_normativi": ["art. 13 L. 247/2012"],
-    "avvertenze": ["Include informativa preventiva obbligatoria"]
+    "riferimenti_normativi": ["art. 13 L. 247/2012", "art. 12 L. 247/2012", "art. 4 co. 3 D.Lgs. 28/2010"],
+    "avvertenze": ["È il contratto con il cliente, non una procura: procura_alle_liti non lo genera", "L'avvocato informa il cliente per iscritto della mediazione, con documento sottoscritto e allegato all'atto introduttivo: senza, il contratto è ANNULLABILE (art. 4 co. 3 D.Lgs. 28/2010)", "Comunicare per iscritto la prevedibile misura del costo, distinta fra oneri, spese e compenso, e gli estremi della polizza (artt. 13 co. 5 e 12 co. 1 L. 247/2012)"]
   },
   "attestazione_estratto": {
     "categoria": "attestazioni",

@@ -503,8 +503,7 @@ class TestDecretoIngiuntivo:
 
     def test_bozza_contiene_importo(self):
         r = _call("decreto_ingiuntivo", creditore="Creditor SRL", debitore="Debtor SPA", importo=12345.67)
-        # Python {:,.2f} usa separatore US: "12,345.67"
-        assert "12,345.67" in r["bozza_ricorso"]
+        assert "12.345,67" in r["bozza_ricorso"] and "12,345.67" not in r["bozza_ricorso"]
 
     def test_condominiale_pe_motivo(self):
         r = _call(
@@ -1187,8 +1186,7 @@ class TestAttoDiPrecetto:
             interessi=100.0,
             spese=50.0,
         )
-        # Python {:,.2f} usa separatore US: "5,150.00"
-        assert "5,150.00" in r["testo"]
+        assert "5.150,00" in r["testo"] and "5,150.00" not in r["testo"]
 
     def test_solo_capitale_senza_accessori(self):
         r = _call(
@@ -1626,6 +1624,45 @@ class TestProcuraAlleLitiNorme:
         assert "Presta il consenso" not in t
         assert "art. 6 par. 1 lett. b" in t and "art. 9 par. 2 lett. f" in t
         assert "art. 13" in t
+
+
+class TestProcuraTipi:
+    """Every type writes its own text: the ones outside the court used to fall back to the general one."""
+
+    @staticmethod
+    def _p(tipo):
+        return _call("procura_alle_liti", parte="Mario Rossi", avvocato="Anna Bianchi", cf_avvocato="BNCNNA80A41H501Z",
+                     foro="Roma", oggetto_causa="oneri {condominiali}", tipo=tipo)
+
+    @pytest.mark.parametrize("tipo, attesi", [
+        ("mediazione", ["D.Lgs. 28/2010", "NON delega il difensore a partecipare"]),
+        ("mediazione_sostanziale", ["art. 8 D.Lgs. 28/2010, commi 4 e 4-bis", "Documento di identità del/della delegante", "transigere"]),
+        ("negoziazione", ["D.L. 132/2014", "sottoscritti dalla parte"]),
+        ("arbitrato", ["art. 816-bis c.p.c.", "termine per la pronuncia del lodo", "Limiti alla procura"]),
+    ])
+    def test_fuori_dal_giudizio(self, tipo, attesi):
+        r = self._p(tipo)
+        assert r["tipo_procura"] == tipo
+        for atteso in [*attesi, "Mario Rossi", "Avv. Anna Bianchi", "oneri {condominiali}"]:
+            assert atteso in r["testo"], atteso
+        # Art. 83 co. 3 c.p.c.: the lawyer certifies the signature only on the deeds it lists.
+        assert "È vera la firma" not in r["testo"]
+        assert "nel giudizio avente ad oggetto" not in r["testo"]
+
+    @pytest.mark.parametrize("tipo", ["generale", "speciale", "appello"])
+    def test_in_giudizio_esclude_la_cassazione(self, tipo):
+        r = self._p(tipo)
+        assert "escluso il ricorso per cassazione" in r["testo"] and "art. 365" in r["testo"]
+        assert "È vera la firma apposta in mia presenza" in r["testo"]
+
+    def test_ogni_tipo_ha_un_testo_diverso(self):
+        from src.tools.atti_giudiziari import _TIPI_PROCURA
+        assert len({self._p(t)["testo"] for t in _TIPI_PROCURA}) == len(_TIPI_PROCURA) == 7
+
+    @pytest.mark.parametrize("tipo", ["cassazione", "incarico_professionale", "Generale", ""])
+    def test_tipo_sconosciuto_rifiutato(self, tipo):
+        r = self._p(tipo)
+        assert "errore" in r and "testo" not in r
 
 
 class TestRelataNotificaPecNorme:

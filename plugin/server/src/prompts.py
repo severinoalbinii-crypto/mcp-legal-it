@@ -1,5 +1,6 @@
 """MCP Prompts — 23 guided legal workflow prompts for Claude."""
 
+from src.lib._numeri import numero_it
 from src.server import mcp
 
 
@@ -79,7 +80,7 @@ def recupero_credito(
     return f"""Analizza questo credito insoluto e produci il piano completo di recupero.
 
 DATI:
-- Importo credito: € {importo:,.2f}
+- Importo credito: € {numero_it(importo)}
 - Tipo: {tipo_credito} (commerciale / professionale / privato)
 - Data scadenza: {data_scadenza}
 
@@ -111,7 +112,7 @@ FORMATO OUTPUT:
 
 | Voce | Importo |
 |------|---------|
-| Capitale | € {importo:,.2f} |
+| Capitale | € {numero_it(importo)} |
 | Interessi di mora (da {data_scadenza} a oggi) | € ... |
 | Rivalutazione ISTAT (alternativa) | € ... |
 | **Totale dovuto** | **€ ...** |
@@ -139,7 +140,7 @@ def causa_civile(valore_causa: float, rito: str, grado: str) -> str:
     return f"""Pianifica questa causa civile con tutti i costi e le scadenze.
 
 DATI:
-- Valore causa: € {valore_causa:,.2f}
+- Valore causa: € {numero_it(valore_causa)}
 - Rito: {rito} (ordinario / sommario / lavoro)
 - Grado: {grado} (primo / appello / cassazione)
 
@@ -198,7 +199,7 @@ def pianificazione_successione(
     return f"""Analizza questa successione e calcola quote, imposte e adempimenti.
 
 DATI:
-- Valore asse ereditario: € {valore_asse:,.2f}
+- Valore asse ereditario: € {numero_it(valore_asse)}
 - Grado di parentela con il de cuius: {grado_parentela}
 - Numero eredi: {numero_eredi}
 
@@ -403,7 +404,7 @@ def calcolo_parcella(
 
 DATI:
 - Tipo attività: {tipo_attivita} (civile / penale / stragiudiziale)
-- Valore causa/pratica: € {valore_causa:,.2f}
+- Valore causa/pratica: € {numero_it(valore_causa)}
 
 PROCEDURA:
 
@@ -458,7 +459,7 @@ FORMATO OUTPUT:
 
 ### Note
 - I compensi si riferiscono al D.M. 55/2014 come aggiornato dal D.M. 147/2022.
-- Lo scaglione applicabile è quello corrispondente al valore di € {valore_causa:,.2f}.
+- Lo scaglione applicabile è quello corrispondente al valore di € {numero_it(valore_causa)}.
 - Il giudice può liquidare compensi anche oltre i massimi in casi di particolare complessità.
 """
 

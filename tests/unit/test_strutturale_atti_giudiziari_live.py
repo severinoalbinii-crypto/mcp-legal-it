@@ -275,6 +275,9 @@ CASI: dict[str, list[dict]] = {
         {**_PROCURA, "oggetto_causa": "appello avverso la sentenza n. 100/2026 del Tribunale di Milano",
          "tipo": "appello"},
         {**_PROCURA, "oggetto_causa": "opposizione a decreto ingiuntivo n. 321/2026", "tipo": "speciale"},
+        *({"parte": "Mario Rossi", "avvocato": "Anna Bianchi", "cf_avvocato": "BNCNNA80A41H501Z", "foro": "Roma",
+           "oggetto_causa": "recupero credito", "tipo": tipo}
+          for tipo in ("mediazione", "mediazione_sostanziale", "negoziazione", "arbitrato")),
     ],
     "relata_notifica_pec": [
         {**_ROSSI, "destinatario": "Beta S.p.A.", "pec_destinatario": "beta@pec.it",
@@ -705,7 +708,7 @@ def test_procura_poteri_grado_e_autentica():
            "l'autografia della sottoscrizione della parte deve essere certificata dal difensore",
            "la procura speciale si presume conferita soltanto per un determinato grado del processo")
     _norma("art. 84 c.p.c.", "non puo' compiere atti che importano disposizione del diritto in contesa")
-    gen, app, spec = (_genera("procura_alle_liti", c) for c in CASI["procura_alle_liti"])
+    gen, app, spec = (_genera("procura_alle_liti", c) for c in CASI["procura_alle_liti"][:3])
     for out in (gen, app, spec):
         assert not contiene(out["testo"], "conciliare", "transigere", "rinunciare agli atti",
                             "È vera la firma apposta in mia presenza", "RSSMRA80A01F205X", "Foro di Milano")

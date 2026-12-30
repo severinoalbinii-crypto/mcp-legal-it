@@ -4,6 +4,7 @@
 from datetime import date, timedelta
 from math import ceil
 
+from src.lib._numeri import numero_it
 from src.lib import _clock
 from src.server import mcp
 
@@ -163,7 +164,7 @@ def conversione_pena(
             "tipo_pena": tipo_pena,
             "giorni_detentivi": giorni,
             "importo_pecuniario_euro": round(euro, 2),
-            "tasso_conversione": f"€{tasso_giornaliero}/giorno",
+            "tasso_conversione": f"€{numero_it(tasso_giornaliero)}/giorno",
             "riferimento_normativo": "Art. 135 c.p.",
         }
     else:
@@ -174,7 +175,7 @@ def conversione_pena(
             "tipo_pena": tipo_pena,
             "importo_pecuniario_euro": euro,
             "giorni_detentivi": giorni,
-            "tasso_conversione": f"€{tasso_giornaliero}/giorno",
+            "tasso_conversione": f"€{numero_it(tasso_giornaliero)}/giorno",
             "riferimento_normativo": "Art. 135 c.p.",
         }
 

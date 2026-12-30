@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (importi negli atti e nei preventivi)
+- Gli importi scritti nei testi seguono l'uso italiano: "5.150,00" e non "5,150.00". Riguarda decreto ingiuntivo, precetto, sfratto, nota di precisazione del credito, preventivi, notule, lettera di adeguamento del canone, compensi, note di competenza e sanzioni privacy. Cambia solo la scrittura: i calcoli e i campi numerici restano uguali. Un test impedisce che il formato inglese ritorni.
+
+### Fixed (procure)
+- `procura_alle_liti`: i tipi mediazione, mediazione con poteri di conciliare, negoziazione assistita e arbitrato, indicati dal catalogo, producevano **il testo della procura generale**. Ora ognuno ha il proprio, senza autentica dell'avvocato, che l'art. 83 co. 3 c.p.c. ammette solo per gli atti lì elencati. **Le procure di questi tipi già generate vanno rifatte.** Un tipo sconosciuto è rifiutato.
+- Le procure in giudizio escludono il ricorso per cassazione (art. 365 c.p.c.) e prevedono la parte società o ente. Nuovo elenco `da_verificare`.
+- Catalogo: il conferimento dell'incarico professionale è un contratto, non una procura, e non rimanda più a questo strumento.
+
 ### Fixed (citazioni: articolo sbagliato o perso)
 - `cite_law`, `verifica_citazioni` e gli strumenti che ne dipendono: con l'atto scritto prima dell'articolo ("D.P.R. 380/2001 art. 31") l'articolo andava perso; "art. 30 D.Lgs. 36/2023, allegato I.7" leggeva il testo del decreto invece dell'allegato; "art. 3-5 c.c." diventava l'articolo 35. Ora i primi due sono letti correttamente e gli intervalli sono rifiutati con una spiegazione.
 - Codice del turismo, TULPS, processo penale minorile e altri testi approvati come allegato puntavano al decreto di approvazione: ora puntano al testo. Corretta la data delle disposizioni di attuazione del c.p.c. (18/12/1941).

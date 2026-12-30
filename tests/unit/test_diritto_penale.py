@@ -125,7 +125,7 @@ class TestConversionePena:
         result = _call("conversione_pena", importo=10, direzione="detentiva_a_pecuniaria")
         assert result["giorni_detentivi"] == 10
         assert result["importo_pecuniario_euro"] == 2500.0
-        assert result["tasso_conversione"] == "€250/giorno"
+        assert result["tasso_conversione"] == "€250,00/giorno"
 
     def test_pecuniaria_a_detentiva_base(self):
         result = _call("conversione_pena", importo=1000, direzione="pecuniaria_a_detentiva")
