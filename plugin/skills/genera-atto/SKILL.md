@@ -62,7 +62,7 @@ Presenta l'atto completo con:
 | L'utente dice... | tipo_atto |
 |---|---|
 | decreto ingiuntivo, DI, ingiunzione | decreto_ingiuntivo_ordinario |
-| precetto, intimazione pagamento | atto_di_precetto |
+| precetto, intimazione pagamento, precetto per rilascio o consegna | atto_di_precetto |
 | sfratto, morosita locazione | sfratto_morosita |
 | procura, mandato avvocato | procura_generale |
 | attestazione, conformita PCT | attestazione_estratto |

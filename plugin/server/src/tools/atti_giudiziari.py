@@ -1576,12 +1576,32 @@ def indice_documenti(documenti: list[dict]) -> dict:
     """
     righe = []
     totale_pagine = 0
-    for doc in documenti:
-        num = doc.get("numero", 0)
-        desc = doc.get("descrizione", "")
-        pag = int(doc.get("pagine", 0) or 0)
+    numeri: list[str] = []
+    senza_pagine: list[str] = []
+    for posizione, doc in enumerate(documenti, start=1):
+        if not isinstance(doc, dict):
+            return {"errore": f"documento {posizione}: atteso un oggetto con numero, descrizione e pagine"}
+        num = str(doc.get("numero") if doc.get("numero") not in (None, "") else posizione)
+        desc = str(doc.get("descrizione") or "")
+        pagine = doc.get("pagine")
+        if pagine in (None, "", 0, "0"):
+            senza_pagine.append(num)
+        try:
+            pag = int(pagine or 0)
+        except (TypeError, ValueError, OverflowError):
+            return {"errore": f"documento {posizione}: 'pagine' deve essere un numero intero, non {pagine!r}"}
+        if pag < 0 or (isinstance(pagine, float) and pag != pagine):
+            return {"errore": f"documento {posizione}: 'pagine' deve essere un numero intero non negativo, non {pagine!r}"}
+        numeri.append(num)
         totale_pagine += pag
         righe.append(f"Doc. {num:>3}  —  {desc:<60s}  (pagg. {pag})")
+
+    avvertenze = []
+    ripetuti = [n for n in dict.fromkeys(numeri) if numeri.count(n) > 1]
+    if ripetuti:
+        avvertenze.append(f"Numero assegnato a più documenti: {', '.join(ripetuti)}. Rinumerare prima del deposito.")
+    if senza_pagine:
+        avvertenze.append(f"Pagine non indicate per i documenti: {', '.join(senza_pagine)}. Il totale non le comprende.")
 
     intestazione = "INDICE DEI DOCUMENTI ALLEGATI\n" + "=" * 80
     footer = f"\n{'=' * 80}\nTotale documenti: {len(documenti)} — Totale pagine: {totale_pagine}"
@@ -1593,6 +1613,7 @@ def indice_documenti(documenti: list[dict]) -> dict:
         "tipo_atto": "indice_documenti",
         "totale_documenti": len(documenti),
         "totale_pagine": totale_pagine,
+        "avvertenze": avvertenze,
         "riferimento_normativo": "Specifiche tecniche PCT — DM 44/2011",
     }
 
@@ -1766,6 +1787,119 @@ Avv. _______________"""
     }
 
 
+_PRECETTO_SOVRAINDEBITAMENTO = (
+    "ai sensi dell'art. 480 co. 2 c.p.c., può porre rimedio alla situazione di sovraindebitamento concludendo con i creditori un accordo di composizione della crisi o proponendo un piano del consumatore, con l'ausilio di un organismo di composizione della crisi o di un professionista nominato dal giudice (D.Lgs. 14/2019)."
+)
+
+
+def _precetto_somme(capitale: float, interessi: float, spese: float) -> str:
+    totale = round(capitale + interessi + spese, 2)
+    return f"""di pagare, entro il termine di dieci giorni dalla notificazione del presente atto, la complessiva somma di Euro {numero_it(totale)}, così composta:
+
+— Capitale:                Euro {numero_it(capitale):>12}
+— Interessi:               Euro {numero_it(interessi):>12}
+— Spese legali:            Euro {numero_it(spese):>12}
+— TOTALE:                  Euro {numero_it(totale):>12}
+
+oltre interessi dalla data odierna al saldo effettivo, oltre spese del presente atto di precetto e successive occorrende."""
+
+
+def _precetto_chiusura(creditore: str) -> str:
+    return f"""Giudice competente per l'esecuzione: ___________________ (art. 480 co. 3 c.p.c.).
+
+Il creditore dichiara la propria residenza o elegge domicilio in ___________________ / indica il proprio indirizzo PEC ___________________ (art. 480 co. 3 c.p.c., se il precetto è sottoscritto dalla parte).
+
+Con riserva di ogni ulteriore diritto e azione.
+
+[Luogo], [Data]
+
+Avv. _______________
+(per {creditore})"""
+
+
+def _precetto_consegna_rilascio(
+    creditore: str, debitore: str, titolo: str, capitale: float, interessi: float, spese: float,
+    tipo: str, beni: str, termine: str,
+) -> dict:
+    """The precetto of art. 605 c.p.c.: it orders the delivery or the release, and the sums only besides."""
+    rilascio = tipo == "rilascio"
+    totale = round(capitale + interessi + spese, 2)
+    ordine = (
+        f"di rilasciare a {creditore}, libero da persone e da cose, l'immobile di seguito descritto" if rilascio
+        else f"di consegnare a {creditore} i beni mobili di seguito descritti"
+    )
+    # Art. 605 co. 2: the order refers to the term set by the title; art. 480 co. 1: never less than ten days.
+    entro = (
+        f"entro il termine fissato dal titolo esecutivo ({termine}) o, se successivo, entro il decimo giorno dalla "
+        "notificazione del presente atto" if termine else "entro il termine di dieci giorni dalla notificazione del presente atto"
+    )
+    descrizione = beni or "[DA COMPLETARE: descrizione sommaria dei beni, art. 605 co. 1 c.p.c.]"
+    somme = f"\n\nINTIMA ALTRESÌ\n\n{_precetto_somme(capitale, interessi, spese)}" if totale > 0 else ""
+
+    testo = f"""ATTO DI PRECETTO PER {"RILASCIO DI IMMOBILE" if rilascio else "CONSEGNA DI BENI MOBILI"}
+(Artt. 480 e 605 c.p.c.)
+
+Il/La sottoscritto/a {creditore}, C.F. ___, residente/con sede in ___, rappresentato/a e difeso/a dall'Avv. ___, giusta procura in calce/a margine,
+
+PREMESSO
+
+— che è in possesso del seguente titolo esecutivo: {titolo};
+— che il predetto titolo è stato notificato in data ___________ (art. 479 c.p.c.);
+— che la parte intimata non ha ancora {"rilasciato l'immobile" if rilascio else "consegnato i beni"};
+
+INTIMA
+
+a {debitore}, C.F. ___, residente/con sede in ___,
+
+{ordine}, {entro}:
+
+{descrizione}{somme}
+
+AVVERTE
+
+la parte intimata che, in mancanza, si procederà ad esecuzione forzata; che l'opposizione per vizi formali del titolo o del precetto va proposta nel termine perentorio di venti giorni dalla notificazione, rispettivamente, del titolo o del precetto (art. 617 co. 1 c.p.c.); e che, {_PRECETTO_SOVRAINDEBITAMENTO}
+
+{_precetto_chiusura(creditore)}"""
+
+    da_verificare = [
+        *([] if beni else ["Manca la descrizione sommaria dei beni, che il precetto deve contenere (art. 605 co. 1 c.p.c.): completarla."]),
+        "Titolo idoneo: la consegna e il rilascio si eseguono solo in forza di sentenze, provvedimenti e atti a cui la legge dà "
+        "efficacia esecutiva, o di atti ricevuti da notaio o altro pubblico ufficiale; non basta la scrittura privata "
+        "autenticata (art. 474 co. 3 c.p.c.).",
+        "Se il titolo dispone sul termine della consegna o del rilascio, l'intimazione va fatta con riferimento a quel termine "
+        "(art. 605 co. 2 c.p.c.): " + (
+            "controllare quello indicato; se è già scaduto, togliere il richiamo e lasciare i dieci giorni dalla notificazione."
+            if termine else "qui non è indicato e la bozza usa i dieci giorni. Se il titolo lo fissa, rifarla con termine_titolo."
+        ),
+        "La data di notificazione del titolo va indicata A PENA DI NULLITÀ se il titolo è notificato separatamente dal precetto "
+        "(art. 480 co. 2 c.p.c.): completare il campo in bianco. Se è notificato insieme, togliere la premessa.",
+    ]
+    if rilascio:
+        da_verificare += [
+            "Locazione: il giudice fissa nel provvedimento la data dell'esecuzione; trascorsa inutilmente quella data si procede "
+            "ai sensi degli artt. 605 ss. c.p.c. (art. 56 L. 392/1978). Riportarla in termine_titolo.",
+            "L'esecuzione inizia con la notifica dell'avviso con cui l'ufficiale giudiziario comunica, almeno dieci giorni prima, "
+            "il giorno e l'ora in cui procederà (art. 608 co. 1 c.p.c.).",
+        ]
+    da_verificare.append(
+        "Il precetto diventa inefficace se entro novanta giorni dalla notificazione non è iniziata l'esecuzione (art. 481 c.p.c.)."
+    )
+    if totale > 0:
+        da_verificare.append("Intimare le somme solo se risultano da un titolo esecutivo: controllare che quello indicato le contenga.")
+
+    return {
+        "testo": testo,
+        "tipo_atto": "atto_di_precetto",
+        "tipo": tipo,
+        "importo_capitale": capitale,
+        "interessi": interessi,
+        "spese": spese,
+        "totale_intimato": totale,
+        "da_verificare_prima_della_notifica": da_verificare,
+        "riferimento_normativo": "Artt. 474, 480 e 605 c.p.c. — precetto per consegna o rilascio",
+    }
+
+
 @mcp.tool(tags={"giudiziario", "credito"})
 def atto_di_precetto(
     creditore: str,
@@ -1774,12 +1908,17 @@ def atto_di_precetto(
     importo_capitale: float,
     interessi: float = 0,
     spese: float = 0,
+    tipo: str = "pagamento",
+    beni: str = "",
+    termine_titolo: str = "",
 ) -> dict:
-    """Genera bozza di atto di precetto con avvertimento ex art. 480 c.p.c.
-    Vigenza: artt. 475, 479, 480 co. 1-3, 615 e 617 c.p.c. nel testo del D.Lgs. 149/2022 e del D.Lgs. 164/2024:
+    """Genera bozza di atto di precetto con avvertimento ex art. 480 c.p.c.: pagamento, consegna di beni o rilascio.
+    Per la consegna di beni mobili o il rilascio di un immobile (anche dopo uno sfratto) passare tipo='consegna' o
+    tipo='rilascio' (art. 605 c.p.c.). Il precetto per obblighi di fare o non fare non è generato.
+    Vigenza: artt. 474, 475, 479, 480 co. 1-3, 605, 608, 615 e 617 c.p.c. nel testo del D.Lgs. 149/2022 e del D.Lgs. 164/2024:
     termine non minore di dieci giorni, data di notificazione del titolo a pena di nullità, avvertimento sul
     sovraindebitamento con l'ausilio dell'OCC, indicazione del giudice competente per l'esecuzione. Verificata
-    al 2026-09-29.
+    al 2026-12-30.
     Precisione: INDICATIVO (bozza da completare; il totale intimato è la somma degli importi forniti)
 
     Args:
@@ -1787,18 +1926,29 @@ def atto_di_precetto(
         debitore: Nome o ragione sociale del debitore
         titolo_esecutivo: Descrizione del titolo esecutivo (es. "sentenza Tribunale di Milano
                           n. 1234/2024 del 15/01/2024, passata in giudicato")
-        importo_capitale: Importo del capitale in euro (€)
+        importo_capitale: Importo del capitale in euro (€); 0 se il titolo ordina solo la consegna o il rilascio
         interessi: Interessi maturati fino alla data del precetto in euro (€)
         spese: Spese legali e di procedimento in euro (€)
+        tipo: 'pagamento', 'consegna' (beni mobili) o 'rilascio' (immobili)
+        beni: Descrizione sommaria dei beni da consegnare o rilasciare (solo per consegna e rilascio)
+        termine_titolo: Termine per la consegna o il rilascio fissato dal titolo, se c'è (es. "30/04/2027")
     """
+    if tipo not in ("pagamento", "consegna", "rilascio"):
+        return {"errore": f"tipo non ammesso: {tipo!r}. Valori ammessi: pagamento, consegna, rilascio."}
+    if tipo == "pagamento" and (beni.strip() or termine_titolo.strip()):
+        return {"errore": "beni e termine_titolo valgono solo con tipo='consegna' o tipo='rilascio' (art. 605 c.p.c.)."}
     if min(importo_capitale, interessi, spese) < 0:
         return {"errore": "gli importi non possono essere negativi"}
     totale = round(importo_capitale + interessi + spese, 2)
+    if tipo != "pagamento":
+        return _precetto_consegna_rilascio(
+            creditore, debitore, titolo_esecutivo, importo_capitale, interessi, spese, tipo, beni.strip(), termine_titolo.strip()
+        )
     if totale <= 0:
         return {
-            "errore": "Questa bozza intima il pagamento di una somma: con importo zero il precetto sarebbe senza oggetto. "
-                      "Per la consegna di beni mobili o il rilascio di un immobile il precetto descrive sommariamente i beni "
-                      "e si riferisce al termine fissato dal titolo (art. 605 c.p.c.): questo tool non lo genera.",
+            "errore": "Con importo zero il precetto di pagamento sarebbe senza oggetto. Per la consegna di beni mobili usare "
+                      "tipo='consegna', per il rilascio di un immobile tipo='rilascio' (art. 605 c.p.c.). Il precetto per "
+                      "obblighi di fare o non fare (art. 612 c.p.c.) non è generato.",
         }
 
     testo = f"""ATTO DI PRECETTO
@@ -1816,40 +1966,25 @@ INTIMA
 
 a {debitore}, C.F. ___, residente/con sede in ___,
 
-di pagare, entro il termine di dieci giorni dalla notificazione del presente atto, la complessiva somma di Euro {numero_it(totale)}, così composta:
-
-— Capitale:                Euro {numero_it(importo_capitale):>12}
-— Interessi:               Euro {numero_it(interessi):>12}
-— Spese legali:            Euro {numero_it(spese):>12}
-— TOTALE:                  Euro {numero_it(totale):>12}
-
-oltre interessi dalla data odierna al saldo effettivo, oltre spese del presente atto di precetto e successive occorrende.
+{_precetto_somme(importo_capitale, interessi, spese)}
 
 AVVERTE
 
-il debitore che, in mancanza di pagamento nel termine suindicato, si procederà ad esecuzione forzata; che l'opposizione agli atti esecutivi per vizi del titolo o del precetto va proposta nel termine perentorio di venti giorni dalla notificazione, rispettivamente, del titolo o del precetto (art. 617 co. 1 c.p.c.), mentre l'opposizione all'esecuzione ex art. 615 c.p.c., nell'espropriazione, è inammissibile dopo che è stata disposta la vendita o l'assegnazione, salvi i fatti sopravvenuti e la causa non imputabile (art. 615 co. 2 c.p.c.); e che, ai sensi dell'art. 480 co. 2 c.p.c., può porre rimedio alla situazione di sovraindebitamento concludendo con i creditori un accordo di composizione della crisi o proponendo un piano del consumatore, con l'ausilio di un organismo di composizione della crisi o di un professionista nominato dal giudice (D.Lgs. 14/2019).
+il debitore che, in mancanza di pagamento nel termine suindicato, si procederà ad esecuzione forzata; che l'opposizione agli atti esecutivi per vizi del titolo o del precetto va proposta nel termine perentorio di venti giorni dalla notificazione, rispettivamente, del titolo o del precetto (art. 617 co. 1 c.p.c.), mentre l'opposizione all'esecuzione ex art. 615 c.p.c., nell'espropriazione, è inammissibile dopo che è stata disposta la vendita o l'assegnazione, salvi i fatti sopravvenuti e la causa non imputabile (art. 615 co. 2 c.p.c.); e che, {_PRECETTO_SOVRAINDEBITAMENTO}
 
-Giudice competente per l'esecuzione: ___________________ (art. 480 co. 3 c.p.c.).
-
-Il creditore dichiara la propria residenza o elegge domicilio in ___________________ / indica il proprio indirizzo PEC ___________________ (art. 480 co. 3 c.p.c., se il precetto è sottoscritto dalla parte).
-
-Con riserva di ogni ulteriore diritto e azione.
-
-[Luogo], [Data]
-
-Avv. _______________
-(per {creditore})"""
+{_precetto_chiusura(creditore)}"""
 
     return {
         "testo": testo,
         "tipo_atto": "atto_di_precetto",
+        "tipo": tipo,
         "importo_capitale": importo_capitale,
         "interessi": interessi,
         "spese": spese,
         "totale_intimato": totale,
         "da_verificare_prima_della_notifica": [
             "La bozza intima SOLO il pagamento: se il titolo ordina la consegna di beni mobili o il rilascio di un immobile "
-            "serve il precetto dell'art. 605 c.p.c., che questo tool non genera.",
+            "rifarla con tipo='consegna' o tipo='rilascio' (art. 605 c.p.c.).",
             "La data di notificazione del titolo va indicata A PENA DI NULLITÀ se il titolo è notificato separatamente dal "
             "precetto (art. 480 co. 2 c.p.c.): completare il campo lasciato in bianco. Se il titolo è notificato insieme al "
             "precetto, togliere la premessa sulla notificazione.",

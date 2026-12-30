@@ -169,8 +169,8 @@ def esporta_atto_docx(
     Il file viene salvato nella directory temporanea e il percorso restituito.
 
     Args:
-        testo: Testo dell'atto in formato Markdown (supporta: # titoli, **grassetto**, *corsivo*, - elenchi, paragrafi)
-        titolo: Titolo del documento (usato come nome file e intestazione)
+        testo: Testo dell'atto in formato Markdown (supporta: # titoli, **grassetto**, *corsivo*, - elenchi, 1. elenchi numerati, paragrafi)
+        titolo: Titolo del documento (usato come nome file e come intestazione di ogni pagina)
         autore: Nome dell'autore (opzionale, inserito nei metadati del documento)
     """
     try:
@@ -189,25 +189,40 @@ def esporta_atto_docx(
         name = re.sub(r"[^a-z0-9_\-]", "", name)
         return name[:50] or "atto"
 
-    def _add_formatted_paragraph(doc, text, style=None):
-        if style:
-            para = doc.add_paragraph(style=style)
-        else:
-            para = doc.add_paragraph()
+    # Longest marker first, so "***x***" is not read as "**" + "*x*" + "*". As in Markdown a marker touches
+    # its text: the asterisks of "5 * 3 * 2" stay where they are.
+    marcatori = re.compile(r"(\*{3}(?! )[^*]+(?<! )\*{3}|\*{2}(?! )[^*]+(?<! )\*{2}|\*(?! )[^*]+(?<! )\*)")
 
-        # Split on bold (**...**) and italic (*...*) markers
-        # Pattern: **bold**, *italic* (bold checked first to avoid conflict)
-        parts = re.split(r"(\*\*[^*]+\*\*|\*[^*]+\*)", text)
-        for part in parts:
-            if part.startswith("**") and part.endswith("**"):
-                run = para.add_run(part[2:-2])
+    def _add_runs(para, text):
+        for part in marcatori.split(text):
+            if not part:
+                continue
+            segni = 0
+            if marcatori.fullmatch(part):
+                segni = 3 if part.startswith("***") else 2 if part.startswith("**") else 1
+            run = para.add_run(part[segni:-segni] if segni else part)
+            if segni >= 2:
                 run.bold = True
-            elif part.startswith("*") and part.endswith("*"):
-                run = para.add_run(part[1:-1])
+            if segni in (1, 3):
                 run.italic = True
-            else:
-                para.add_run(part)
         return para
+
+    def _add_formatted_paragraph(doc, text, style=None):
+        return _add_runs(doc.add_paragraph(style=style), text)
+
+    def _new_numbered_list(doc, start):
+        """A fresh 'List Number' list that Word starts at `start`, the number the text typed."""
+        numbering = doc.part.numbering_part.numbering_definitions._numbering
+        style_num_id = doc.styles["List Number"].element.pPr.numPr.numId.val
+        num = numbering.add_num(numbering.num_having_numId(style_num_id).abstractNumId.val)
+        num.add_lvlOverride(ilvl=0).add_startOverride(start)
+        return num.numId
+
+    def _add_numbered_item(doc, text, num_id):
+        para = _add_formatted_paragraph(doc, text, style="List Number")
+        num_pr = para._p.get_or_add_pPr().get_or_add_numPr()
+        num_pr.get_or_add_ilvl().val = 0
+        num_pr.get_or_add_numId().val = num_id
 
     doc = Document()
 
@@ -217,21 +232,31 @@ def esporta_atto_docx(
     if autore:
         props.author = autore
 
+    # The title heads every page: it used to be only in the metadata.
+    if titolo.strip() and titolo != "Atto":
+        doc.sections[0].header.paragraphs[0].text = titolo
+
+    # Numbered items keep the number typed in the text: one that does not follow the previous
+    # (1, 2 ... 1, 2 ... 10) opens a new list from its own number.
+    list_num_id = None
+    next_number = None
+
     lines = testo.split("\n")
     for line in lines:
         stripped = line.rstrip()
 
-        if stripped.startswith("### "):
-            doc.add_heading(stripped[4:], level=3)
-        elif stripped.startswith("## "):
-            doc.add_heading(stripped[3:], level=2)
-        elif stripped.startswith("# "):
-            doc.add_heading(stripped[2:], level=1)
+        heading = re.match(r"^(#{1,3}) (.*)$", stripped)
+        numbered = re.match(r"^(\d+)\. (.*)$", stripped)
+        if heading:
+            _add_runs(doc.add_heading("", level=len(heading.group(1))), heading.group(2))
         elif re.match(r"^[-*] ", stripped):
             _add_formatted_paragraph(doc, stripped[2:], style="List Bullet")
-        elif re.match(r"^\d+\. ", stripped):
-            content = re.sub(r"^\d+\. ", "", stripped)
-            _add_formatted_paragraph(doc, content, style="List Number")
+        elif numbered:
+            typed = int(numbered.group(1))
+            if list_num_id is None or typed != next_number:
+                list_num_id = _new_numbered_list(doc, typed)
+            next_number = typed + 1
+            _add_numbered_item(doc, numbered.group(2), list_num_id)
         elif stripped.startswith("> "):
             para = _add_formatted_paragraph(doc, stripped[2:])
             for run in para.runs:

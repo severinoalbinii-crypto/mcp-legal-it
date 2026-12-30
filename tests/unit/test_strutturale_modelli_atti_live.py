@@ -231,7 +231,7 @@ def test_piano_atto_di_precetto_artt_479_481_e_avvertimento_art_480_co_2():
                   "termine non minore di dieci giorni")
 
     r = _genera("atto_di_precetto")
-    assert r["riferimenti_normativi"] == ["artt. 479-481 c.p.c."]
+    assert r["riferimenti_normativi"] == ["artt. 479-481 c.p.c.", "art. 605 c.p.c."]
     assert r["tool_diretto"] == "atto_di_precetto"
     assert not contiene(" ".join(r["avvertenze"]), "novanta giorni", "art. 481")
 
@@ -685,6 +685,12 @@ def _numeri_resi(doc) -> list[int]:
 
     stile = doc.styles["List Number"].element
     num_stile = stile.find(f".//{qn('w:numId')}").get(qn("w:val"))
+    # The number a list starts from, when it overrides the first level.
+    partenze = {
+        num.get(qn("w:numId")): int(start.get(qn("w:val")))
+        for num in doc.part.numbering_part.element.findall(qn("w:num"))
+        if (start := num.find(f".//{qn('w:startOverride')}")) is not None
+    }
     contatori: dict[str, int] = {}
     resi = []
     for p in doc.paragraphs:
@@ -693,7 +699,7 @@ def _numeri_resi(doc) -> list[int]:
         ppr = p._p.pPr
         own = ppr.find(f".//{qn('w:numId')}") if ppr is not None else None
         num_id = own.get(qn("w:val")) if own is not None else num_stile
-        contatori[num_id] = contatori.get(num_id, 0) + 1
+        contatori[num_id] = contatori.get(num_id, partenze.get(num_id, 1) - 1) + 1
         resi.append(contatori[num_id])
     return resi
 

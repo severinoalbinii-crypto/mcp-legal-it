@@ -1037,6 +1037,26 @@ class TestIndiceDocumenti:
         assert r["totale_documenti"] == 0
         assert r["totale_pagine"] == 0
 
+    @pytest.mark.parametrize("documento", [
+        {"numero": 1, "descrizione": "Contratto", "pagine": "abc"},
+        {"numero": 1, "descrizione": "Contratto", "pagine": -2},
+        {"numero": 1, "descrizione": "Contratto", "pagine": 2.5},
+        {"numero": 1, "descrizione": "Contratto", "pagine": [3]},
+        "Contratto",
+    ])
+    def test_dati_non_validi_errore_gestito(self, documento):
+        r = _call("indice_documenti", documenti=[documento])
+        assert "documento 1" in r["errore"]
+
+    def test_segnala_numeri_ripetuti_e_pagine_mancanti(self):
+        r = _call("indice_documenti", documenti=[
+            {"numero": 1, "descrizione": "A", "pagine": "2"}, {"numero": 1, "descrizione": "B"},
+            {"descrizione": None, "pagine": 3},
+        ])
+        assert r["totale_pagine"] == 5 and "Doc.   3" in r["testo"]
+        assert len(r["avvertenze"]) == 2
+        assert "più documenti: 1." in r["avvertenze"][0] and "Pagine non indicate" in r["avvertenze"][1]
+
     def test_tipo_atto(self):
         r = _call("indice_documenti", documenti=[])
         assert r["tipo_atto"] == "indice_documenti"
@@ -1229,6 +1249,48 @@ class TestAttoDiPrecetto:
         testo = " ".join(r["da_verificare_prima_della_notifica"])
         for norma in ("art. 605", "NULLITÀ", "art. 654", "art. 481"):
             assert norma in testo
+
+    @staticmethod
+    def _speciale(**kw):
+        return _call("atto_di_precetto", creditore="Alfa", debitore="Beta", titolo_esecutivo="ordinanza n. 1/2026",
+                     **{"importo_capitale": 0.0, **kw})
+
+    def test_rilascio(self):
+        r = self._speciale(tipo="rilascio", beni="appartamento in Roma, via X 1", termine_titolo="30/04/2027")
+        t = r["testo"]
+        assert "PRECETTO PER RILASCIO DI IMMOBILE" in t and "di rilasciare a Alfa" in t
+        # Art. 605: summary description of the goods, and the term set by the title; art. 480 co. 1: ten days at least.
+        assert "appartamento in Roma, via X 1" in t and "(30/04/2027)" in t and "decimo giorno" in t
+        assert "di pagare" not in t and r["totale_intimato"] == 0
+        # Art. 605 adds to the content of art. 480: the warnings stay.
+        for atteso in ("esecuzione forzata", "sovraindebitamento", "Giudice competente per l'esecuzione"):
+            assert atteso in t
+        verifiche = " ".join(r["da_verificare_prima_della_notifica"])
+        for norma in ("art. 474 co. 3", "art. 605 co. 2", "art. 56 L. 392/1978", "art. 608 co. 1", "art. 481"):
+            assert norma in verifiche
+
+    def test_consegna_senza_beni_lo_segnala(self):
+        r = self._speciale(tipo="consegna")
+        assert "CONSEGNA DI BENI MOBILI" in r["testo"] and "[DA COMPLETARE: descrizione sommaria" in r["testo"]
+        assert "entro il termine di dieci giorni" in r["testo"]
+        verifiche = " ".join(r["da_verificare_prima_della_notifica"])
+        assert "Manca la descrizione sommaria" in verifiche and "art. 608" not in verifiche
+
+    def test_rilascio_con_somme(self):
+        r = self._speciale(tipo="rilascio", beni="locale", importo_capitale=5000.0, spese=250.5)
+        assert "INTIMA ALTRESÌ" in r["testo"] and "Euro 5.250,50" in r["testo"]
+        assert r["totale_intimato"] == pytest.approx(5250.5)
+
+    @pytest.mark.parametrize("campi", [
+        {"tipo": "sfratto", "importo_capitale": 10.0},
+        {"importo_capitale": 10.0, "beni": "appartamento"},
+        {"importo_capitale": 10.0, "termine_titolo": "30/04/2027"},
+        {"tipo": "rilascio", "beni": "locale", "spese": -1.0},
+        {},
+    ])
+    def test_combinazioni_rifiutate(self, campi):
+        r = self._speciale(**campi)
+        assert "errore" in r and "testo" not in r
 
     @pytest.mark.parametrize("importi", [
         {"importo_capitale": 0.0},
@@ -1583,6 +1645,38 @@ class TestEsportaAttoDocx:
         md = "> Citazione normativa art. 2043 c.c."
         result = _call_modelli("esporta_atto_docx", testo=md, titolo="Blockquote Test")
         assert "docx" in result.lower()
+
+    @staticmethod
+    def _doc(testo, titolo="Prova"):
+        import os
+        from docx import Document
+        path = _call_modelli("esporta_atto_docx", testo=testo, titolo=titolo).split("File salvato: ")[1].split(" (")[0]
+        try:
+            return Document(path)
+        finally:
+            os.remove(path)
+
+    def test_liste_numerate_tengono_il_numero_scritto(self):
+        doc = self._doc("1. a\n2. b\n\nParagrafo\n\n1. c\n\n2. d\n10. e")
+        numbering = doc.part.numbering_part.numbering_definitions._numbering
+        voci = [p for p in doc.paragraphs if p.style.name == "List Number"]
+        ids = [p._p.pPr.numPr.numId.val for p in voci]
+        partenze = [numbering.num_having_numId(i).lvlOverride_lst[0].startOverride.val for i in dict.fromkeys(ids)]
+        assert [p.text for p in voci] == ["a", "b", "c", "d", "e"]
+        assert ids[0] == ids[1] != ids[2] == ids[3] != ids[4]
+        assert partenze == [1, 1, 10]
+
+    def test_marcatori(self):
+        doc = self._doc("## **Fatto** e *diritto*\nCon ***entrambi*** e resto\nTotale 5 * 3 * 2 e nota*")
+        assert [p.text for p in doc.paragraphs] == ["Fatto e diritto", "Con entrambi e resto", "Totale 5 * 3 * 2 e nota*"]
+        assert [(r.text, bool(r.bold), bool(r.italic)) for r in doc.paragraphs[1].runs] == [
+            ("Con ", False, False), ("entrambi", True, True), (" e resto", False, False)]
+        assert doc.paragraphs[0].style.name == "Heading 2"
+        assert not any(r.italic for r in doc.paragraphs[2].runs)
+
+    def test_titolo_in_testa_a_ogni_pagina(self):
+        assert self._doc("Corpo.", titolo="Parere").sections[0].header.paragraphs[0].text == "Parere"
+        assert self._doc("Corpo.", titolo="Atto").sections[0].header.paragraphs[0].text == ""
 
     def test_autore_nei_metadati(self):
         result = _call_modelli(

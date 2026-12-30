@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (precetto)
+- `atto_di_precetto`: nuovi tipi `consegna` (beni mobili) e `rilascio` (immobili, anche dopo lo sfratto) dell'art. 605 c.p.c., con `beni` e `termine_titolo`; le somme si aggiungono solo se il titolo le contiene. Il precetto di pagamento resta quello di prima. Gli obblighi di fare non sono coperti.
+
+### Fixed (esportazione Word e indice documenti)
+- `esporta_atto_docx`: gli elenchi numerati tengono il numero scritto nel testo (prima Word li continuava: 1, 2, 3, 4 al posto di 1, 2, 1, 2); grassetto e corsivo funzionano nei titoli e insieme, senza asterischi residui; gli asterischi isolati ("5 * 3 * 2") restano; il titolo è l'intestazione di ogni pagina.
+- `indice_documenti`: pagine non numeriche, negative o con decimali danno un errore chiaro, non un'interruzione. Segnalati i numeri ripetuti e le pagine mancanti.
+
 ### Fixed (importi negli atti e nei preventivi)
 - Gli importi scritti nei testi seguono l'uso italiano: "5.150,00" e non "5,150.00". Riguarda decreto ingiuntivo, precetto, sfratto, nota di precisazione del credito, preventivi, notule, lettera di adeguamento del canone, compensi, note di competenza e sanzioni privacy. Cambia solo la scrittura: i calcoli e i campi numerici restano uguali. Un test impedisce che il formato inglese ritorni.
 

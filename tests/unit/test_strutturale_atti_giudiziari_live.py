@@ -225,6 +225,9 @@ CASI: dict[str, list[dict]] = {
     "atto_di_precetto": [
         {**_PRECETTO, "importo_capitale": 10000, "interessi": 350.25, "spese": 1200},
         {**_PRECETTO, "importo_capitale": 2500, "interessi": 0, "spese": 0},
+        {**_PRECETTO, "importo_capitale": 0, "tipo": "rilascio", "beni": "appartamento in Milano, via Roma 1",
+         "termine_titolo": "30/04/2027"},
+        {**_PRECETTO, "importo_capitale": 1500, "tipo": "consegna", "beni": "n. 2 macchinari"},
     ],
     "decreto_ingiuntivo": [
         {**_DI, "importo": 10000},
@@ -376,7 +379,7 @@ def test_attestazione_copia_informatica_di_atto_analogico_art_196_novies():
 
 
 def test_precetto_totali():
-    a, b = (_genera("atto_di_precetto", c) for c in CASI["atto_di_precetto"])
+    a, b = (_genera("atto_di_precetto", c) for c in CASI["atto_di_precetto"][:2])
     assert a["totale_intimato"] == pytest.approx(11550.25, abs=0.01)
     assert b["totale_intimato"] == pytest.approx(2500.00, abs=0.01)
     assert "11,550.25" in a["testo"] or "11.550,25" in a["testo"]
@@ -389,11 +392,22 @@ def test_precetto_art_480_co1_e_opposizioni():
            "con l'avvertimento che, in mancanza, si procedera' a esecuzione forzata")
     _norma("art. 617 c.p.c.", "nel termine perentorio di venti giorni dalla notificazione del titolo esecutivo o del precetto")
     _norma("art. 475 c.p.c.", "in copia attestata conforme all'originale o in duplicato informatico")
-    for caso in CASI["atto_di_precetto"]:
+    for caso in CASI["atto_di_precetto"][:2]:  # payment: art. 615 co. 2 is about the expropriation
         testo = normalizza(_testo(_genera("atto_di_precetto", caso)))
         assert not contiene(testo, "entro il termine di dieci giorni", "si procederà ad esecuzione forzata",
                             "venti giorni", "art. 617 co. 1 c.p.c.", "art. 615 co. 2 c.p.c.")
         assert "forma esecutiva" not in testo and "formula esecutiva" not in testo  # art. 475 riformato
+
+
+def test_precetto_consegna_e_rilascio():
+    _norma("art. 605 c.p.c.", "la descrizione sommaria dei beni stessi", "l'intimazione va fatta con riferimento a tale termine")
+    _norma("art. 474 c.p.c.", "non puo' aver luogo che in virtu' dei titoli esecutivi di cui ai numeri 1) e 3)")
+    _norma("art. 608 c.p.c.", "almeno dieci giorni prima")
+    _norma("art. 56 L. 392/1978", "trascorsa inutilmente la data fissata")
+    rilascio, consegna = (_genera("atto_di_precetto", c) for c in CASI["atto_di_precetto"][2:])
+    assert "appartamento in Milano, via Roma 1" in rilascio["testo"] and "30/04/2027" in rilascio["testo"]
+    assert "di pagare" not in rilascio["testo"]
+    assert "n. 2 macchinari" in consegna["testo"] and "1.500,00" in consegna["testo"]
 
 
 def test_precetto_art_480_co2_data_notifica_titolo_e_avvertimento_sovraindebitamento():
