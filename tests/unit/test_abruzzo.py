@@ -4,11 +4,16 @@ The markup is reduced from pages read on 29/12/2026: the search page, the curren
 bulletin page (Ordinario n. 50/2023) and the two historical formats.
 """
 
+import asyncio
+from datetime import date
+from io import BytesIO
 import json
+import os
 from unittest.mock import AsyncMock, patch
 
 import httpx
 import pytest
+from pypdf import PdfWriter
 
 from src.tools import abruzzo
 from src.tools.abruzzo import (
@@ -60,6 +65,13 @@ BULLETIN_2005 = """<html><body><main><h1>Ordinario n. 65/2005</h1>
 <h4>PARTE I - LEGGE REGIONALE 16/12/2005 n° 38)</h4><p>Modifiche alla L.R. 33/2005</p>
 <h2>PARTE I - LEGGE REGIONALE 16/12/2005 n° 38)</h2>
 <h4>PARTE I - LEGGE REGIONALE 16/12/2005 n° 38)</h4></main></body></html>"""
+
+
+@pytest.fixture(autouse=True)
+def _empty_caches():
+    """What a test read must not answer for the next one."""
+    for cache in (abruzzo._TEXTS, abruzzo._YEARS, abruzzo._ACTS, abruzzo._READING):
+        cache.clear()
 
 
 def _fn(tool):
@@ -310,8 +322,255 @@ async def test_pdf_must_be_a_pdf():
     assert out["esito"] == "lettura_non_riuscita"
 
 
+def _law_card(number: int, date: str, subject: str, *, text: bool = True) -> str:
+    year = date[-4:]
+    base = FILES.replace("2023-12-20", f"{year}-{number:02d}")
+    files = f'<a href="{base}promulgazione.pdf">Scarica il documento</a>' if text else ""
+    extra = f'<a href="{base}testo.pdf"><span>Articolato</span></a>' if text else ""
+    return (f'<div class="card"><h4>Legge regionale {date} n. {number}</h4>'
+            f'<p class="card-text">{subject}</p><p>{files}</p><ul><li>{extra}</li></ul></div>')
+
+
+LAWS = {
+    1: "Art. 1\n(Contributi)\n1. Resta fermo quanto previsto dall'articolo 77 della l.r. 58/2023.",
+    # An omnibus law: nothing in its title, whole articles of the amended law quoted.
+    2: """Art. 1
+(Modifiche alla l.r. 10/2011)
+1. All'articolo 77 della l.r. 10/2011 le parole "a" sono soppresse.
+Art. 2
+(Modifiche alla l.r. 58/2023)
+1. Alla legge regionale 20 dicembre 2023, n. 58 (Nuova legge urbanistica) sono apportate
+le seguenti modifiche:
+a) l'articolo 14 è sostituito dal seguente:
+"Art. 14
+(Titolo citato)
+1. Testo.";
+b) all'articolo 77, dopo il comma 5 è aggiunto il seguente: "5-bis. Testo nuovo.".
+Art. 3
+(Entrata in vigore)
+1. La presente legge entra in vigore domani.""",
+    # It corrects law 2 by its minutes: law 2 had no number yet.
+    3: """Art. 1
+(Modifiche alla l.r. approvata con verbale del Consiglio regionale 24/1 dell'11 giugno 2026)
+1. All'articolo 2 della legge regionale approvata con verbale del Consiglio regionale
+24/1 dell'11 giugno 2026 le parole "Testo nuovo" sono sostituite dalle seguenti: "Altro testo".
+Art. 2
+(Oneri)
+1. Dall'applicazione degli articoli 1 e 2 non derivano oneri.""",
+    4: "Art. 1\n(Varie)\n1. All'articolo 77 della l.r. 58/1989 la parola \"a\" è soppressa.",
+}
+
+
+def _burat(laws: str):
+    """A BURAT whose 2026 bulletin holds `laws`; the earlier years are empty."""
+    def search(request):
+        since = request.url.params.get("min", "")
+        listed = "legge regionale 2026 n." in request.url.params["cerca_testo"] and since.startswith("2026")
+        return _search_page(_card("/node/900", "Ordinario n. 1/2026", ""), 1) if listed else _search_page("", 0)
+
+    return _Site({"/cerca": search, "/node/900": f"<html><body><main>{laws}</main></body></html>"})
+
+
+async def _pdf(url: str):
+    number = int(url.split("/")[-2].split("-")[1])
+    if url.endswith("promulgazione.pdf"):
+        minutes = {2: "24/1 del 11.6.2026"}.get(number, f"99/{number} del 1.2.2026")
+        return f"VISTO il verbale del Consiglio Regionale n. {minutes} IL PRESIDENTE", False
+    return LAWS[number], False
+
+
+@pytest.fixture
+def amended(monkeypatch):
+    """Laws 1-4/2026 on the BURAT."""
+    monkeypatch.setattr(abruzzo, "today", lambda: date(2026, 12, 30))
+    monkeypatch.setattr(abruzzo, "_pdf_text", _pdf)
+    return "".join(_law_card(n, f"{n} luglio 2026", "Disposizioni varie") for n in LAWS)
+
+
 @pytest.mark.asyncio
-async def test_amendments_separate_laws_from_other_acts_and_never_claim_vigency():
+async def test_amendments_are_read_in_the_text_of_later_laws(amended):
+    with _burat(amended).active():
+        out = await _call(verifica_modifiche_legge_abruzzo, 58, 2023)
+    assert [x["legge"] for x in out["leggi_che_la_modificano"]] == ["2/2026"]
+    # The article quoted inside the amendment does not split the amending article.
+    assert [p["articolo"] for p in out["leggi_che_la_modificano"][0]["passi"]] == ["2"]
+    assert [x["legge"] for x in out["leggi_che_la_citano_soltanto"]] == ["1/2026"]
+    assert out["ricerca_completa"] is True and out["riprendi_da"] is None
+    assert out["leggi_lette"] == ["1/2026", "2/2026", "3/2026", "4/2026"]
+
+
+@pytest.mark.asyncio
+async def test_amendments_of_one_article_and_of_the_law_that_amended_it(amended):
+    with _burat(amended).active():
+        out = await _call(verifica_modifiche_legge_abruzzo, 58, 2023, articolo="77")
+        other = await _call(verifica_modifiche_legge_abruzzo, 58, 2023, articolo="7")
+    passage = out["leggi_che_la_modificano"][0]["passi"][0]["brani_sull_articolo_richiesto"]
+    assert len(passage) == 1 and "5-bis. Testo nuovo" in passage[0]
+    assert [x["legge"] for x in out["modifiche_indirette"]] == ["3/2026"]
+    step = out["modifiche_indirette"][0]["passi"][0]
+    assert step["tramite"] == "art. 2 L.R. 2/2026" and "[n. 2/2026]" in step["brani"][0]
+    assert other["leggi_che_la_modificano"] == [] and other["modifiche_indirette"] == []
+    assert [x["legge"] for x in other["leggi_che_modificano_altri_articoli"]] == ["2/2026"]
+
+
+@pytest.mark.asyncio
+async def test_the_check_resumes_where_it_stopped_with_what_it_had_found(amended, monkeypatch):
+    monkeypatch.setattr(abruzzo, "TIME_BUDGET", -1)
+    monkeypatch.setattr(abruzzo, "_PARALLEL", 2)
+    with _burat(amended).active():
+        # Out of time before 2024: the list of a year is never skipped.
+        begun = await _call(verifica_modifiche_legge_abruzzo, 58, 2023, articolo="77")
+        first = await _call(verifica_modifiche_legge_abruzzo, 58, 2023, articolo="77", riprendi_da="2026/1")
+        last = await _call(verifica_modifiche_legge_abruzzo, 58, 2023, articolo="77",
+                           riprendi_da=first["riprendi_da"])
+    assert begun["riprendi_da"] == "2024/1"
+    assert first["riprendi_da"] == "2026/3|2/2026:2" and first["ricerca_completa"] is False
+    assert "NON FINITA" in first["avvertenza"]
+    assert [x["legge"] for x in last["modifiche_indirette"]] == ["3/2026"]
+    assert last["ricerca_completa"] is True
+
+
+@pytest.mark.asyncio
+async def test_a_law_not_read_is_named_and_the_check_is_never_complete(amended, monkeypatch):
+    async def broken(url):
+        if "2026-04" in url:
+            raise ValueError("PDF illeggibile")
+        return await _pdf(url)
+
+    monkeypatch.setattr(abruzzo, "_pdf_text", broken)
+    with _burat(amended.replace("luglio 2026 n. 1<", "luglio 2026 n. 6<")).active():
+        out = await _call(verifica_modifiche_legge_abruzzo, 58, 2023)
+        later = await _call(verifica_modifiche_legge_abruzzo, 58, 2023, riprendi_da="2026/7+")
+    assert [(x["legge"], x["motivo"]) for x in out["leggi_non_lette"]] == [("4/2026", "PDF illeggibile")]
+    assert out["numeri_non_trovati"] == ["1/2026", "5/2026"] and out["ricerca_completa"] is False
+    # The gap of an earlier step is not forgotten by the last one.
+    assert later["ricerca_completa"] is False and "tappe precedenti" in later["avvertenza"]
+
+
+@pytest.mark.asyncio
+async def test_minutes_that_match_no_law_are_reported(amended, monkeypatch):
+    async def other(url):
+        text, cut = await _pdf(url)
+        return text.replace("24/1 del 11.6.2026", "24/2 del 11.6.2026"), cut
+
+    monkeypatch.setattr(abruzzo, "_pdf_text", other)
+    with _burat(amended).active():
+        out = await _call(verifica_modifiche_legge_abruzzo, 58, 2023, articolo="77")
+    assert [x["legge"] for x in out["richiami_a_leggi_non_identificate"]] == ["3/2026"]
+    assert out["modifiche_indirette"] == [] and out["ricerca_completa"] is False
+
+
+@pytest.mark.asyncio
+async def test_a_slow_reading_is_left_to_the_next_call(amended, monkeypatch):
+    release = asyncio.Event()
+    started: list[str] = []
+
+    async def slow(url):
+        started.append(url)
+        if "2026-02" in url:
+            await release.wait()
+        return await _pdf(url)
+
+    monkeypatch.setattr(abruzzo, "_pdf_text", slow)
+    monkeypatch.setattr(abruzzo, "HARD_LIMIT", 0)
+    with _burat(amended).active():
+        first = await _call(verifica_modifiche_legge_abruzzo, 58, 2023)
+        release.set()
+        second = await _call(verifica_modifiche_legge_abruzzo, 58, 2023, riprendi_da=first["riprendi_da"])
+    assert first["riprendi_da"] == "2026/2" and first["leggi_lette"] == ["1/2026"]
+    assert [x["legge"] for x in second["leggi_che_la_modificano"]] == ["2/2026"]
+    assert len([u for u in started if u.endswith("2026-02/testo.pdf")]) == 1
+
+
+@pytest.mark.asyncio
+async def test_laws_before_the_readable_bulletins_are_never_declared_complete(amended):
+    with _burat(amended).active():
+        out = await _call(verifica_modifiche_legge_abruzzo, 10, 2011)
+    assert [x["legge"] for x in out["leggi_che_la_modificano"]] == ["2/2026"]
+    assert out["periodo_solo_titoli"] == "2011-2022" and out["ricerca_completa"] is False
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kwargs", [
+    {"numero": 0, "anno": 2023}, {"numero": 58, "anno": 2023, "articolo": "settantasette"},
+    {"numero": 58, "anno": 2023, "riprendi_da": "2026"}, {"numero": 58, "anno": 2023, "riprendi_da": "2023/1"},
+    {"numero": 58, "anno": 2023, "riprendi_da": "2027/1"},
+])
+async def test_amendments_invalid_input_makes_no_request(kwargs, amended):
+    site = _burat(amended)
+    with site.active():
+        out = await _call(verifica_modifiche_legge_abruzzo, **kwargs)
+    assert out["esito"] == "input_non_valido" and site.requests == []
+
+
+@pytest.mark.asyncio
+async def test_amendments_source_failure_is_an_error(amended):
+    with _Site({"/cerca": httpx.Response(503)}).active(), patch("src.lib._http.asyncio.sleep", new=AsyncMock()):
+        out = await _call(verifica_modifiche_legge_abruzzo, 58, 2023)
+        resumed = await _call(verifica_modifiche_legge_abruzzo, 58, 2023, riprendi_da="2026/1")
+    assert out["esito"] == resumed["esito"] == "fonte_non_disponibile"
+
+
+def test_citations_of_another_act_with_the_same_number():
+    cites = lambda text: len(abruzzo._citations(text, 58, 2023))  # noqa: E731
+    assert cites("modifiche alle leggi regionali 15/1989, 58/2023") == 1
+    assert cites("legge regionale 20 dicembre 2023, n. 58") == 1
+    assert cites("alla l.r. 10/2011 e al decreto legislativo 58/2023") == 0
+    assert cites("alla l.r. 158/2023 e alla l.r. 58/2013") == 0
+
+
+def test_a_law_named_in_the_title_of_another_is_not_changed():
+    text = ("Art. 10 (Modifiche alla l.r. 22/2025) 1. Alla legge regionale 1 agosto 2025, n. 22 "
+            "(Disposizioni di modifica delle leggi regionali 24/2005 e 58/2023) la parola è soppressa.")
+    assert not abruzzo._declares_change(text, abruzzo._citations(text, 58, 2023))
+    assert abruzzo._declares_change(text, abruzzo._citations(text, 22, 2025))
+
+
+def _pdf_bytes(pages: int, filler: int = 0) -> bytes:
+    writer = PdfWriter()
+    for _ in range(pages):
+        writer.add_blank_page(width=200, height=200)
+    if filler:
+        writer.add_attachment("allegato.bin", os.urandom(filler))
+    out = BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("ranges", [True, False])
+async def test_pdf_is_read_whole_or_by_parts(ranges, monkeypatch):
+    content = _pdf_bytes(3, 900_000)
+    monkeypatch.setattr(abruzzo, "_FIRST_PART", 100_000)
+
+    def serve(request):
+        if not ranges:
+            return httpx.Response(200, content=content)
+        start, end = map(int, request.headers["range"].removeprefix("bytes=").split("-"))
+        part = content[start:end + 1]
+        return httpx.Response(206, content=part, headers={
+            "content-range": f"bytes {start}-{start + len(part) - 1}/{len(content)}"})
+
+    site = _Site({FILES + "a.pdf": serve})
+    with site.active():
+        whole = await abruzzo._pdf_text(HOST + FILES + "a.pdf")
+        monkeypatch.setattr(abruzzo, "MAX_PDF_BYTES", 500_000)
+        monkeypatch.setattr(abruzzo, "MAX_LARGE_PAGES", 2)
+        monkeypatch.setattr(abruzzo, "_BLOCK", 50_000)
+        if not ranges:
+            with pytest.raises(ValueError, match="15 MB"):
+                await abruzzo._pdf_text(HOST + FILES + "a.pdf")
+            return
+        site.requests.clear()
+        large = await abruzzo._pdf_text(HOST + FILES + "a.pdf")
+    assert whole == ("", False) and large == ("", True)
+    asked = sum(int(b) - int(a) + 1 for a, b in (
+        r.headers["range"].removeprefix("bytes=").split("-") for r in site.requests))
+    assert asked < len(content)
+
+
+@pytest.mark.asyncio
+async def test_amendments_separate_laws_from_other_acts_and_never_claim_vigency(amended):
     amending = BULLETIN.replace("20 Dicembre 2023 n. 58", "3 luglio 2026 n. 13").replace(
         "Nuova legge urbanistica sul governo del territorio", "Modifiche alla L.R. 58/2023")
     site = _Site({"/cerca": _search_page(CURRENT, 1), "/node/708": amending})
@@ -320,5 +579,5 @@ async def test_amendments_separate_laws_from_other_acts_and_never_claim_vigency(
         empty = await _call(verifica_modifiche_legge_abruzzo, 7, 2023)
     assert [a["titolo"] for a in out["leggi_che_la_citano"]] == ["Legge regionale 3 luglio 2026 n. 13"]
     assert "Deliberazione n. 752 del 13.11.2023" in [a["titolo"] for a in out["altri_atti_che_la_citano"]]
-    assert empty["esito"] == "ricerca_indicativa" and empty["leggi_che_la_citano"] == []
-    assert "NON" in empty["avvertenza"]
+    assert empty["esito"] == "nessuna_modifica_individuata_nei_testi_letti" and empty["leggi_che_la_citano"] == []
+    assert "Non è un testo coordinato" in empty["avvertenza"]

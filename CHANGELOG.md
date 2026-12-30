@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (modifiche alle leggi regionali Abruzzo)
+- `verifica_modifiche_legge_abruzzo` guardava solo i titoli: per la L.R. 58/2023 rispondeva che nessuna legge la citava, con `ricerca_completa: true`. Ora **legge il testo di tutte le leggi regionali successive** (dal 2023) e riporta articolo e passo di ogni modifica, distinta dalla semplice citazione. **Le verifiche fatte prima vanno ripetute.**
+- Nuovo parametro `articolo`: solo le modifiche a quell'articolo.
+- `modifiche_indirette`: leggi che correggono una precedente legge di modifica, anche quando la citano prima che avesse un numero ("approvata con verbale n. 24/1 dell'11 giugno 2025"); l'abbinamento è letto nell'atto di promulgazione.
+- Lavora a tappe con `riprendi_da`. `ricerca_completa` è vera solo all'ultima tappa e se nessuna legge è rimasta fuori; le leggi non lette, i numeri mancanti e i richiami non identificati sono elencati. Per gli anni prima del 2023 restano i soli titoli e la ricerca non è mai dichiarata completa.
+- I PDF oltre 15 MB (bilanci e rendiconti) si leggono a parti: solo le prime pagine, senza scaricare gli allegati. Vale anche per `leggi_legge_regione_abruzzo`.
+
 ### Security (dipendenze)
 - `pypdf` passa a `>=7.2,<8`: la 6.x è esposta a CVE-2026-150312 (un PDF costruito apposta può esaurire la memoria) e il vincolo precedente impediva di installare la correzione.
 - I controlli periodici su dipendenze e freschezza dei dati puntano a `main`: indicavano un ramo `develop` che in questo repository non esiste. Se le segnalazioni sono disattivate, l'esito resta nell'esecuzione.

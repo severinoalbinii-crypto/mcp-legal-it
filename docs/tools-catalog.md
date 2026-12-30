@@ -648,7 +648,7 @@ descrizione di ogni tool.
 |------|-------|-------------|
 | `cerca_leggi_regione_abruzzo` | `cerca_leggi_regione_abruzzo(query: str = '', anno: int = 0, numero: int = 0, max_risultati: int = 10)` | Cerca leggi regionali dell'Abruzzo nel BURAT ufficiale per estremi o parole. |
 | `leggi_legge_regione_abruzzo` | `leggi_legge_regione_abruzzo(numero: int, anno: int, articolo: str = '', url_documento: str = '', da_carattere: int = 1)` | Legge il testo pubblicato sul BURAT di una legge regionale dell'Abruzzo. |
-| `verifica_modifiche_legge_abruzzo` | `verifica_modifiche_legge_abruzzo(numero: int, anno: int)` | Cerca nel BURAT gli atti che citano nel titolo una legge regionale dell'Abruzzo. |
+| `verifica_modifiche_legge_abruzzo` | `verifica_modifiche_legge_abruzzo(numero: int, anno: int, articolo: str = '', riprendi_da: str = '')` | Cerca quali leggi regionali successive modificano una legge dell'Abruzzo. |
 
 ---
 

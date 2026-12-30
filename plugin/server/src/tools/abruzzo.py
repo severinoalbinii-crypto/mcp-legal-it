@@ -20,9 +20,11 @@ Struttura del sito, rilevata il 29/12/2026:
 from __future__ import annotations
 
 import asyncio
-from io import BytesIO
+from collections import OrderedDict
+from io import BufferedReader, BytesIO, RawIOBase
 import json
 import re
+import time
 from urllib.parse import urlencode, urljoin, urlparse
 
 import httpx
@@ -37,10 +39,37 @@ BASE = "https://bura.regione.abruzzo.it"
 SEARCH_PATH = "/cerca"
 MAX_PDF_BYTES = 15 * 1024 * 1024
 MAX_PAGES = 150
+#: Budget laws are published with their annexes, up to 180 MB: only the parts
+#: that hold the first pages are requested, never the whole file.
+MAX_LARGE_PAGES = 60
+_FIRST_PART = 2 * 1024 * 1024
+_BLOCK = 512 * 1024
+_MAX_BLOCKS = 24
+_MAX_PARTIAL_BYTES = 40 * 1024 * 1024
 MAX_TEXT_CHUNK = 18000
 MAX_BULLETINS = 10
 MAX_SEARCH_PAGES = 2
 _PARALLEL = 3
+#: From this year on the bulletins are pages whose PDFs may be read.
+FIRST_READABLE_YEAR = 2023
+#: Seconds after which the amendment check stops and returns a cursor: the
+#: clients give up on a call after about a minute.
+TIME_BUDGET = 30
+#: A law still being read after this long is left to the next call.
+HARD_LIMIT = 45
+MAX_YEAR_PAGES = 12
+_LIST_TTL = 3600
+_MAX_CACHED_TEXTS = 200
+#: Published PDFs never change, the list of the current year does.
+_TEXTS: OrderedDict[str, tuple[str, bool]] = OrderedDict()
+#: Readings a call left unfinished: the next one waits for them.
+_READING: dict[str, asyncio.Task] = {}
+_YEARS: dict[int, tuple[float, dict]] = {}
+_ACTS: OrderedDict[str, tuple[float, list[dict]]] = OrderedDict()
+_HTTP = {"follow_redirects": False, "headers": {
+    "User-Agent": "mcp-legal-it (consultazione BURAT)",
+    "Accept-Language": "it-IT,it;q=0.9",
+}}
 LAW_HEAD = re.compile(r"\blegge\s+regionale\b", re.I)
 LAW_NUMBER = re.compile(r"\bn\s*[.°]?\s*(\d+)\b", re.I)
 _ERRATA = re.compile(r"\berrata\s+corrige\b", re.I)
@@ -243,12 +272,12 @@ def _article(text: str, articolo: str) -> tuple[str, int]:
     return text[heads[first].start():end].strip(), len(hits)
 
 
-async def _get(client: httpx.AsyncClient, url: str) -> httpx.Response:
+async def _get(client: httpx.AsyncClient, url: str, **kwargs) -> httpx.Response:
     if _safe_url(url, allow_search=True) is None:
         raise ValueError("URL non autorizzato")
     try:
         response = await retry_request(
-            client, "GET", url, dataset="bura_abruzzo", max_retries=1
+            client, "GET", url, dataset="bura_abruzzo", max_retries=1, **kwargs
         )
     except httpx.HTTPStatusError as exc:
         if exc.response.is_redirect:
@@ -262,6 +291,18 @@ async def _get_html(client: httpx.AsyncClient, url: str) -> str:
     if "html" not in page.headers.get("content-type", "").lower():
         raise ValueError("Risposta non HTML dal BURAT")
     return page.text
+
+
+async def _bulletin_acts(client: httpx.AsyncClient, url: str) -> list[dict]:
+    """The acts of a bulletin page, kept for an hour."""
+    cached = _ACTS.get(url)
+    if cached and time.monotonic() - cached[0] < _LIST_TTL:
+        return cached[1]
+    acts = _act_entries(await _get_html(client, url), url)
+    _ACTS[url] = (time.monotonic(), acts)
+    while len(_ACTS) > _MAX_CACHED_TEXTS:
+        _ACTS.popitem(last=False)
+    return acts
 
 
 async def _lookup(
@@ -279,15 +320,12 @@ async def _lookup(
     complete = True
     gate = asyncio.Semaphore(_PARALLEL)
 
-    async with httpx.AsyncClient(timeout=22, follow_redirects=False, headers={
-        "User-Agent": "mcp-legal-it (consultazione BURAT)",
-        "Accept-Language": "it-IT,it;q=0.9",
-    }) as client:
+    async with httpx.AsyncClient(timeout=22, **_HTTP) as client:
 
         async def acts_of(url: str) -> list[dict]:
             async with gate:
                 try:
-                    return _act_entries(await _get_html(client, url), url)
+                    return await _bulletin_acts(client, url)
                 except (httpx.HTTPError, ValueError) as exc:
                     errors.append(f"{url}: {type(exc).__name__}")
                     return []
@@ -436,21 +474,94 @@ async def cerca_leggi_regione_abruzzo(
     )
 
 
+class _RemotePdf(RawIOBase):
+    """A large PDF read by parts, from the thread that extracts its text."""
+
+    def __init__(self, url: str, size: int, client: httpx.AsyncClient, loop: asyncio.AbstractEventLoop):
+        self._url, self._size, self._client, self._loop = url, size, client, loop
+        self._position = 0
+        self._fetched = 0
+        self._blocks: OrderedDict[int, bytes] = OrderedDict()
+
+    def readable(self) -> bool:
+        return True
+
+    def seekable(self) -> bool:
+        return True
+
+    def tell(self) -> int:
+        return self._position
+
+    def seek(self, offset: int, whence: int = 0) -> int:
+        base = {0: 0, 1: self._position, 2: self._size}[whence]
+        self._position = max(0, base + offset)
+        return self._position
+
+    def _block(self, index: int) -> bytes:
+        if index in self._blocks:
+            self._blocks.move_to_end(index)
+            return self._blocks[index]
+        if self._fetched > _MAX_PARTIAL_BYTES:
+            raise ValueError("PDF troppo grande da leggere anche per parti")
+        start = index * _BLOCK
+        end = min(start + _BLOCK, self._size) - 1
+        data = asyncio.run_coroutine_threadsafe(
+            _get_part(self._client, self._url, start, end), self._loop
+        ).result(timeout=90)[0]
+        if len(data) != end - start + 1:
+            raise ValueError("Il BURAT non ha restituito la parte di PDF richiesta")
+        self._fetched += len(data)
+        self._blocks[index] = data
+        while len(self._blocks) > _MAX_BLOCKS:
+            self._blocks.popitem(last=False)
+        return data
+
+    def readinto(self, buffer) -> int:
+        if self._position >= self._size:
+            return 0
+        index, offset = divmod(self._position, _BLOCK)
+        data = self._block(index)[offset:offset + len(buffer)]
+        buffer[:len(data)] = data
+        self._position += len(data)
+        return len(data)
+
+
+async def _get_part(client: httpx.AsyncClient, url: str, start: int, end: int) -> tuple[bytes, int]:
+    """Bytes start-end of a file and its full size (a server may send it whole)."""
+    response = await _get(client, url, headers={"Range": f"bytes={start}-{end}"})
+    if response.status_code != 206:
+        return response.content, len(response.content)
+    size = re.fullmatch(r"bytes \d+-\d+/(\d+)", response.headers.get("content-range", "").strip())
+    if not size:
+        raise ValueError("Risposta parziale del BURAT non riconosciuta")
+    return response.content, int(size.group(1))
+
+
 async def _pdf_text(url: str) -> tuple[str, bool]:
+    """The text of a PDF and whether some pages were left out."""
     async with httpx.AsyncClient(timeout=35, follow_redirects=False) as client:
-        response = await _get(client, url)
-    content = response.content
-    if len(content) > MAX_PDF_BYTES:
-        raise ValueError("PDF oltre il limite di 15 MB")
-    if not content.startswith(b"%PDF-"):
-        raise ValueError("Il documento restituito non è un PDF valido")
+        content, size = await _get_part(client, url, 0, _FIRST_PART - 1)
+        if not content.startswith(b"%PDF-"):
+            raise ValueError("Il documento restituito non è un PDF valido")
+        if len(content) < size <= MAX_PDF_BYTES:
+            content += (await _get_part(client, url, len(content), size - 1))[0]
+        if len(content) > MAX_PDF_BYTES:
+            raise ValueError("PDF oltre il limite di 15 MB")
+        if size <= MAX_PDF_BYTES:
+            if len(content) != size:
+                raise ValueError("PDF ricevuto incompleto dal BURAT")
+            stream, limit = BytesIO(content), MAX_PAGES
+        else:
+            remote = _RemotePdf(url, size, client, asyncio.get_running_loop())
+            stream, limit = BufferedReader(remote, buffer_size=64 * 1024), MAX_LARGE_PAGES
 
-    def extract() -> tuple[str, bool]:
-        reader = PdfReader(BytesIO(content))
-        parts = [(page.extract_text() or "") for page in reader.pages[:MAX_PAGES]]
-        return "\n\n".join(parts).strip(), len(reader.pages) > MAX_PAGES
+        def extract() -> tuple[str, bool]:
+            reader = PdfReader(stream)
+            total = len(reader.pages)
+            parts = [(reader.pages[i].extract_text() or "") for i in range(min(limit, total))]
+            return "\n\n".join(parts).strip(), total > limit
 
-    return await asyncio.to_thread(extract)
+        return await asyncio.to_thread(extract)
 
 
 @mcp.tool(tags={"normativa"})
@@ -553,49 +664,569 @@ async def leggi_legge_regione_abruzzo(
     )
 
 
-@mcp.tool(tags={"normativa"})
-async def verifica_modifiche_legge_abruzzo(numero: int, anno: int) -> str:
-    """Cerca nel BURAT gli atti che citano nel titolo una legge regionale dell'Abruzzo.
+_SUFFIX = r"(?:\s*-?\s*(?:bis|ter|quater|quinquies|sexies|septies|octies|novies|decies)\b)?"
+_REGIONAL = r"legg[ei]\s+regional[ei]|\bll?\s*\.?\s*rr?\b\.?"
+#: The kind of act a number belongs to is the last one named before it.
+_ACT_KIND = re.compile(
+    rf"(?P<reg>{_REGIONAL})|decret|\bd\.?\s*(?:l|p|m|g)\b|\blegg[ei]\b|\bl\.\s|regolament|deliber|\bdgr\b",
+    re.I,
+)
+_CHANGES = re.compile(
+    r"sostituit|soppress|abrogat|aggiunt|inserit|modificat|prorogat|apportat[ae]\s+le\s+seguenti", re.I
+)
+_CHANGE_TITLE = re.compile(r"modific|integrazion|abrogazion|prorog|sostituzion|interpretazion", re.I)
 
-    Distingue le leggi successive dagli altri atti (delibere, avvisi). Ricerca
-    indicativa: le modifiche contenute negli articoli di altre leggi non compaiono
-    nei titoli (es. le leggi omnibus). Un esito vuoto NON significa assenza di modifiche, abrogazioni o
-    sentenze costituzionali.
+
+async def _laws_of_year(client: httpx.AsyncClient, year: int) -> dict:
+    """Every law of a year, by number, with what the BURAT did not let us list."""
+    cached = _YEARS.get(year)
+    if cached and time.monotonic() - cached[0] < _LIST_TTL:
+        return cached[1]
+    bulletins: dict[str, dict] = {}
+    complete = False
+    for pagina in range(MAX_YEAR_PAGES):
+        html = await _get_html(client, _search_url(
+            f"legge regionale {year} n.", f"{year}-01-01", f"{year + 1}-03-31", pagina))
+        total = _total(html)
+        if total is None:
+            raise ValueError("Pagina dei risultati BURAT non riconosciuta")
+        before = len(bulletins)
+        bulletins.update((link["url"], link) for link in _bulletin_links(html))
+        if len(bulletins) >= total:
+            complete = True
+            break
+        if len(bulletins) == before:
+            break
+    errors: list[str] = []
+    gate = asyncio.Semaphore(_PARALLEL)
+
+    async def acts_of(url: str) -> list[dict]:
+        async with gate:
+            try:
+                return await _bulletin_acts(client, url)
+            except (httpx.HTTPError, ValueError) as exc:
+                errors.append(f"{url}: {type(exc).__name__}")
+                return []
+
+    laws: dict[int, dict] = {}
+    for group in await asyncio.gather(*(acts_of(url) for url in bulletins)):
+        for act in group:
+            if not _is_law(act):
+                continue
+            number = int(LAW_NUMBER.search(act["titolo"]).group(1))
+            if _match_law(act["titolo"], number, year) and (
+                number not in laws or not laws[number]["url_documento"]
+            ):
+                laws[number] = act
+    result = {
+        "leggi": dict(sorted(laws.items())),
+        # The laws of a year are numbered without gaps: a gap is one not found.
+        "mancanti": [n for n in range(1, max(laws, default=0) + 1) if n not in laws],
+        "completo": complete and not errors,
+        "errori": errors,
+    }
+    if result["completo"]:
+        _YEARS[year] = (time.monotonic(), result)
+    return result
+
+
+async def _law_text(url: str) -> tuple[str, bool]:
+    if not url:
+        raise ValueError("nessun PDF leggibile nella pagina del bollettino")
+    if url in _TEXTS:
+        _TEXTS.move_to_end(url)
+        return _TEXTS[url]
+    task = _READING.get(url)
+    if task is None or task.get_loop() is not asyncio.get_running_loop():
+        task = _READING[url] = asyncio.create_task(_pdf_text(url))
+    try:
+        result = await asyncio.shield(task)
+    finally:
+        if task.done():
+            _READING.pop(url, None)
+    _TEXTS[url] = result
+    while len(_TEXTS) > _MAX_CACHED_TEXTS:
+        _TEXTS.popitem(last=False)
+    return result
+
+
+async def _law_texts(urls: list[str], seconds: float) -> list:
+    """The text, the exception, or None when the time ran out, for each PDF."""
+    tasks = [asyncio.create_task(_law_text(url)) for url in urls]
+    await asyncio.wait(tasks, timeout=max(1.0, seconds))
+    out: list = []
+    for task in tasks:
+        if not task.done():
+            task.cancel()
+            out.append(None)
+        else:
+            out.append(task.exception() or task.result())
+    return out
+
+
+_MONTHS = ("gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto",
+           "settembre", "ottobre", "novembre", "dicembre")
+#: A law amended before its promulgation has no number yet: it is named by the
+#: Council minutes, "legge regionale approvata con verbale n. 24/1 dell'11 giugno 2025".
+_MINUTES = re.compile(
+    r"\b(?:legge\s+regionale|l\.\s*r\.)\s+(approvata\s+con\s+(?:verbale|deliberazione)[^.;()\"]{0,45}?"
+    r"(?:\bn\.\s*)?(\d{1,3}\s*/\s*\d{1,2})\s+del(?:l['’])?\s*(\d{1,2}[./]\d{1,2}[./]\d{4}|\d{1,2}°?\s+[a-z]+\s+\d{4}))",
+    re.I,
+)
+_PROMULGATED = re.compile(
+    r"\bverbale\s+del\s+Consiglio\s+Regionale\s+n\.\s*(\d{1,3}\s*/\s*\d{1,2})\s+del(?:l['’])?\s*"
+    r"(\d{1,2}[./]\d{1,2}[./]\d{4}|\d{1,2}°?\s+[a-z]+\s+\d{4})", re.I,
+)
+
+
+def _minutes_key(number: str, date: str) -> tuple | None:
+    """("24/1", "11 giugno 2025") and ("24/1", "11.6.2025") are the same minutes."""
+    parts = re.split(r"[./\s]+", date.lower().replace("°", ""))
+    if len(parts) != 3:
+        return None
+    month = _MONTHS.index(parts[1]) + 1 if parts[1] in _MONTHS else parts[1]
+    try:
+        return tuple(int(x) for x in number.split("/")), (int(parts[2]), int(month), int(parts[0]))
+    except ValueError:
+        return None
+
+
+async def _name_unnumbered(
+    client: httpx.AsyncClient, text: str, numero: int, anno: int,
+) -> tuple[str, list[str]]:
+    """The text with "[n. 19/2025]" beside the laws cited by their minutes.
+
+    The act of promulgation states the minutes of the law it promulgates: the
+    match is read there. Those not found are returned apart, never guessed.
+    """
+    text = _clean_lines(text)
+    wanted: dict[tuple, str] = {}
+    for match in _MINUTES.finditer(text):
+        key = _minutes_key(match.group(2), match.group(3))
+        if key:
+            wanted.setdefault(key, match.group(1))
+    names: dict[tuple, str] = {}
+    unknown: list[str] = []
+    for key, words in wanted.items():
+        (a, b), (approved, _, _) = key
+        pool = []
+        for year in range(anno, max(approved, FIRST_READABLE_YEAR) - 1, -1):
+            laws = (await _laws_of_year(client, year))["leggi"]
+            pool += [(n, year, laws[n]) for n in sorted(laws, reverse=True)
+                     if laws[n]["url_documento"] and (year < anno or n < numero)]
+        # The file of the text is often named after the minutes: "v024-01-signed.pdf".
+        hint = re.compile(rf"(?<!\d)0*{a}[-_]0*{b}(?!\d)")
+        hinted = [c for c in pool if any(hint.search(f["url"].rsplit("/", 1)[-1]) for f in c[2]["allegati"])]
+        for n, year, act in (hinted + [c for c in pool if c not in hinted][:4])[:7]:
+            try:
+                promulgation, _ = await _law_text(act["url_documento"])
+            except Exception:  # one unreadable act: the others may still match
+                continue
+            stated = _PROMULGATED.search(_clean(promulgation))
+            if stated and _minutes_key(stated.group(1), stated.group(2)) == key:
+                names[key] = f"{n}/{year}"
+                break
+        else:
+            unknown.append(words)
+    if names:
+        def mark(match: re.Match) -> str:
+            name = names.get(_minutes_key(match.group(2), match.group(3)))
+            return match.group(0).replace(match.group(1), f"[n. {name}] {match.group(1)}") if name else match.group(0)
+
+        text = _MINUTES.sub(mark, text)
+    return text, unknown
+
+
+def _clean_lines(text: str) -> str:
+    """Join the lines of a citation, leaving the headings of the articles alone."""
+    return _MINUTES.sub(lambda m: _clean(m.group(0)), text)
+
+
+def _own_articles(text: str) -> list[tuple[str, str]]:
+    """The law split into its own articles.
+
+    An amending law quotes whole articles of the amended one ("Art. 14-bis"):
+    only headings that go on from the previous number open a new article, so a
+    doubtful heading leaves a longer passage and never hides one.
+    """
+    cuts: list[tuple[int, int]] = []
+    last = 0
+    for head in _ARTICLE.finditer(text):
+        if head.group(1).isdigit() and last < int(head.group(1)) <= last + 2:
+            last = int(head.group(1))
+            cuts.append((last, head.start()))
+    if not cuts:
+        return [("", _clean(text))]
+    parts = [("", _clean(text[:cuts[0][1]]))]
+    for i, (number, start) in enumerate(cuts):
+        end = cuts[i + 1][1] if i + 1 < len(cuts) else len(text)
+        parts.append((str(number), _clean(text[start:end])))
+    return parts
+
+
+def _citations(text: str, numero: int, anno: int) -> list[re.Match]:
+    """Where a text names the L.R. numero/anno, and not another act so numbered."""
+    pattern = re.compile(
+        rf"(?<![\d/])0*{numero}\s*/\s*(?:{anno}|{anno % 100:02d})\b(?!/)"
+        rf"|\b{anno}\s*,?\s*n\s*[.°]?\s*0*{numero}\b(?!\s*/)"
+        rf"|\bn\s*[.°]?\s*0*{numero}\s+del\s+[\w./ ]{{0,24}}?\b{anno}\b",
+        re.I,
+    )
+    found = []
+    for match in pattern.finditer(text):
+        kinds = list(_ACT_KIND.finditer(text[max(0, match.start() - 200):match.start()]))
+        if kinds and kinds[-1].group("reg"):
+            found.append(match)
+    return found
+
+
+def _sentence(text: str) -> str:
+    """Up to the end of the sentence; "n. 10" and "art. 5" do not end it."""
+    return re.split(r"[;:]|(?<!\bn)(?<!\bnn)(?<!\bart)(?<!\bartt)\.\s+[A-Z0-9]", text, maxsplit=1)[0]
+
+
+def _in_other_title(text: str, position: int) -> bool:
+    """Whether a citation is inside the title of another act: "n. 22 (Modifiche alla l.r. ..."."""
+    depth = 0
+    for i in range(position - 1, max(-1, position - 1500), -1):
+        if text[i] == ")":
+            depth += 1
+        elif text[i] == "(":
+            if depth:
+                depth -= 1
+            elif re.search(r"(?:\bn\s*[.°]?\s*\d+|\d+\s*/\s*\d{2,4})\s*$", text[max(0, i - 25):i], re.I):
+                return True
+    return False
+
+
+def _declares_change(passage: str, cites: list[re.Match]) -> bool:
+    """Whether the article says it changes the law, rather than merely citing it."""
+    cites = [m for m in cites if not _in_other_title(passage, m.start())]
+    if not cites:
+        return False
+    first_paragraph = re.search(r"\)?\s1\.\s", passage[:900])
+    end = first_paragraph.start() + 1 if first_paragraph else 300
+    if _CHANGE_TITLE.search(passage[:end]) and any(m.start() < end for m in cites):
+        return True
+    for match in cites:
+        before = passage[max(0, match.start() - 200):match.start()]
+        # Up to the words "legge regionale": the dots of "l.r." and "art." are
+        # not ends of sentence.
+        before = re.sub(r"\bartt?\.", "art", before[:list(_ACT_KIND.finditer(before))[-1].start()], flags=re.I)
+        # "Alla/All'articolo 5 della l.r. ... sono apportate / e' sostituito":
+        # the change follows the citation, before the sentence ends.
+        opening = re.search(r"(?:\ball[aeo'’]|\bagli\b|\bal\b|\bdel\b|\bdell[aeo'’]|\bdopo\b|\bnell[aeo'’])[^.;:]*$", before, re.I)
+        sentence = _sentence(passage[match.end():match.end() + 600])
+        if opening and _CHANGES.search(sentence):
+            return True
+        if re.search(r"(?:abrogat[aoie]|modificat[aoie])\b(?!\s+(?:dal|da)\b)(?!\s+dall)[^.;]*$", before, re.I):
+            return True
+    return False
+
+
+def _article_mentions(passage: str, articolo: str, numero: int, anno: int, changed: bool = False) -> list[str]:
+    """The points of a passage that speak of an article, without those of other acts.
+
+    With `changed`, only where the same sentence changes that article.
+    """
+    base = re.match(r"\s*(\d+)\s*[-/ ]?\s*([a-z]*)\s*$", articolo, re.I)
+    if not base:
+        return []
+    number, suffix = base.group(1), base.group(2)
+    tail = rf"\s*-?\s*{suffix}\b" if suffix else (
+        r"(?!\d)(?!\s*-?\s*(?:bis|ter|quater|quinquies|sexies|septies|octies|novies|decies)\b)"
+    )
+    wanted = re.compile(
+        rf"\bart(?:icol[oi]|t?\.)\s*(?:\d+{_SUFFIX}\s*(?:,|ed?)\s*)*{number}{tail}", re.I
+    )
+    points: list[str] = []
+    end = 0
+    for match in wanted.finditer(passage):
+        after = passage[match.end():match.end() + 90]
+        owner = re.match(r"[^;:.]{0,30}?\b(?:della\s|dello\s|del\s|dell['’])\s*(.{0,60})", after, re.I)
+        if owner:
+            kind = _ACT_KIND.match(owner.group(1))
+            if kind and (not kind.group("reg") or not _citations("l.r. " + owner.group(1), numero, anno)):
+                continue
+        if changed:
+            sentence = _sentence(passage[match.end():match.end() + 600])
+            source = re.search(r"\b(?:modificat|introdott|inserit|sostituit)[aoie]\s+dall['’]\s*$",
+                               passage[max(0, match.start() - 40):match.start()], re.I)
+            if source or not _CHANGES.search(sentence):
+                continue
+        if match.start() < end:
+            continue
+        end = match.start() + 1200
+        text = passage[max(0, match.start() - 60):end]
+        points.append(("…" if match.start() > 60 else "") + text + ("…" if end < len(passage) else ""))
+    return points
+
+
+def _amendments(
+    text: str, numero: int, anno: int, articolo: str = "", via: tuple[tuple[int, int, str], ...] = (),
+) -> dict:
+    """The articles of a later law that change, or just cite, the L.R. numero/anno.
+
+    `via` are the provisions (number, year, article) already found to change it:
+    a law that corrects one of them changes the L.R. indirectly.
+    """
+    changes, indirect, quotes = [], [], []
+    for number, passage in _own_articles(text):
+        if not number and len(passage) < 1500 and not _CHANGES.search(passage):
+            continue
+        label = number or "titolo o testo non diviso in articoli"
+        cites = _citations(passage, numero, anno)
+        direct = bool(cites) and _declares_change(passage, cites)
+        points = _article_mentions(passage, articolo, numero, anno) if cites and articolo else []
+        if cites:
+            item: dict = {"articolo": label}
+            if articolo:
+                item["brani_sull_articolo_richiesto"] = points[:6]
+            if not points:
+                start = max(0, cites[0].start() - 200)
+                item["brano"] = passage[start:start + 500]
+            (changes if direct else quotes).append(item)
+        if direct and (points or not articolo):
+            continue
+        for n, y, article in via:
+            again = _citations(passage, n, y)
+            if not again or not _declares_change(passage, again):
+                continue
+            places = _article_mentions(passage, article, n, y, changed=True) if article else [passage[:500]]
+            if places:
+                indirect.append({
+                    "articolo": label, "tramite": f"art. {article} L.R. {n}/{y}" if article else f"L.R. {n}/{y}",
+                    "brani": places[:3],
+                })
+    return {"modifiche": changes, "indirette": indirect, "citazioni": quotes}
+
+
+_CURSOR = re.compile(r"(\d{4})/(\d{1,3})(\+?)(?:\|((?:\d{1,3}/\d{4}:\d*)(?:,\d{1,3}/\d{4}:\d*)*))?")
+_MAX_VIA = 80
+
+
+@mcp.tool(tags={"normativa"})
+async def verifica_modifiche_legge_abruzzo(
+    numero: int, anno: int, articolo: str = "", riprendi_da: str = "",
+) -> str:
+    """Cerca quali leggi regionali successive modificano una legge dell'Abruzzo.
+
+    Legge il testo delle leggi pubblicate sul BURAT dal 2023 in poi, comprese le
+    leggi omnibus che non indicano la modifica nel titolo e quelle che correggono
+    una precedente legge di modifica. Lavora a tappe: finché la risposta contiene
+    `riprendi_da`, RIPETERE la chiamata con quel valore, copiato per intero, e
+    riunire i risultati. Per gli anni precedenti al 2023 esamina i soli titoli. Non produce il testo coordinato. Un esito vuoto NON
+    significa assenza di modifiche, abrogazioni o sentenze costituzionali.
 
     Args:
         numero: Numero della legge (es. 58)
         anno: Anno della legge (es. 2023)
+        articolo: Solo le modifiche a questo articolo (es. "77" o "12 bis"); vuoto = tutta la legge
+        riprendi_da: Valore restituito dalla chiamata precedente, copiato per intero; vuoto = dall'inizio
     """
+    oggi = today()
     if not (numero > 0 and 1970 <= anno <= 2100):
         return _output(esito="input_non_valido", errore="Estremi non validi")
-    dal, al = f"{anno}-01-01", today().isoformat()
-    queries = [
-        f"modific legge regionale {anno}, n. {numero}",
-        f"modific l.r. {numero}/{anno}",
-        f"legge regionale {anno}, n. {numero}",
-        f"l.r. {numero}/{anno}",
-    ]
-    try:
-        hits = await _lookup(queries, dal=dal, al=al, max_bulletins=2 * MAX_BULLETINS)
-    except (httpx.HTTPError, ValueError) as exc:
-        return _output(esito="fonte_non_disponibile", errore=str(exc) or type(exc).__name__)
-    citing = [
-        act for act in hits["atti"]
-        if _cites_law(f'{act["titolo"]} {act["descrizione"]}', numero, anno)
-        and not (_is_law(act) and _match_law(act["titolo"], numero, anno))
-    ]
-    return _output(
-        esito="ricerca_indicativa",
-        riferimento=f"L.R. Abruzzo {numero}/{anno}",
-        ricerca=_search_url(queries[2], dal, al),
-        leggi_che_la_citano=[_present(act) for act in citing if _is_law(act)],
-        altri_atti_che_la_citano=[
+    if articolo and not re.fullmatch(rf"\s*\d+{_SUFFIX}\s*", articolo, re.I):
+        return _output(esito="input_non_valido", errore="Articolo non valido")
+    first_year, first_number = max(anno, FIRST_READABLE_YEAR), 1
+    if anno >= FIRST_READABLE_YEAR:
+        first_number = numero + 1
+    gaps_before = False
+    via: list[tuple[int, int, str]] = []
+    if riprendi_da:
+        cursor = _CURSOR.fullmatch(riprendi_da.strip())
+        if not cursor or not (first_year, first_number) <= (int(cursor[1]), int(cursor[2])) or int(cursor[1]) > oggi.year:
+            return _output(esito="input_non_valido", errore="riprendi_da non valido: usare il valore restituito dalla chiamata precedente")
+        year, start = int(cursor[1]), int(cursor[2])
+        gaps_before = bool(cursor[3])
+        for entry in (cursor[4] or "").split(",")[:_MAX_VIA]:
+            if entry:
+                law, article = entry.split(":")
+                via.append((*map(int, law.split("/")), article))
+    else:
+        year, start = first_year, first_number
+
+    opened = year
+    began = time.monotonic()
+    deadline = began + TIME_BUDGET
+    errors: list[str] = []
+    others: list[dict] = []
+    title_laws: list[dict] = []
+    titles_complete = True
+    titles = None
+    dal, al = f"{anno}-01-01", oggi.isoformat()
+    if not riprendi_da:
+        queries = [
+            f"modific legge regionale {anno}, n. {numero}",
+            f"modific l.r. {numero}/{anno}",
+            f"legge regionale {anno}, n. {numero}",
+            f"l.r. {numero}/{anno}",
+            # "Modifiche alle leggi regionali 15/1989, ..., 58/2023"
+            f"{numero}/{anno}",
+        ]
+        try:
+            titles = await _lookup(queries, dal=dal, al=al, max_bulletins=2 * MAX_BULLETINS)
+        except (httpx.HTTPError, ValueError) as exc:
+            return _output(esito="fonte_non_disponibile", errore=str(exc) or type(exc).__name__)
+        citing = [
+            act for act in titles["atti"]
+            if _cites_law(f'{act["titolo"]} {act["descrizione"]}', numero, anno)
+            and not (_is_law(act) and _match_law(act["titolo"], numero, anno))
+        ]
+        title_laws = [act for act in citing if _is_law(act)]
+        others = [
             {k: act[k] for k in ("titolo", "descrizione", "url_bollettino")}
             for act in citing if not _is_law(act)
-        ][:20],
-        bollettini_da_esaminare=hits["bollettini"],
-        bollettini_esaminati=hits["bollettini_esaminati"],
-        ricerca_completa=hits["ricerca_completa"],
-        errori_dettaglio=hits["errori_dettaglio"],
-        avvertenza="NON è una verifica esaustiva della vigenza: sono esaminati i titoli, non gli articoli delle leggi successive (es. la L.R. 13/2026 modifica la L.R. 58/2023 all'art. 32 senza indicarla nel titolo). Confrontare testi pubblicati sul BURAT e banca dati dei testi vigenti del Consiglio regionale.",
+        ]
+        errors.extend(titles["errori_dettaglio"])
+        titles_complete = titles["ricerca_completa"]
+
+    known_before = len(via)
+    changed: list[dict] = []
+    indirect: list[dict] = []
+    cited: list[dict] = []
+    partial: list[dict] = []
+    unnumbered: list[dict] = []
+    unread: list[dict] = []
+    read: list[str] = []
+    missing: list[str] = []
+    listing_complete = True
+    cursor_out = ""
+    async with httpx.AsyncClient(timeout=22, **_HTTP) as client:
+        while year <= oggi.year and not cursor_out:
+            if year > opened and time.monotonic() > deadline:
+                cursor_out = f"{year}/{start}"
+                break
+            try:
+                listing = await _laws_of_year(client, year)
+            except (httpx.HTTPError, ValueError) as exc:
+                if not read and not titles:
+                    return _output(esito="fonte_non_disponibile", errore=str(exc) or type(exc).__name__)
+                errors.append(f"elenco {year}: {str(exc) or type(exc).__name__}")
+                cursor_out = f"{year}/{start}"
+                break
+            errors.extend(listing["errori"])
+            listing_complete = listing_complete and listing["completo"]
+            missing.extend(f"{n}/{year}" for n in listing["mancanti"] if n >= start)
+            todo = [(n, act) for n, act in listing["leggi"].items() if n >= start]
+            for i in range(0, len(todo), _PARALLEL):
+                if (read or unread) and time.monotonic() > deadline:
+                    cursor_out = f"{year}/{todo[i][0]}"
+                    break
+                batch = todo[i:i + _PARALLEL]
+                texts = await _law_texts(
+                    [_law_text_url(act) if act["url_documento"] else "" for _, act in batch],
+                    began + HARD_LIMIT - time.monotonic(),
+                )
+                for (n, act), outcome in zip(batch, texts):
+                    if outcome is None:
+                        cursor_out = f"{year}/{n}"
+                        break
+                    label = {"legge": f"{n}/{year}", "titolo": act["titolo"], "oggetto": act["descrizione"][:300],
+                             "url_testo": _law_text_url(act) or act["url_bollettino"]}
+                    if isinstance(outcome, BaseException) or not outcome[0]:
+                        reason = "PDF senza testo" if not isinstance(outcome, BaseException) else (
+                            str(outcome) or type(outcome).__name__)
+                        unread.append({**label, "motivo": reason[:200]})
+                        continue
+                    text, truncated = outcome
+                    read.append(f"{n}/{year}")
+                    if _MINUTES.search(text):
+                        try:
+                            text, unknown = await asyncio.wait_for(
+                                _name_unnumbered(client, text, n, year),
+                                max(5.0, began + HARD_LIMIT - time.monotonic()),
+                            )
+                        except asyncio.TimeoutError:
+                            # What was read stays in memory for the next call.
+                            read.pop()
+                            cursor_out = f"{year}/{n}"
+                            break
+                        except (httpx.HTTPError, ValueError) as exc:
+                            unknown = [str(exc) or type(exc).__name__]
+                        unnumbered.extend({"legge": f"{n}/{year}", "richiamo": words} for words in unknown)
+                    if truncated:
+                        # Past the closing article only the annexes are left.
+                        whole = re.search(r"\bart(?:icolo)?\.?\s*\d+\s*\(\s*entrata in vigore", _clean(text), re.I)
+                        (partial if whole else unread).append({
+                            "legge": label["legge"], "titolo": act["titolo"], "url_testo": label["url_testo"],
+                            "motivo": "letti gli articoli, non tutti gli allegati" if whole
+                            else "lette solo le prime pagine",
+                        })
+                    result = _amendments(text, numero, anno, articolo, tuple(via))
+                    if result["modifiche"]:
+                        changed.append({**label, "passi": result["modifiche"]})
+                    if result["indirette"]:
+                        indirect.append({**label, "passi": result["indirette"]})
+                    for step in result["modifiche"] + result["indirette"]:
+                        if articolo and "tramite" not in step and not step.get("brani_sull_articolo_richiesto"):
+                            continue
+                        entry = (n, year, step["articolo"] if step["articolo"].isdigit() else "")
+                        if entry not in via and len(via) < _MAX_VIA:
+                            via.append(entry)
+                    if result["citazioni"]:
+                        cited.append({**label, "passi": result["citazioni"][:5]})
+                if cursor_out:
+                    break
+            if not cursor_out:
+                year, start = year + 1, 1
+
+    if articolo:
+        on_article = [law for law in changed if any(p.get("brani_sull_articolo_richiesto") for p in law["passi"])]
+        elsewhere = [law for law in changed if law not in on_article]
+        on_article = [
+            {**law, "passi": [p for p in law["passi"] if p.get("brani_sull_articolo_richiesto")]} for law in on_article
+        ]
+        # A bare citation may still speak of the article: show those too.
+        cited = [
+            {**law, "passi": [p for p in law["passi"] if p.get("brani_sull_articolo_richiesto")]} for law in cited
+            if any(p.get("brani_sull_articolo_richiesto") for p in law["passi"])
+        ]
+        changed = on_article
+    else:
+        elsewhere = []
+    finished = not cursor_out
+    gaps = gaps_before or bool(unread or missing or errors or unnumbered) or not listing_complete
+    if cursor_out:
+        cursor_out += "+" if gaps else ""
+        if via:
+            cursor_out += "|" + ",".join(f"{n}/{y}:{article}" for n, y, article in via)
+    return _output(
+        esito=(
+            "modifiche_individuate" if changed or indirect
+            else "nessuna_ulteriore_modifica_in_questa_tappa" if known_before
+            else "nessuna_modifica_individuata_nei_testi_letti" if finished
+            else "nessuna_modifica_individuata_finora"
+        ),
+        riferimento=f"L.R. Abruzzo {numero}/{anno}" + (f", art. {articolo.strip()}" if articolo else ""),
+        ricerca_completa=finished and not gaps and anno >= FIRST_READABLE_YEAR,
+        riprendi_da=cursor_out or None,
+        leggi_che_la_modificano=changed,
+        modifiche_indirette=indirect,
+        leggi_che_modificano_altri_articoli=[
+            {k: law[k] for k in ("legge", "titolo", "oggetto", "url_testo")} for law in elsewhere
+        ],
+        leggi_che_la_citano_soltanto=cited,
+        leggi_che_la_citano=[_present(act) for act in title_laws],
+        altri_atti_che_la_citano=others[:20],
+        leggi_lette=read,
+        leggi_non_lette=unread,
+        leggi_lette_senza_allegati=partial,
+        numeri_non_trovati=missing,
+        richiami_a_leggi_non_identificate=unnumbered,
+        periodo_solo_titoli=f"{anno}-{FIRST_READABLE_YEAR - 1}" if anno < FIRST_READABLE_YEAR else None,
+        ricerca=_search_url(f"{numero}/{anno}", dal, al),
+        bollettini_da_esaminare=titles["bollettini"] if titles else [],
+        bollettini_esaminati=titles["bollettini_esaminati"] if titles else 0,
+        ricerca_titoli_completa=titles_complete if not riprendi_da else None,
+        errori_dettaglio=errors,
+        avvertenza=(
+            "VERIFICA NON FINITA: ripetere la chiamata con riprendi_da, copiato per intero. " if cursor_out else ""
+        ) + (
+            "Nelle tappe precedenti alcune leggi non sono state lette: vedere leggi_non_lette, numeri_non_trovati e richiami_a_leggi_non_identificate. "
+            if gaps_before else ""
+        ) + "Esito ricavato dai testi pubblicati, da controllare sugli articoli indicati: la distinzione tra modifica e "
+        "citazione è automatica. Non è un testo coordinato e non comprende sentenze costituzionali, leggi statali "
+        "sopravvenute, né la data di entrata in vigore delle singole modifiche.",
     )
