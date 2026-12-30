@@ -25,10 +25,16 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Server pubblicato: accessi conservati in un Redis esterno (MCP_OAUTH_STORAGE_URL).
+remote = [
+    "py-key-value-aio[redis]>=0.3",
+]
 dev = [
     "pytest>=7.0",
     "pytest-asyncio>=0.21",
     "playwright>=1.40",
+    "py-key-value-aio[redis]>=0.3",
+    "fakeredis>=2.26",
 ]
 
 [project.scripts]

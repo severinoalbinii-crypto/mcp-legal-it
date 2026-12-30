@@ -22,3 +22,7 @@ services:
         sync: false
       - key: MCP_ALLOWED_GITHUB_USERS
         sync: false
+      # Facoltativa: Redis esterno per gli accessi, che il disco del piano
+      # gratuito perde a ogni riavvio (docs/deployment.md, sezione 5).
+      - key: MCP_OAUTH_STORAGE_URL
+        sync: false

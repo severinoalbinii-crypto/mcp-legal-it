@@ -13,7 +13,10 @@ def clean_environment(monkeypatch):
     """The outcome depends on these names only: none may leak in from the host."""
     from src import remote_auth
 
-    for name in (*remote_auth._REQUIRED, *remote_auth._HOSTED_MARKERS, remote_auth._LOCAL_SWITCH):
+    for name in (
+        *remote_auth._REQUIRED, *remote_auth._HOSTED_MARKERS,
+        remote_auth._LOCAL_SWITCH, remote_auth._STORAGE_URL,
+    ):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -211,3 +214,177 @@ def test_live_provider_integration_smoke(oauth_env):
     for middleware in middlewares:
         mcp.add_middleware(middleware)
     assert mcp is not None
+
+
+# --- MCP_OAUTH_STORAGE_URL: logins kept across restarts -----------------------
+
+def _login_and_call(monkeypatch, steps):
+    """Run `steps(new_process)`; each new_process() is a freshly started server.
+
+    Only GitHub is simulated (code exchange and account lookup). Registration,
+    consent, callback, token issue and token check are FastMCP's real ones.
+    """
+    import base64
+    import hashlib
+    import re
+    from contextlib import asynccontextmanager
+    from urllib.parse import parse_qs, urlsplit
+
+    import httpx
+    from authlib.integrations.httpx_client import AsyncOAuth2Client
+    from fastmcp import FastMCP
+    from fastmcp.server.auth import AccessToken
+    from fastmcp.server.auth.providers.github import GitHubTokenVerifier
+
+    async def fetch_token(self, **_):
+        return {"access_token": "gho_token-riservato", "token_type": "bearer", "scope": "user"}
+
+    async def verify(self, token):
+        if token != "gho_token-riservato":
+            return None
+        return AccessToken(token=token, client_id="1", scopes=["user"], claims={"login": "utente-di-prova"})
+
+    monkeypatch.setattr(AsyncOAuth2Client, "fetch_token", fetch_token)
+    monkeypatch.setattr(GitHubTokenVerifier, "verify_token", verify)
+    base = "https://mcp.example.invalid"
+
+    class Process:
+        def __init__(self, client):
+            self.client = client
+
+        async def login(self):
+            redirect = "http://localhost:9999/callback"
+            client = (await self.client.post("/register", json={
+                "redirect_uris": [redirect], "token_endpoint_auth_method": "none",
+                "grant_types": ["authorization_code", "refresh_token"], "response_types": ["code"],
+            })).json()
+            verifier = "v" * 64
+            digest = hashlib.sha256(verifier.encode()).digest()
+            page = await self.client.get("/authorize", params={
+                "response_type": "code", "client_id": client["client_id"], "redirect_uri": redirect,
+                "code_challenge": base64.urlsafe_b64encode(digest).decode().rstrip("="),
+                "code_challenge_method": "S256", "state": "s", "resource": f"{base}/mcp",
+            }, follow_redirects=True)
+            form = dict(re.findall(r'name="(txn_id|csrf_token)" value="([^"]+)"', page.text))
+            to_github = await self.client.post("/consent", data={**form, "action": "approve"})
+            state = parse_qs(urlsplit(to_github.headers["location"]).query)["state"][0]
+            back = await self.client.get("/auth/callback", params={"code": "c", "state": state})
+            code = parse_qs(urlsplit(back.headers["location"]).query)["code"][0]
+            answer = await self.client.post("/token", data={
+                "grant_type": "authorization_code", "code": code, "redirect_uri": redirect,
+                "client_id": client["client_id"], "code_verifier": verifier,
+            })
+            assert answer.status_code == 200, answer.text
+            return answer.json()["access_token"]
+
+        async def status(self, token):
+            return (await self.client.post(
+                "/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
+                headers={
+                    "Accept": "application/json, text/event-stream", "Authorization": f"Bearer {token}",
+                },
+            ))
+
+    @asynccontextmanager
+    async def new_process():
+        provider, middlewares = configure_remote_auth()
+        server = FastMCP("restart", auth=provider)
+        for middleware in middlewares:
+            server.add_middleware(middleware)
+        app = server.http_app(path="/mcp", stateless_http=True, json_response=True)
+        async with app.router.lifespan_context(app), httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url=base
+        ) as client:
+            yield Process(client)
+
+    asyncio.run(steps(new_process))
+
+
+@pytest.fixture
+def redis_server(monkeypatch):
+    """An in-memory Redis that outlives the processes using it."""
+    import fakeredis
+    import redis.asyncio
+
+    server = fakeredis.FakeServer()
+
+    def from_url(url, **options):
+        return fakeredis.FakeAsyncRedis(server=server, decode_responses=options["decode_responses"])
+
+    monkeypatch.setattr(redis.asyncio.Redis, "from_url", from_url)
+    monkeypatch.setenv("MCP_OAUTH_STORAGE_URL", "rediss://default:pw@redis.example.invalid:6379")
+    return server
+
+
+def _wipe_disk(monkeypatch, tmp_path, name):
+    import fastmcp
+
+    monkeypatch.setattr(fastmcp.settings, "home", tmp_path / name)
+
+
+def test_login_survives_a_restart_with_external_storage(oauth_env, monkeypatch, tmp_path, redis_server):
+    import fakeredis
+
+    async def steps(new_process):
+        _wipe_disk(monkeypatch, tmp_path, "one")
+        async with new_process() as first:
+            token = await first.login()
+            assert (await first.status(token)).status_code == 200
+        _wipe_disk(monkeypatch, tmp_path, "two")
+        async with new_process() as second:
+            assert (await second.status(token)).status_code == 200
+
+        stored = fakeredis.FakeAsyncRedis(server=redis_server, decode_responses=True)
+        values = [await stored.get(key) for key in await stored.keys("*")]
+        assert values and not any("gho_token-riservato" in value for value in values)
+
+        # The saved login gives no access to an account taken off the list.
+        monkeypatch.setenv("MCP_ALLOWED_GITHUB_USERS", "someone-else")
+        async with new_process() as third:
+            assert "not authorized" in (await third.status(token)).text
+
+        # Another secret: old logins are unreadable, the server still works.
+        monkeypatch.setenv("MCP_ALLOWED_GITHUB_USERS", "utente-di-prova")
+        monkeypatch.setenv("GITHUB_CLIENT_SECRET", "another-placeholder-not-real")
+        async with new_process() as fourth:
+            assert (await fourth.status(token)).status_code == 401
+            assert (await fourth.status(await fourth.login())).status_code == 200
+
+    _login_and_call(monkeypatch, steps)
+
+
+def test_login_is_lost_with_the_disk_without_external_storage(oauth_env, monkeypatch, tmp_path):
+    """The behaviour the variable exists for; also proves the test above can fail."""
+    async def steps(new_process):
+        _wipe_disk(monkeypatch, tmp_path, "one")
+        async with new_process() as first:
+            token = await first.login()
+            assert (await first.status(token)).status_code == 200
+        _wipe_disk(monkeypatch, tmp_path, "two")
+        async with new_process() as second:
+            assert (await second.status(token)).status_code == 401
+
+    _login_and_call(monkeypatch, steps)
+
+
+@pytest.mark.parametrize("url", [
+    "https://redis.example.invalid", "redis.example.invalid:6379", "rediss://",
+    "redis://default:parola-segreta@redis.example.invalid:6379",
+    "redis://default:parola-segreta@[2001:db8::1]:6379",
+    "rediss://default:parola-segreta@redis.example.invalid:porta",
+])
+def test_unsafe_or_invalid_storage_url_refuses_to_start(oauth_env, monkeypatch, url):
+    monkeypatch.setenv("MCP_OAUTH_STORAGE_URL", url)
+    with pytest.raises(RuntimeError, match="MCP_OAUTH_STORAGE_URL") as error:
+        configure_remote_auth()
+    assert "parola-segreta" not in str(error.value)
+
+
+@pytest.mark.parametrize("url", [
+    "rediss://default:pw@redis.example.invalid:6379", "redis://red-abc123:6379",
+    "redis://localhost:6379", "redis://127.0.0.1:6379", "redis://[::1]:6379",
+])
+def test_accepted_storage_urls(oauth_env, monkeypatch, url):
+    monkeypatch.setenv("MCP_OAUTH_STORAGE_URL", url)
+    provider, _ = configure_remote_auth()
+    assert provider is not None

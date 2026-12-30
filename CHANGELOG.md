@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (accesso GitHub perso a ogni riavvio)
+- Su un server con disco non persistente (piano gratuito di Render) ogni riavvio cancellava gli accessi e il connettore chiedeva di ricollegarsi. Con la nuova variabile facoltativa `MCP_OAUTH_STORAGE_URL` gli accessi sono conservati, cifrati, in un Redis esterno. Senza la variabile non cambia nulla. Istruzioni in `docs/deployment.md`, sezione 5.
+
 ### Added (Corte dei conti)
 - `link_corte_conti`: dagli estremi (numero, anno, sezione, tipo) dà il collegamento ufficiale a sentenze, pareri e deliberazioni, da aprire nel browser. Non cerca per parole e non legge il testo: il robots.txt della banca dati esclude ogni accesso automatico. Per questo la ricerca BDU sviluppata su un ramo a parte, che apriva il portale con un browser automatico, non è stata riportata.
 
