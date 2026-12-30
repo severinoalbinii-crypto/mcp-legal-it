@@ -924,6 +924,14 @@ def _declares_change(passage: str, cites: list[re.Match]) -> bool:
     return False
 
 
+#: The next point of an amending article: '...".; m) all'articolo 78 ...'.
+_NEXT_POINT = re.compile(
+    r"(?P<close>[\"”»]\s*\.?|soppress[aeio]|abrogat[aeio])\s*[;.]\s*[a-z]{1,2}(?:-[a-z]+)?\)\s+[^\"“«;]{0,120}?\barticol[oi]\s+\d", re.I
+)
+_MAX_PASSAGE = 6000
+_CUT = "… [BRANO TAGLIATO: leggere l'articolo intero con leggi_legge_regione_abruzzo]"
+
+
 def _article_mentions(passage: str, articolo: str, numero: int, anno: int, changed: bool = False) -> list[str]:
     """The points of a passage that speak of an article, without those of other acts.
 
@@ -956,9 +964,13 @@ def _article_mentions(passage: str, articolo: str, numero: int, anno: int, chang
                 continue
         if match.start() < end:
             continue
-        end = match.start() + 1200
+        # The whole amendment, up to the point about another article: one cut
+        # short would hide the paragraphs it adds at its end.
+        following = _NEXT_POINT.search(passage, match.end())
+        stop = following.end("close") if following else len(passage)
+        end = min(stop, match.start() + _MAX_PASSAGE)
         text = passage[max(0, match.start() - 60):end]
-        points.append(("…" if match.start() > 60 else "") + text + ("…" if end < len(passage) else ""))
+        points.append(("…" if match.start() > 60 else "") + text + (_CUT if end < stop else ""))
     return points
 
 
@@ -984,7 +996,7 @@ def _amendments(
                 item["brani_sull_articolo_richiesto"] = points[:6]
             if not points:
                 start = max(0, cites[0].start() - 200)
-                item["brano"] = passage[start:start + 500]
+                item["brano"] = passage[start:start + 500] + (_CUT if start + 500 < len(passage) else "")
             (changes if direct else quotes).append(item)
         if direct and (points or not articolo):
             continue
@@ -992,7 +1004,7 @@ def _amendments(
             again = _citations(passage, n, y)
             if not again or not _declares_change(passage, again):
                 continue
-            places = _article_mentions(passage, article, n, y, changed=True) if article else [passage[:500]]
+            places = _article_mentions(passage, article, n, y, changed=True) if article else [passage[:500] + (_CUT if len(passage) > 500 else "")]
             if places:
                 indirect.append({
                     "articolo": label, "tramite": f"art. {article} L.R. {n}/{y}" if article else f"L.R. {n}/{y}",

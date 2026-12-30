@@ -519,6 +519,20 @@ def test_citations_of_another_act_with_the_same_number():
     assert cites("alla l.r. 158/2023 e alla l.r. 58/2013") == 0
 
 
+def test_an_amendment_is_shown_to_its_end():
+    long = "x " * 1500
+    text = (f'Art. 12 (Modifiche alla l.r. 58/2023) 1. Alla l.r. 58/2023: k) all\'articolo 77: 1) la lettera k) è '
+            f'sostituita dalla seguente: "k) {long}; a) opere di cui all\'articolo 9;"; 3) dopo il comma 5 è inserito '
+            'il seguente: "5-bis. Nuovo comma."; l) all\'articolo 78 le parole "a" sono soppresse.')
+    (point,) = abruzzo._article_mentions(text, "77", 58, 2023)
+    assert "5-bis. Nuovo comma." in point and "articolo 78" not in point and "TAGLIATO" not in point
+    (word,) = abruzzo._article_mentions(
+        "a) all'articolo 77 della l.r. 58/2023 le parole \"x\" sono soppresse; b) all'articolo 78 altro", "77", 58, 2023)
+    assert word.endswith("sono soppresse")
+    (cut,) = abruzzo._article_mentions(text.replace(long, long * 3), "77", 58, 2023)
+    assert cut.endswith(abruzzo._CUT)
+
+
 def test_a_law_named_in_the_title_of_another_is_not_changed():
     text = ("Art. 10 (Modifiche alla l.r. 22/2025) 1. Alla legge regionale 1 agosto 2025, n. 22 "
             "(Disposizioni di modifica delle leggi regionali 24/2005 e 58/2023) la parola è soppressa.")
