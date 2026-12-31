@@ -225,7 +225,7 @@ def fattura_professionista(
 ) -> dict:
     """Calcola fattura per professionista (non avvocato) con contributo previdenziale, IVA e ritenuta.
     Vigenza: DPR 633/1972 (IVA); DPR 600/1973 art. 25 (ritenuta d'acconto 20%); L. 190/2014
-    (forfettario); art. 1 co. 212 L. 662/1996 (rivalsa INPS 4% della gestione separata, soggetta
+    (forfettario); dal 1/1/2027 rispettivamente D.Lgs. 10/2026, art. 38 D.Lgs. 33/2025 e artt. 232-243 D.Lgs. 117/2026; art. 1 co. 212 L. 662/1996 (rivalsa INPS 4% della gestione separata, soggetta
     a ritenuta); leggi istitutive delle casse per il contributo integrativo (non soggetto a ritenuta).
     Precisione: ESATTO per IVA 22%, ritenuta 20% e rivalsa INPS 4%, con arrotondamento commerciale al
     centesimo (mezzo centesimo per eccesso); INDICATIVO per le aliquote del contributo integrativo delle
@@ -308,7 +308,7 @@ def fattura_professionista(
             "totale_fattura": totale,
             "netto_a_pagare": totale,
             "voci": voci,
-            "nota": "Regime forfettario: operazione senza IVA ex art. 1 co. 54-89 L. 190/2014, non soggetta a ritenuta",
+            "nota": "Regime forfettario: operazione senza IVA ex art. 1 co. 54-89 L. 190/2014 (dal 1/1/2027 artt. 232-243 D.Lgs. 117/2026), non soggetta a ritenuta",
         }
 
 @mcp.tool(tags={"parcelle_prof"})
@@ -530,7 +530,7 @@ def ritenuta_acconto(
     aliquota: float = 20.0,
 ) -> dict:
     """Calcola ritenuta d'acconto su compensi professionali e mostra i campi per la Certificazione Unica.
-    Vigenza: Art. 25 DPR 600/1973.
+    Vigenza: Art. 25 DPR 600/1973; dal 1/1/2027 art. 38 D.Lgs. 33/2025, stessa aliquota.
     Precisione: ESATTO (calcolo matematico su aliquota fornita).
 
     Args:
@@ -559,7 +559,7 @@ def ritenuta_acconto(
             "Il committente (sostituto d'imposta) trattiene la ritenuta e la versa con F24. "
             "Rilascia la CU entro il 16/03 dell'anno successivo."
         ),
-        "riferimento_normativo": "Art. 25 DPR 600/1973",
+        "riferimento_normativo": "Art. 25 DPR 600/1973; dal 1/1/2027 art. 38 D.Lgs. 33/2025",
     }
 
 
@@ -892,11 +892,11 @@ def fattura_enasarco(
         art. 4 (aliquota 17% dal 2020, 8,5% agente + 8,5% preponente; anni 2012-2019 con la scala
         graduale del co. 2) e art. 5 (massimale provvigionale per rapporto di agenzia); art. 25-bis
         DPR 600/1973 (ritenuta IRPEF del primo scaglione, 23%, sul 50% delle provvigioni, sul 20% se
-        l'agente dichiara di avvalersi in via continuativa di dipendenti o terzi). Massimali e
-        minimali tabulati per il 2026.
+        l'agente dichiara di avvalersi in via continuativa di dipendenti o terzi), dal 1/1/2027
+        art. 39 D.Lgs. 33/2025. Massimali e minimali tabulati per il 2026.
     Precisione: ESATTO per aliquota, massimale 2026 e ritenuta; INDICATIVO per gli anni senza
         massimale tabulato (contributo calcolato su tutte le provvigioni) e per l'aliquota della
-        ritenuta, che segue il primo scaglione IRPEF (23% dal 2007, art. 11 TUIR). Il minimale
+        ritenuta, che segue il primo scaglione IRPEF (23% dal 2007, art. 11 TUIR; dal 1/1/2027 art. 11 D.Lgs. 117/2026). Il minimale
         contributivo annuo e' esposto nella risposta ma non e' applicato al calcolo della fattura.
 
     Args:
@@ -981,7 +981,7 @@ def fattura_enasarco(
             f"Il preponente versa la propria quota Enasarco (€{numero_it(quota_preponente)}) "
             f"e trattiene dalla fattura la quota agente (€{numero_it(quota_agente)}) + ritenuta (€{numero_it(ritenuta)})"
         ),
-        "riferimento_normativo": "Art. 1742 c.c. — Regolamento Enasarco (attivita' istituzionali) artt. 4-5 — Art. 25-bis DPR 600/1973",
+        "riferimento_normativo": "Art. 1742 c.c. — Regolamento Enasarco (attivita' istituzionali) artt. 4-5 — Art. 25-bis DPR 600/1973 (dal 1/1/2027 art. 39 D.Lgs. 33/2025)",
     }
 
 
@@ -1015,7 +1015,8 @@ def ricevuta_prestazione_occasionale(
     anno: int = 2026,
 ) -> dict:
     """Genera testo ricevuta per prestazione occasionale con ritenuta d'acconto (20%), bollo se >€77,47 e quota INPS del prestatore oltre €5.000 annui.
-    Vigenza: Art. 2222 c.c. — Art. 67 co. 1 lett. l) TUIR — Art. 25 DPR 600/1973 (ritenuta 20%);
+    Vigenza: Art. 2222 c.c. — Art. 67 co. 1 lett. l) TUIR — Art. 25 DPR 600/1973 (ritenuta 20%), art. 5 DPR
+        633/1972; dal 2027 art. 76 co. 1 lett. t) D.Lgs. 117/2026, art. 38 D.Lgs. 33/2025 e art. 4 D.Lgs. 10/2026;
         art. 44 co. 2 DL 269/2003 conv. L. 326/2003 (Gestione separata INPS oltre 5.000 euro annui, 1/3 a
         carico del prestatore) e circolare INPS 8/2026 (aliquota 2026: 33,72%, 24% con altra copertura).
     Precisione: ESATTO per ritenuta 20% e soglia del bollo (77,47 euro); ESATTO per la quota INPS solo per
@@ -1032,7 +1033,7 @@ def ricevuta_prestazione_occasionale(
         altra_previdenza_o_pensionato: True se il prestatore e' pensionato o assicurato presso altra forma
             obbligatoria (aliquota INPS 24% invece di 33,72%)
         committente_sostituto_imposta: False se il committente non e' sostituto d'imposta (nessuna ritenuta)
-        anno: Anno dei compensi (la quota INPS e' calcolata per il 2026)
+        anno: Anno dei compensi (la quota INPS e' calcolata per il 2026); dal 2027 la ricevuta cita i testi unici
     """
     if compenso_lordo < 0:
         return {"errore": "Compenso lordo deve essere positivo"}
@@ -1067,9 +1068,17 @@ def ricevuta_prestazione_occasionale(
 
     netto = _q2(lordo - _d(ritenuta) - _d(quota_inps))
 
+    # Payments from 1/1/2027 fall under the testi unici (same rules, new articles)
+    if anno >= 2027:
+        norma_redditi = "Art. 76, comma 1, lett. t) D.Lgs. 117/2026"
+        norma_iva, norma_ritenuta = "art. 4 D.Lgs. 10/2026", "Art. 38 D.Lgs. 33/2025"
+    else:
+        norma_redditi = "Art. 67, comma 1, lett. l) TUIR"
+        norma_iva, norma_ritenuta = "art. 5 DPR 633/1972", "Art. 25 DPR 600/1973"
+
     linee = [
         "RICEVUTA PER PRESTAZIONE OCCASIONALE",
-        "Art. 2222 c.c. — Art. 67, comma 1, lett. l) TUIR",
+        f"Art. 2222 c.c. — {norma_redditi}",
         "",
         f"Prestatore: {prestatore}",
         f"Committente: {committente}",
@@ -1086,7 +1095,7 @@ def ricevuta_prestazione_occasionale(
     if bollo > 0:
         linee.append(f"  Imposta di bollo: €{_eur_it(bollo)} (importo > €77,47)")
     linee.append("")
-    linee.append("Operazione fuori campo IVA ex art. 5 DPR 633/1972")
+    linee.append(f"Operazione fuori campo IVA ex {norma_iva}")
 
     note = [
         "Il committente versa la ritenuta con F24 (codice tributo 1040) entro il 16 del mese successivo",
@@ -1095,6 +1104,11 @@ def ricevuta_prestazione_occasionale(
         "obbligo contributivo; oltre, il contributo e' dovuto sulla sola eccedenza (art. 44 co. 2 DL 269/2003), "
         "1/3 a carico del prestatore e 2/3 del committente, che versa entro il 16 del mese successivo",
     ]
+    if anno < 2027:
+        note.append(
+            "Per i compensi pagati dal 1/1/2027 passare anno=2027: la ricevuta cita i testi unici (art. 76 co. 1 "
+            "lett. t) D.Lgs. 117/2026, art. 38 D.Lgs. 33/2025, art. 4 D.Lgs. 10/2026)"
+        )
     if inps is None:
         note.append(
             f"Quota INPS non calcolata: le aliquote tabulate sono quelle del {_INPS_OCCASIONALI_ANNO}; "
@@ -1119,7 +1133,7 @@ def ricevuta_prestazione_occasionale(
         "prestatore": prestatore,
         "descrizione": descrizione,
         "note": note,
-        "riferimento_normativo": "Art. 2222 c.c. — Art. 67 co. 1 lett. l) TUIR — Art. 25 DPR 600/1973 — Art. 44 co. 2 DL 269/2003",
+        "riferimento_normativo": f"Art. 2222 c.c. — {norma_redditi} — {norma_ritenuta} — Art. 44 co. 2 DL 269/2003",
     }
 
 

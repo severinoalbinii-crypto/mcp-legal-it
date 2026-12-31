@@ -394,7 +394,7 @@ async def verifica_partita_iva_vies(partita_iva: str, codice_paese: str = "IT") 
     VIES/stato membro momentaneamente non raggiungibile: procedere con la sola
     ricerca web e annotarlo.
 
-    Vigenza: Regolamento (UE) 904/2010 (cooperazione amministrativa IVA); DPR 633/1972 art. 35 per il checksum.
+    Vigenza: Regolamento (UE) 904/2010 (cooperazione amministrativa IVA); DPR 633/1972 art. 35 per il checksum (dal 1/1/2027 art. 68 D.Lgs. 10/2026).
     Precisione: ESATTO per validità; denominazione/indirizzo dipendono dai dati forniti dallo stato membro.
 
     Args:

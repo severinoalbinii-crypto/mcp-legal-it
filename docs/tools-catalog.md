@@ -326,7 +326,7 @@ descrizione di ogni tool.
 
 **Modulo:** `src/tools/investimenti.py`
 **Tag:** `investimenti`
-**Tassazione:** 12,5% titoli di Stato (D.Lgs. 239/1996); 26% altri strumenti
+**Tassazione:** 12,5% titoli di Stato (D.Lgs. 239/1996, dal 1/1/2027 art. 63 D.Lgs. 33/2025); 26% altri strumenti
 
 | Tool | Firma | Descrizione |
 |------|-------|-------------|
@@ -343,7 +343,7 @@ descrizione di ogni tool.
 **Modulo:** `src/tools/dichiarazione_redditi.py`
 **Tag:** `fiscale`
 **File dati:** `src/data/irpef_scaglioni.json`
-**Riferimento:** L. 199/2025 (scaglioni IRPEF 2026), TUIR (DPR 917/1986)
+**Riferimento:** L. 199/2025 (scaglioni IRPEF 2026), TUIR (DPR 917/1986; dal 1/1/2027 D.Lgs. 117/2026, articoli corrispondenti in ogni strumento)
 
 | Tool | Firma | Descrizione |
 |------|-------|-------------|

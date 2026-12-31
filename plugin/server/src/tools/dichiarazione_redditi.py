@@ -1,6 +1,10 @@
 """Calcoli fiscali per la dichiarazione dei redditi: IRPEF 2026 (L. 199/2025), regime forfettario
 (L. 190/2014), TFR, ravvedimento operoso (D.Lgs. 87/2024), Assegno Unico Universale 2026,
-detrazioni familiari, lavoro dipendente, pensione, locazione e rateizzazione imposte."""
+detrazioni familiari, lavoro dipendente, pensione, locazione e rateizzazione imposte.
+
+Dal 1/1/2027 le norme citate confluiscono nei testi unici fiscali (redditi D.Lgs. 117/2026, versamenti e
+riscossione D.Lgs. 33/2025, sanzioni D.Lgs. 173/2024): ogni strumento cita la norma in vigore fino al
+31/12/2026 e, accanto, quella che la sostituisce. Corrispondenze lette su Normattiva il 2026-12-31."""
 
 import json
 from datetime import date
@@ -26,7 +30,7 @@ with open(_DATA / "tassi_legali.json") as f:
 
 def _quoziente4(numeratore: float, denominatore: float) -> float:
     """Rapporto assunto nelle prime quattro cifre decimali (troncamento, non arrotondamento):
-    art. 12 co. 4 e art. 13 co. 6 TUIR."""
+    art. 12 co. 4 e art. 13 co. 6 TUIR (dal 1/1/2027 art. 12 co. 5 e art. 13 co. 8 D.Lgs. 117/2026)."""
     q = Decimal(str(numeratore)) / Decimal(str(denominatore))
     return float(q.quantize(Decimal("0.0001"), rounding=ROUND_DOWN))
 
@@ -103,7 +107,8 @@ def calcolo_irpef(
     Vigenza: scaglioni IRPEF storicizzati per anno (art. 11 TUIR: 2024-2025: 23-35-43%,
     2026+: 23-33-43%, L. 199/2025); detrazioni dell'art. 13 TUIR nel testo vigente al 2026-09-29
     (commi 1, 1.1, 3, 3-bis, 5, 5-ter, 6, 6-bis), calcolate sul reddito complessivo con i rapporti
-    troncati alla quarta cifra decimale; anni anteriori al 2024 non supportati.
+    troncati alla quarta cifra decimale; anni anteriori al 2024 non supportati. Dal 1/1/2027 artt. 10, 11
+    e 13 (commi 1, 2, 3, 4, 5, 7, 8, 9) D.Lgs. 117/2026, con gli stessi importi.
     Precisione: INDICATIVO (le addizionali regionali e comunali variano per ente impositore;
     i valori usati sono medie nazionali — per il calcolo esatto serve l'aliquota del comune/regione;
     non applica la somma esente e l'ulteriore detrazione di 1.000 € per i dipendenti dell'art. 1
@@ -170,7 +175,7 @@ def calcolo_irpef(
         "reddito_netto": reddito_netto,
         "aliquota_effettiva_pct": round(totale_imposte / reddito_complessivo * 100, 2),
         "anno_fiscale": anno or _clock.today().year,
-        "riferimento_normativo": "TUIR — D.P.R. 917/1986, art. 11-13",
+        "riferimento_normativo": "TUIR — D.P.R. 917/1986, art. 11-13; dal 1/1/2027 artt. 11-13 D.Lgs. 117/2026",
     }
 
 
@@ -184,7 +189,8 @@ def regime_forfettario(
 ) -> dict:
     """Simula il regime forfettario: imposta sostitutiva e confronto con l'IRPEF ordinaria.
     Vigenza: art. 1, commi 54-89, L. 190/2014 (mod. L. 208/2015 e L. 145/2018);
-    limite ricavi 85.000€; aliquota ordinaria 15%, startup 5% (primi 5 anni).
+    limite ricavi 85.000€; aliquota ordinaria 15%, startup 5% (primi 5 anni). Dal 1/1/2027 artt. 232-243
+    e allegato D del D.Lgs. 117/2026 (requisiti art. 232, coefficienti e imposta art. 235).
     Precisione: ESATTO per l'imposta sostitutiva; INDICATIVO per il confronto con l'IRPEF ordinaria
     (usa medie addizionali e non considera detrazioni da lavoro autonomo).
 
@@ -238,12 +244,16 @@ def regime_forfettario(
             "stima_irpef_addizionali": stima_ordinario,
             "risparmio_forfettario": risparmio,
         },
-        "riferimento_normativo": "Art. 1, commi 54-89, L. 190/2014 (mod. L. 208/2015, L. 145/2018)",
+        "riferimento_normativo": (
+            "Art. 1, commi 54-89, L. 190/2014 (mod. L. 208/2015, L. 145/2018); "
+            "dal 1/1/2027 artt. 232-243 D.Lgs. 117/2026"
+        ),
     }
 
 
 # Imposta sostitutiva sulle rivalutazioni del fondo TFR: art. 11 c. 3 D.Lgs. 47/2000, 11% fino alle
 # rivalutazioni 2014, 17% da quelle decorrenti dal 1 gennaio 2015 (art. 1 c. 623-625 L. 190/2014).
+# Dal 1/1/2027: art. 36 c. 1 D.Lgs. 33/2025 (17%).
 _TFR_SOSTITUTIVA_FINO_2014 = 0.11
 _TFR_SOSTITUTIVA_DAL_2015 = 0.17
 # Contributo aggiuntivo 0,30% + 0,20% della retribuzione imponibile, detratto dalla quota TFR
@@ -269,7 +279,8 @@ def calcolo_tfr(
     (imposta sostitutiva 11% fino al 2014, 17% dal 2015 sulle rivalutazioni); artt. 17 e 19 TUIR
     (tassazione separata con aliquota dell'anno di cessazione, rivalutazioni già tassate escluse
     dall'imponibile e dal reddito di riferimento; detrazione del c. 1-ter solo per i rapporti a tempo
-    determinato fino a due anni). Aggiornata al 2026-09-29.
+    determinato fino a due anni). Aggiornata al 2026-09-29. Dal 1/1/2027 art. 36 D.Lgs. 33/2025 (imposta
+    sostitutiva 17%) e artt. 19 e 21 D.Lgs. 117/2026 (tassazione separata; c. 1-ter ora art. 21 c. 3).
     Precisione: INDICATIVO (anni interi allineati all'anno solare; la riliquidazione degli uffici
     sull'aliquota media dei cinque anni precedenti (art. 19 c. 1) dipende dalla storia reddituale e non
     è calcolata; non sono modellate le detrazioni ulteriori applicate dal sito di confronto né la clausola di
@@ -354,7 +365,8 @@ def calcolo_tfr(
         },
         "tfr_netto": tfr_netto,
         "riferimento_normativo": (
-            "Art. 2120 c.c.; art. 3 L. 297/1982; art. 11 c. 3 D.Lgs. 47/2000; artt. 17 e 19 TUIR"
+            "Art. 2120 c.c.; art. 3 L. 297/1982; art. 11 c. 3 D.Lgs. 47/2000; artt. 17 e 19 TUIR; "
+            "dal 1/1/2027 art. 36 D.Lgs. 33/2025 e artt. 19 e 21 D.Lgs. 117/2026"
         ),
     }
 
@@ -422,6 +434,8 @@ def ravvedimento_operoso(
     sanzione base 25% per le violazioni commesse dal 01/09/2024, art. 5 D.Lgs. 87/2024;
     lett. b-bis) 1/7 oltre il termine della dichiarazione, senza limite superiore); interessi
     al tasso legale di ciascun anno, giorno per giorno (art. 13, c. 2), riletti il 2026-09-29.
+    Dal 1/1/2027 artt. 14 e 38, c. 1, D.Lgs. 173/2024, stesse misure: le lett. a), a-bis), b), b-bis)
+    diventano a), b), c), d); gli interessi sono all'art. 14, c. 4.
     Precisione: INDICATIVO. Con `data_scadenza` (data della violazione, YYYY-MM-DD) la soglia
     della lett. b) e' il termine della dichiarazione dell'anno della violazione (31 ottobre
     dell'anno successivo, art. 2 D.P.R. 322/1998, persone fisiche e societa' di persone) e gli
@@ -530,7 +544,9 @@ def ravvedimento_operoso(
             "importo": interessi,
         },
         "totale_dovuto": totale_dovuto,
-        "riferimento_normativo": "Art. 13 D.Lgs. 472/1997 (mod. D.Lgs. 87/2024)",
+        "riferimento_normativo": (
+            "Art. 13 D.Lgs. 472/1997 (mod. D.Lgs. 87/2024); dal 1/1/2027 art. 14 D.Lgs. 173/2024"
+        ),
     }
     if segmenti is not None:
         out["interessi_legali"]["periodi"] = segmenti
@@ -679,6 +695,8 @@ def detrazione_figli(
     o accordo, lett. c) né rapporto a mesi (comma 3); il reddito va indicato già al netto
     dell'abitazione principale (comma 4-bis); l'età dei figli non è un input (chi ha 30 anni o
     più senza disabilità non genera detrazione: va escluso dal conteggio).
+    Dal 1/1/2027 art. 12, comma 1, lett. c) D.Lgs. 117/2026, stessi importi; i commi 3, 4 e 4-bis
+    diventano 4, 5 e 6.
     Precisione: ESATTO (formula di legge con il troncamento del comma 4, per l'intero anno e senza
     ripartizione tra i genitori).
 
@@ -721,7 +739,10 @@ def detrazione_figli(
         "rapporto": float(rapporto) if compete else 0.0,
         "dettaglio": dettaglio,
         "detrazione_totale": _centesimi(totale),
-        "riferimento_normativo": "Art. 12, comma 1, lett. c) e comma 4 TUIR — D.P.R. 917/1986 (mod. D.Lgs. 230/2021)",
+        "riferimento_normativo": (
+            "Art. 12, comma 1, lett. c) e comma 4 TUIR — D.P.R. 917/1986 (mod. D.Lgs. 230/2021); "
+            "dal 1/1/2027 art. 12, comma 1, lett. c) e comma 5 D.Lgs. 117/2026"
+        ),
     }
 
 
@@ -734,7 +755,8 @@ def detrazione_coniuge(reddito_complessivo: float) -> dict:
     mesi il risultato va rapportato a mano.
     Vigenza: art. 12, comma 1, lett. a) e b) TUIR — D.P.R. 917/1986 (testo vigente al 2026-09-29):
     base 800/690 euro, maggiorazioni di 10-30 euro per redditi tra 29.000 e 35.200 euro, rapporti
-    troncati alla quarta cifra decimale (co. 4).
+    troncati alla quarta cifra decimale (co. 4). Dal 1/1/2027 art. 12, comma 1, lett. a) e b)
+    D.Lgs. 117/2026, stessi importi; i commi 3, 4 e 4-bis diventano 4, 5 e 6.
     Precisione: ESATTO (formula di legge, importo annuo intero; mesi a carico non gestiti).
 
     Args:
@@ -777,7 +799,10 @@ def detrazione_coniuge(reddito_complessivo: float) -> dict:
         "maggiorazione": maggiorazione,
         "detrazione": round(detrazione, 2),
         "limite_reddito_coniuge": 2840.51,
-        "riferimento_normativo": "Art. 12, comma 1, lett. a) e b), commi 2 e 4 TUIR — D.P.R. 917/1986",
+        "riferimento_normativo": (
+            "Art. 12, comma 1, lett. a) e b), commi 2 e 4 TUIR — D.P.R. 917/1986; "
+            "dal 1/1/2027 art. 12, comma 1, lett. a) e b), commi 2 e 5 D.Lgs. 117/2026"
+        ),
     }
 
 
@@ -795,7 +820,8 @@ def detrazione_altri_familiari(
     detrazione non compete se è pari a zero o a uno (reddito nullo). Il familiare deve avere un
     reddito non superiore a 2.840,51 € (comma 2). Il tool calcola l'anno intero per l'intero
     importo: nessuna ripartizione pro quota né rapporto a mesi (comma 3); il reddito va indicato
-    già al netto dell'abitazione principale (comma 4-bis).
+    già al netto dell'abitazione principale (comma 4-bis). Dal 1/1/2027 art. 12, comma 1, lett. d)
+    D.Lgs. 117/2026, stesso importo; i commi 3, 4 e 4-bis diventano 4, 5 e 6.
     Precisione: ESATTO (750 € x rapporto troncato alla quarta cifra, per l'intero anno e senza
     ripartizione pro quota).
 
@@ -820,7 +846,10 @@ def detrazione_altri_familiari(
         "detrazione_unitaria_teorica": detrazione_unitaria,
         "detrazione_per_familiare": _centesimi(per_familiare),
         "detrazione_totale": _centesimi(per_familiare * n_familiari),
-        "riferimento_normativo": "Art. 12, comma 1, lett. d) e comma 4 TUIR — D.P.R. 917/1986",
+        "riferimento_normativo": (
+            "Art. 12, comma 1, lett. d) e comma 4 TUIR — D.P.R. 917/1986; "
+            "dal 1/1/2027 art. 12, comma 1, lett. d) e comma 5 D.Lgs. 117/2026"
+        ),
     }
 
 
@@ -836,7 +865,8 @@ def detrazione_lavoro_dipendente(
     Vigenza: art. 13, commi 1, 1.1 e 6 TUIR (testo vigente al 2026-09-29): 1.955 euro fino a
     15.000 (art. 13 co. 1 lett. a), minimo 690 euro (1.380 per i rapporti a tempo determinato)
     sulla detrazione rapportata ai giorni, +65 euro tra 25.000 e 35.000 euro (sommati per intero),
-    rapporti troncati alla quarta cifra decimale.
+    rapporti troncati alla quarta cifra decimale. Dal 1/1/2027 art. 13, commi 1, 2 e 8 D.Lgs. 117/2026,
+    stessi importi.
     Precisione: ESATTO (formula di legge; il +65 e' sommato per intero alla detrazione rapportata).
 
     Args:
@@ -878,7 +908,10 @@ def detrazione_lavoro_dipendente(
         "minimo_applicabile": minimo,
         "aumento_comma_1_1": aumento,
         "detrazione_rapportata": detrazione,
-        "riferimento_normativo": "Art. 13, commi 1, 1.1 e 6 TUIR — D.P.R. 917/1986",
+        "riferimento_normativo": (
+            "Art. 13, commi 1, 1.1 e 6 TUIR — D.P.R. 917/1986; "
+            "dal 1/1/2027 art. 13, commi 1, 2 e 8 D.Lgs. 117/2026"
+        ),
     }
 
 
@@ -893,7 +926,7 @@ def detrazione_pensione(
     Vigenza: art. 13, commi 3, 3-bis e 6 TUIR — D.P.R. 917/1986 (testo vigente al 2026-09-29):
     1.955 euro fino a 8.500 (minimo 713 euro sulla detrazione rapportata), +50 euro tra 25.000 e
     29.000 euro (sommati per intero alla detrazione rapportata), rapporti troncati alla quarta
-    cifra decimale.
+    cifra decimale. Dal 1/1/2027 art. 13, commi 3, 4, 8 e 9 D.Lgs. 117/2026, stessi importi.
     Precisione: ESATTO (formula di legge).
 
     Args:
@@ -931,7 +964,10 @@ def detrazione_pensione(
         "minimo_applicabile": minimo,
         "aumento_comma_3_bis": aumento,
         "detrazione_rapportata": detrazione,
-        "riferimento_normativo": "Art. 13, commi 3, 3-bis e 6 TUIR — D.P.R. 917/1986",
+        "riferimento_normativo": (
+            "Art. 13, commi 3, 3-bis e 6 TUIR — D.P.R. 917/1986; "
+            "dal 1/1/2027 art. 13, commi 3, 4 e 8 D.Lgs. 117/2026"
+        ),
     }
 
 
@@ -944,6 +980,7 @@ def detrazione_assegno_coniuge(reddito_complessivo: float) -> dict:
     comma 3 (1.955 euro fino a 8.500; 700 + 1.255 x rapporto fino a 28.000; 700 x rapporto fino a
     50.000), non rapportata ad alcun periodo, rapporti troncati alla quarta cifra decimale (co. 6).
     La maggiorazione di 50 euro del co. 3-bis non e' applicata (rinvio non chiaro, punto aperto).
+    Dal 1/1/2027 art. 13, commi 6 e 8, e art. 10, comma 1, lett. c) D.Lgs. 117/2026, stessi importi.
     Precisione: ESATTO (formula di legge, esclusa la maggiorazione del co. 3-bis).
 
     Args:
@@ -970,7 +1007,10 @@ def detrazione_assegno_coniuge(reddito_complessivo: float) -> dict:
         "fascia": fascia,
         "detrazione": round(detrazione, 2),
         "nota": "L'assegno periodico al coniuge e reddito assimilato al lavoro dipendente per il percipiente e onere deducibile per chi lo versa.",
-        "riferimento_normativo": "Art. 13, commi 5-bis e 6 TUIR (misura del comma 3) — Art. 10, comma 1, lett. c) TUIR",
+        "riferimento_normativo": (
+            "Art. 13, commi 5-bis e 6 TUIR (misura del comma 3) — Art. 10, comma 1, lett. c) TUIR; "
+            "dal 1/1/2027 art. 13, commi 6 e 8, e art. 10, comma 1, lett. c) D.Lgs. 117/2026"
+        ),
     }
 
 
@@ -987,7 +1027,8 @@ def detrazione_canone_locazione(
     entro 2.000 €, per i primi quattro anni). Soglie di reddito non aggiornate dal 1997.
     Il tool restituisce l'importo annuo intero, non rapportato al periodo di abitazione principale
     (co. 1-quinquies) né ripartito tra gli aventi diritto (co. 1-quater); non tratta il co. 1-bis
-    (lavoratori dipendenti trasferiti).
+    (lavoratori dipendenti trasferiti). Dal 1/1/2027 art. 16 D.Lgs. 117/2026, stessi importi: i commi
+    01, 1, 1-bis, 1-ter, 1-quater e 1-quinquies diventano 1, 2, 3, 4, 5 e 6.
     Precisione: ESATTO (importi fissi per scaglione di reddito come da legge; per i giovani serve
     il canone annuo, senza il quale l'importo restituito è il minimo di legge di 991,60 €).
 
@@ -1035,7 +1076,7 @@ def detrazione_canone_locazione(
             + ("" if canone_annuo > 0 else ". Canone non indicato: applicato il minimo di legge, "
                "passare canone_annuo per il calcolo del 20%")
         ) if tipo_contratto == "giovani_under31" else None,
-        "riferimento_normativo": "Art. 16 TUIR — D.P.R. 917/1986",
+        "riferimento_normativo": "Art. 16 TUIR — D.P.R. 917/1986; dal 1/1/2027 art. 16 D.Lgs. 117/2026",
     }
 
 
@@ -1064,6 +1105,8 @@ def acconto_irpef(
     non superi euro 103, quindi unica soluzione fino a 257,51); art. 4, c. 2, lett. a), D.L.
     69/1989 (soglia di esenzione 100.000 lire = €51,65); art. 11, c. 18, D.L. 76/2013 (misura
     dell'acconto al 100% dal periodo d'imposta 2013), verificati sul testo vigente al 2026-09-29.
+    Dal 1/1/2027 art. 72, c. 1 (100%) e art. 74, c. 3, lett. a) (51,65 euro) D.Lgs. 33/2025; l'art. 17
+    D.P.R. 435/2001 resta.
     Non applica la ripartizione 50% + 50% dei soggetti ISA (art. 58 D.L. 124/2019).
     Precisione: ESATTO per i soggetti non ISA (soglia esenzione €51,65; oltre, unica soluzione
     entro il 30 novembre se il 40% non supera €103; altrimenti due rate: 40% primo acconto,
@@ -1103,7 +1146,9 @@ def acconto_irpef(
             },
             "motivo": "Prima rata (40%) non superiore a 103€: versamento in unica soluzione entro il 30 novembre",
             "nota_previsionale": "Con metodo previsionale, gli importi vanno calcolati sull'imposta stimata per l'anno corrente" if metodo == "previsionale" else None,
-            "riferimento_normativo": "Art. 17 D.P.R. 435/2001 — Art. 4 D.L. 69/1989",
+            "riferimento_normativo": (
+                "Art. 17 D.P.R. 435/2001 — Art. 4 D.L. 69/1989; dal 1/1/2027 artt. 72 e 74 D.Lgs. 33/2025"
+            ),
         }
 
     primo_acconto = round(acconto_totale * 0.40, 2)
@@ -1125,7 +1170,9 @@ def acconto_irpef(
             "scadenza": "30 novembre",
         },
         "nota_previsionale": "Con metodo previsionale, gli importi vanno calcolati sull'imposta stimata per l'anno corrente" if metodo == "previsionale" else None,
-        "riferimento_normativo": "Art. 17 D.P.R. 435/2001 — Art. 4 D.L. 69/1989",
+        "riferimento_normativo": (
+                "Art. 17 D.P.R. 435/2001 — Art. 4 D.L. 69/1989; dal 1/1/2027 artt. 72 e 74 D.Lgs. 33/2025"
+            ),
     }
 
 
@@ -1135,7 +1182,8 @@ def acconto_cedolare_secca(imposta_anno_precedente: float) -> dict:
     Vigenza: art. 3, comma 4, D.Lgs. 23/2011 (versamento nei termini IRPEF); art. 17, c. 3,
     D.P.R. 435/2001 (due rate, 40% e 60%, salvo che la prima rata non superi euro 103, quindi
     unica soluzione fino a 257,51); soglia di esenzione €51,65 (art. 4, c. 2, lett. a), D.L.
-    69/1989); acconto totale = 100% della cedolare secca dell'anno precedente.
+    69/1989); acconto totale = 100% della cedolare secca dell'anno precedente. Dal 1/1/2027 art. 203
+    D.Lgs. 117/2026 (cedolare secca) e art. 74, c. 3, lett. a) D.Lgs. 33/2025 (soglia).
     Precisione: ESATTO (soglia esenzione €51,65; oltre, unica soluzione entro il 30 novembre
     se il 40% non supera €103; altrimenti due rate: 40% primo acconto, 60% secondo).
     Il rigo RB11 del modello e' in euro interi: passare l'importo del rigo.
@@ -1166,7 +1214,7 @@ def acconto_cedolare_secca(imposta_anno_precedente: float) -> dict:
                 "scadenza": "30 novembre",
             },
             "motivo": "Prima rata (40%) non superiore a 103€: versamento in unica soluzione entro il 30 novembre",
-            "riferimento_normativo": "Art. 3, comma 4, D.Lgs. 23/2011",
+            "riferimento_normativo": "Art. 3, comma 4, D.Lgs. 23/2011; dal 1/1/2027 art. 203 D.Lgs. 117/2026",
         }
 
     primo_acconto = round(acconto_totale * 0.40, 2)
@@ -1186,7 +1234,7 @@ def acconto_cedolare_secca(imposta_anno_precedente: float) -> dict:
             "percentuale": 60,
             "scadenza": "30 novembre",
         },
-        "riferimento_normativo": "Art. 3, comma 4, D.Lgs. 23/2011",
+        "riferimento_normativo": "Art. 3, comma 4, D.Lgs. 23/2011; dal 1/1/2027 art. 203 D.Lgs. 117/2026",
     }
 
 
@@ -1202,6 +1250,7 @@ def rateizzazione_imposte(
     dicembre, c. 1; versamenti entro il giorno 16 di ciascun mese, c. 4); art. 17, c. 2,
     D.P.R. 435/2001 (prima rata entro il 30 luglio con maggiorazione dello 0,40% sull'importo),
     testi riletti su Normattiva il 2026-09-29. Da 2 a 7 rate se la prima e' a giugno, 6 se a luglio.
+    Dal 1/1/2027 art. 10 D.Lgs. 33/2025, commi 1, 2 e 4.
     Precisione: INDICATIVO (la prima rata e' alla data indicata, le altre il 16 dei mesi
     successivi senza slittamenti per festivi o proroga di agosto; gli interessi seguono la
     tabella AdE per titolari di partita IVA: 0,18% sulla seconda rata, poi +0,33% al mese
@@ -1291,7 +1340,7 @@ def rateizzazione_imposte(
         "piano_rate": piano,
         "totale_interessi": totale_interessi,
         "totale_versato": totale_versato,
-        "riferimento_normativo": "Art. 20 D.Lgs. 241/1997",
+        "riferimento_normativo": "Art. 20 D.Lgs. 241/1997 (dal 1/1/2027 art. 10 D.Lgs. 33/2025)",
     }
     if maggiorazione:
         out["maggiorazione_0_40"] = maggiorazione
@@ -1348,7 +1397,8 @@ def cerca_codice_tributo(query: str) -> str:
 
 
 def _rapporto_quattro_cifre(numeratore: float, denominatore: float) -> Decimal:
-    """Ratio truncated to the first four decimal digits (art. 12 co. 4 and art. 13 co. 6 TUIR)."""
+    """Ratio truncated to the first four decimal digits (art. 12 co. 4 and art. 13 co. 6 TUIR;
+    from 1/1/2027 art. 12 co. 5 and art. 13 co. 8 D.Lgs. 117/2026)."""
     q = Decimal(str(numeratore)) / Decimal(str(denominatore))
     return q.quantize(Decimal("0.0001"), rounding=ROUND_DOWN)
 
@@ -1363,6 +1413,7 @@ def _detrazione_art13(reddito: float, tipo_reddito: str) -> float:
 
     dipendente (co. 1 + 1.1), pensionato (co. 3 + 3-bis), autonomo (co. 5 + 5-ter); i rapporti
     sono assunti nelle prime quattro cifre decimali (co. 6). Altri tipi: nessuna detrazione.
+    Dal 1/1/2027 art. 13 D.Lgs. 117/2026: co. 1 + 2, co. 3 + 4, co. 5 + 7, rapporti co. 8.
     """
     r = Decimal(str(reddito))
     if tipo_reddito == "dipendente":

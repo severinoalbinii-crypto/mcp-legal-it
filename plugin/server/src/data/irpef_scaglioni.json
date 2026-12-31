@@ -1,7 +1,7 @@
 {
   "_vintage": {
     "copre_fino_a": "2026-12-31",
-    "fonte": "TUIR art. 11, scaglioni per anno d'imposta",
+    "fonte": "TUIR art. 11, scaglioni per anno d'imposta (dal 1/1/2027 art. 11 D.Lgs. 117/2026)",
     "verifica": "manuale"
   },
   "_description": "Scaglioni IRPEF storicizzati per anno fiscale. Default: anno corrente.",

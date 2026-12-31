@@ -1,6 +1,7 @@
 """Calcolo del rendimento netto di strumenti finanziari italiani: BOT (zero-coupon), BTP (cedola fissa),
 pronti contro termine (PCT), buoni fruttiferi postali e confronto tra più strumenti.
-Tassazione agevolata 12,5% per titoli di Stato (D.Lgs. 239/1996); 26% per altri strumenti."""
+Tassazione agevolata 12,5% per titoli di Stato (D.Lgs. 239/1996); 26% per altri strumenti.
+Dal 1/1/2027 l'art. 2 D.Lgs. 239/1996 confluisce nell'art. 63 D.Lgs. 33/2025, che porta entrambe le aliquote."""
 
 from bisect import bisect_right
 from datetime import date
@@ -51,7 +52,7 @@ def rendimento_bot(
     commissione_pct: float = 0.0,
 ) -> dict:
     """Calcola il rendimento netto di un BOT (Buono Ordinario del Tesoro, zero-coupon).
-    Vigenza: art. 2 D.Lgs. 239/1996 e art. 3 co. 2 D.L. 66/2014 (imposta sostitutiva 12,5% sullo scarto di emissione, trattenuta alla sottoscrizione); D.M. 15 gennaio 2015 (trasparenza nel collocamento: tetto e azzeramento delle commissioni), verificati al 2026-09-29 sulla scheda MEF dei BOT.
+    Vigenza: art. 2 D.Lgs. 239/1996 e art. 3 co. 2 D.L. 66/2014 (imposta sostitutiva 12,5% sullo scarto di emissione, trattenuta alla sottoscrizione); D.M. 15 gennaio 2015 (trasparenza nel collocamento: tetto e azzeramento delle commissioni), verificati al 2026-09-29 sulla scheda MEF dei BOT. Dal 1/1/2027 art. 63 D.Lgs. 33/2025, stessa aliquota.
     Precisione: ESATTO per importi, imposta e commissione; il rendimento annuo è semplice su base 365 giorni (la convenzione di mercato del MEF per i BOT è giorni effettivi/360: il campo *_base_360 la riporta). Il rendimento netto è calcolato sull'esborso reale (prezzo + imposta + commissione), perché l'imposta si paga alla sottoscrizione.
 
     Args:
@@ -115,7 +116,7 @@ def rendimento_bot(
         "rendimento_netto_annuo_pct": round(rendimento_netto_annuo, 4),
         "rendimento_lordo_annuo_base_360_pct": round(rendimento_lordo_360, 4),
         "rendimento_netto_annuo_base_360_pct": round(rendimento_netto_360, 4),
-        "riferimento_normativo": "D.Lgs. 239/1996 — imposta sostitutiva 12,5% su titoli di Stato; D.M. 15/1/2015 (commissioni BOT)",
+        "riferimento_normativo": "D.Lgs. 239/1996 — imposta sostitutiva 12,5% su titoli di Stato (dal 1/1/2027 art. 63 D.Lgs. 33/2025); D.M. 15/1/2015 (commissioni BOT)",
     }
     if avvertenze:
         risultato["avvertenze"] = avvertenze
@@ -131,7 +132,7 @@ def rendimento_btp(
     frequenza_cedola: int = 2,
 ) -> dict:
     """Calcola il rendimento netto di un BTP (Buono del Tesoro Poliennale) a cedola fissa.
-    Vigenza: D.Lgs. 239/1996 — imposta sostitutiva 12,5% su cedole e plusvalenza da capital gain.
+    Vigenza: D.Lgs. 239/1996 — imposta sostitutiva 12,5% su cedole e plusvalenza da capital gain; dal 1/1/2027 art. 63 D.Lgs. 33/2025 per le cedole.
     Precisione: INDICATIVO (rendimento semplificato: non considera il reinvestimento delle cedole
     né il rateo cedolare al momento dell'acquisto; per il rendimento esatto usare il TIR).
 
@@ -190,7 +191,7 @@ def rendimento_btp(
         "guadagno_netto_totale": round(guadagno_netto_totale, 2),
         "rendimento_netto_annuo_pct": round(rendimento_netto_annuo, 4),
         "flusso_cedole": flusso_cedole,
-        "riferimento_normativo": "D.Lgs. 239/1996 — imposta sostitutiva 12,5% su titoli di Stato",
+        "riferimento_normativo": "D.Lgs. 239/1996 — imposta sostitutiva 12,5% su titoli di Stato (dal 1/1/2027 art. 63 D.Lgs. 33/2025)",
     }
 
 
@@ -202,7 +203,7 @@ def pronti_termine(
     tipo_sottostante: str = "titoli_stato",
 ) -> dict:
     """Calcola il rendimento netto di un pronti contro termine (PCT).
-    Vigenza: D.Lgs. 239/1996 (titoli di Stato, aliquota 12,5%); D.L. 66/2014 (altri strumenti, 26%).
+    Vigenza: D.Lgs. 239/1996 (titoli di Stato, aliquota 12,5%); D.L. 66/2014 (altri strumenti, 26%). Dal 1/1/2027 art. 63 D.Lgs. 33/2025 al posto del D.Lgs. 239/1996.
     Precisione: ESATTO (formula interessi su base 365gg con aliquota corretta per il sottostante).
 
     Args:
@@ -234,7 +235,7 @@ def pronti_termine(
         "imposta": round(imposta, 2),
         "interessi_netti": round(interessi_netti, 2),
         "rendimento_netto_annuo_pct": round(rendimento_netto_annuo, 4),
-        "riferimento_normativo": "D.Lgs. 239/1996 (titoli di Stato 12,5%) — D.L. 66/2014 (altri strumenti 26%)",
+        "riferimento_normativo": "D.Lgs. 239/1996 (titoli di Stato 12,5%; dal 1/1/2027 art. 63 D.Lgs. 33/2025) — D.L. 66/2014 (altri strumenti 26%)",
     }
 
 
@@ -253,6 +254,7 @@ def rendimento_buoni_postali(
     co. 2 lett. a) D.L. 66/2014; condizioni economiche = coefficienti dei fogli informativi CDP delle serie
     TF120A250624 (ordinario), TF012A260724 (3x4 con premio), TF118A260922 (minori), consultati il 2026-09-29;
     bollo: art. 13 co. 2-ter e nota 3-ter Tariffa parte I D.P.R. 642/1972, art. 19 D.L. 201/2011.
+    Dal 1/1/2027 art. 63 D.Lgs. 33/2025 (imposta sostitutiva) e D.Lgs. 123/2025, allegato 3 (bollo).
     Precisione: INDICATIVO (il montante coincide con il foglio informativo della serie indicata, ma il tool non sa
     quale serie ha sottoscritto il cliente: per un buono di altra serie usare i coefficienti del suo foglio;
     per dedicato_minori il bimestre del 18 compleanno è stimato dall'età in anni; l'imposta di bollo è una
@@ -410,7 +412,7 @@ def rendimento_buoni_postali(
             f"Coefficienti del foglio informativo CDP, serie {codice_serie} (condizioni dal "
             f"{cfg_serie['condizioni_dal']}): il buono sottoscritto in altra serie ha condizioni diverse."
         ),
-        "riferimento_normativo": "D.Lgs. 239/1996 art. 2 — imposta sostitutiva 12,5% (equiparati a titoli di Stato)",
+        "riferimento_normativo": "D.Lgs. 239/1996 art. 2 — imposta sostitutiva 12,5% (equiparati a titoli di Stato); dal 1/1/2027 art. 63 D.Lgs. 33/2025",
     }
 
 
@@ -424,6 +426,7 @@ def confronto_investimenti(
     e art. 3 co. 2 lett. a)-b) D.L. 66/2014 (12,50% sui titoli dell'art. 31 D.P.R. 601/1973 ed equiparati
     e sui titoli degli Stati white list); imposta solo sui proventi percepiti (art. 45 co. 1 TUIR): con
     rendimento negativo l'imposta è zero, mai un rimborso. Testi riletti su Normattiva il 2026-09-29.
+    Dal 1/1/2027 art. 63 D.Lgs. 33/2025 (12,50% e 26%) e art. 47 co. 1 D.Lgs. 117/2026.
     Precisione: INDICATIVO (interessi capitalizzati al lordo e imposta prelevata una volta sola a scadenza:
     corretto per strumenti a capitalizzazione o zero coupon, per i titoli a cedola l'imposta è prelevata a
     ogni cedola e il montante è sovrastimato; rendimento lordo annuo costante; la classifica e 'migliore'

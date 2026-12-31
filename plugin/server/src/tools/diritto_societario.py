@@ -478,7 +478,7 @@ def costi_costituzione(
     diritti CCIAA, capitale minimo. I costi notarili variano significativamente per
     zona geografica, complessità dello statuto e valore del capitale versato.
     Precisione: INDICATIVO — ottenere preventivo dal notaio scelto (gli onorari notarili sono liberi).
-    Vigenza: tassa di concessione governativa art. 23 Tariffa DPR 641/1972 (309,87 euro fino a 516.456,90 di capitale); diritti di segreteria 90 euro (D.M. 17/7/2012); diritto annuale 120/53 euro comprensivo della maggiorazione del 20% (2026-2028, senza maggiorazione 100/44).
+    Vigenza: tassa di concessione governativa art. 23 Tariffa DPR 641/1972 (309,87 euro fino a 516.456,90 di capitale); diritti di segreteria 90 euro (D.M. 17/7/2012); diritto annuale 120/53 euro comprensivo della maggiorazione del 20% (2026-2028, senza maggiorazione 100/44). Dal 1/1/2027: imposta di registro e bollo nel D.Lgs. 123/2025 (tariffe degli allegati 1 e 3), concessioni governative nel D.Lgs. 174/2024 (art. 83 e tariffa dell'allegato 4).
     Chaining: → cite_law() per verificare il testo aggiornato degli artt. 2463, 2327 c.c.
 
     Args:
@@ -493,7 +493,7 @@ def costi_costituzione(
     if tipo_societa == "srl":
         voci = [
             {"voce": "Onorario notarile", "min": 1500.0, "max": 2500.0, "note": "Varia per zona e complessità statuto"},
-            {"voce": "Imposta di registro", "min": 200.0, "max": 200.0, "note": "Fissa (DPR 131/1986)"},
+            {"voce": "Imposta di registro", "min": 200.0, "max": 200.0, "note": "Fissa (DPR 131/1986; dal 1/1/2027 D.Lgs. 123/2025)"},
             {"voce": "Bolli e diritti", "min": 156.0, "max": 156.0, "note": "Marche da bollo su atto e copia"},
             {"voce": "Diritto CCIAA (annuale)", "min": 120.0, "max": 120.0, "note": "Diritto annuale — varia per provincia"},
             {"voce": "Diritti MiSE (pratiche Registro Imprese)", "min": 90.0, "max": 90.0, "note": "Diritti di segreteria"},
@@ -501,13 +501,13 @@ def costi_costituzione(
         ]
         capitale_minimo = 1.0
         capitale_consigliato = 10000.0
-        rif = "Art. 2463 c.c. — Tariffa parte I DPR 131/1986 — Tariffa DPR 642/1972 art. 1 co. 1-bis.1 — art. 23 Tariffa DPR 641/1972 — D.M. 17/7/2012 (diritti di segreteria)"
+        rif = "Art. 2463 c.c. — Tariffa parte I DPR 131/1986 — Tariffa DPR 642/1972 art. 1 co. 1-bis.1 — art. 23 Tariffa DPR 641/1972 (dal 1/1/2027 D.Lgs. 123/2025 per registro e bollo, D.Lgs. 174/2024 per le concessioni governative) — D.M. 17/7/2012 (diritti di segreteria)"
         note_extra = "Il capitale minimo legale è €1, ma è consigliato almeno €10.000 per operatività e credibilità."
 
     elif tipo_societa == "srls":
         voci = [
             {"voce": "Onorario notarile", "min": 0.0, "max": 0.0, "note": "GRATUITO — atto standard tabellare (art. 2463-bis c.c.)"},
-            {"voce": "Imposta di registro", "min": 200.0, "max": 200.0, "note": "Fissa (DPR 131/1986)"},
+            {"voce": "Imposta di registro", "min": 200.0, "max": 200.0, "note": "Fissa (DPR 131/1986; dal 1/1/2027 D.Lgs. 123/2025)"},
             {"voce": "Bolli e diritti", "min": 0.0, "max": 0.0, "note": "ESENTI per SRLS (art. 3 c. 3 D.L. 1/2012)"},
             {"voce": "Diritto CCIAA (annuale)", "min": 120.0, "max": 120.0, "note": "Diritto annuale — varia per provincia"},
             {"voce": "Diritti di segreteria", "min": 0.0, "max": 0.0, "note": "ESENTI per SRLS (art. 3 c. 3 D.L. 1/2012: iscrizione esente da bollo e diritti di segreteria)"},
@@ -521,7 +521,7 @@ def costi_costituzione(
     elif tipo_societa == "spa":
         voci = [
             {"voce": "Onorario notarile", "min": 2500.0, "max": 4000.0, "note": "Varia per zona, complessità e capitale versato"},
-            {"voce": "Imposta di registro", "min": 200.0, "max": 200.0, "note": "Fissa (DPR 131/1986)"},
+            {"voce": "Imposta di registro", "min": 200.0, "max": 200.0, "note": "Fissa (DPR 131/1986; dal 1/1/2027 D.Lgs. 123/2025)"},
             {"voce": "Bolli e diritti", "min": 156.0, "max": 156.0, "note": "Marche da bollo su atto e copia"},
             {"voce": "Diritto CCIAA (annuale)", "min": 120.0, "max": 120.0, "note": "Diritto annuale — varia per provincia"},
             {"voce": "Diritti MiSE", "min": 90.0, "max": 90.0, "note": "Diritti di segreteria"},
@@ -529,33 +529,33 @@ def costi_costituzione(
         ]
         capitale_minimo = 50000.0
         capitale_consigliato = 50000.0
-        rif = "Art. 2327 c.c. — DPR 131/1986"
+        rif = "Art. 2327 c.c. — DPR 131/1986 (dal 1/1/2027 D.Lgs. 123/2025)"
         note_extra = "Capitale minimo €50.000 (art. 2327 c.c.); almeno il 25% dei conferimenti in denaro va versato all'atto della costituzione (art. 2342 co. 2 c.c.)."
 
     elif tipo_societa == "sas":
         voci = [
             {"voce": "Onorario notarile", "min": 1000.0, "max": 1500.0, "note": "Varia per zona e complessità"},
-            {"voce": "Imposta di registro", "min": 200.0, "max": 200.0, "note": "Fissa (DPR 131/1986)"},
+            {"voce": "Imposta di registro", "min": 200.0, "max": 200.0, "note": "Fissa (DPR 131/1986; dal 1/1/2027 D.Lgs. 123/2025)"},
             {"voce": "Bolli e diritti", "min": 156.0, "max": 156.0, "note": "Marche da bollo su atto e copia"},
             {"voce": "Diritto CCIAA (annuale)", "min": 120.0, "max": 120.0, "note": "Diritto annuale — varia per provincia"},
             {"voce": "Diritti di segreteria (Registro imprese)", "min": 90.0, "max": 90.0, "note": "D.M. 17/7/2012 Tab. A: 90 euro con modalità telematica"},
         ]
         capitale_minimo = 0.0
         capitale_consigliato = None
-        rif = "Artt. 2313-2324 c.c. — DPR 131/1986"
+        rif = "Artt. 2313-2324 c.c. — DPR 131/1986 (dal 1/1/2027 D.Lgs. 123/2025)"
         note_extra = "Nessun capitale minimo. Il socio accomandatario risponde illimitatamente; l'accomandante è limitato al conferimento."
 
     elif tipo_societa == "snc":
         voci = [
             {"voce": "Onorario notarile", "min": 800.0, "max": 1200.0, "note": "Varia per zona e complessità (atto pubblico o scrittura privata autenticata)"},
-            {"voce": "Imposta di registro", "min": 200.0, "max": 200.0, "note": "Fissa (DPR 131/1986)"},
+            {"voce": "Imposta di registro", "min": 200.0, "max": 200.0, "note": "Fissa (DPR 131/1986; dal 1/1/2027 D.Lgs. 123/2025)"},
             {"voce": "Bolli e diritti", "min": 156.0, "max": 156.0, "note": "Marche da bollo su atto e copia"},
             {"voce": "Diritto CCIAA (annuale)", "min": 120.0, "max": 120.0, "note": "Diritto annuale — varia per provincia"},
             {"voce": "Diritti di segreteria (Registro imprese)", "min": 90.0, "max": 90.0, "note": "D.M. 17/7/2012 Tab. A: 90 euro con modalità telematica"},
         ]
         capitale_minimo = 0.0
         capitale_consigliato = None
-        rif = "Artt. 2291-2312 c.c. — DPR 131/1986"
+        rif = "Artt. 2291-2312 c.c. — DPR 131/1986 (dal 1/1/2027 D.Lgs. 123/2025)"
         note_extra = "Nessun capitale minimo. Tutti i soci rispondono illimitatamente e solidalmente delle obbligazioni sociali."
 
     else:  # ditta_individuale

@@ -1081,6 +1081,8 @@ Per ciascuno, chiama `cerdef_leggi_provvedimento(guid)` per leggere massima e te
 ### Fase 3 — Quadro normativo
 Per le norme tributarie citate nelle sentenze, chiama `cite_law(reference)` per il testo vigente.
 Fonti tipiche: TUIR (DPR 917/1986), D.Lgs. 546/1992, DPR 633/1972 (IVA), D.Lgs. 472/1997.
+Dal 1/1/2027 le sostituiscono D.Lgs. 117/2026 (redditi), D.Lgs. 175/2024 (giustizia tributaria), D.Lgs. 10/2026 (IVA)
+e D.Lgs. 173/2024 (sanzioni), con altri numeri di articolo: cita la norma in vigore alla data dei fatti.
 
 ### Fase 4 — Giurisprudenza Cassazione (se pertinente)
 Se emergono principi di diritto rilevanti, cerca anche su Italgiure:

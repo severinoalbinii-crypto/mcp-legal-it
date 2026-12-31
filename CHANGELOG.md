@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed (testi unici fiscali dal 1/1/2027)
+- Dal 1° gennaio 2027 otto testi unici sostituiscono TUIR, IVA, registro, successioni, riscossione, accertamento, sanzioni e giustizia tributaria, con altri numeri di articolo. Gli strumenti fiscali citano ora, accanto alla norma valida fino al 31/12/2026, l'articolo che la sostituisce: per esempio art. 13 co. 1.1 TUIR → art. 13 co. 2 D.Lgs. 117/2026; art. 13 D.Lgs. 472/1997 → art. 14 D.Lgs. 173/2024. Le corrispondenze sono lette nel sottotitolo di ogni articolo nuovo su Normattiva (31/12/2026). **Nessun calcolo cambia**: gli importi riletti nei nuovi testi sono gli stessi.
+- `ricevuta_prestazione_occasionale`: con `anno` dal 2027 la ricevuta cita solo le norme nuove (art. 76 co. 1 lett. t) D.Lgs. 117/2026, art. 38 D.Lgs. 33/2025, art. 4 D.Lgs. 10/2026).
+- Risorse: tabella dei testi unici con le corrispondenze più usate. Corretta la tabella dei carichi di famiglia: niente maggiorazione per i figli disabili (soppressa dal 1/3/2022) e, tra gli altri familiari, solo gli ascendenti conviventi.
+- Non coperti: gli effetti della legge di bilancio 2027 (L. 242/2026), il cui testo è disponibile solo come immagine, e i coefficienti dell'usufrutto al nuovo tasso legale, non ancora pubblicati.
+
 ### Fixed (procura alle liti in Word)
 - `genera_procura_liti_docx`: la procura esclude il ricorso per cassazione, che vuole una procura speciale (art. 365 c.p.c.), come già fa `procura_alle_liti`; i benefici fiscali della mediazione richiamano anche l'art. 191 D.Lgs. 123/2025, che dal 1/1/2027 prende il posto dell'art. 17, co. 1 e 2, D.Lgs. 28/2010; la clausola privacy cita il Regolamento (UE) 2016/679 e le basi giuridiche degli artt. 6 e 9, senza chiedere un consenso non necessario; con un solo difensore il testo è al singolare.
 

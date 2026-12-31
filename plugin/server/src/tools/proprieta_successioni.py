@@ -1,5 +1,9 @@
 """Calcolo quote ereditarie, imposte di successione (D.Lgs. 346/1990), IMU (L. 160/2019),
-compravendita immobiliare (DPR 131/1986), usufrutto, cedolare secca, spese condominiali."""
+compravendita immobiliare (DPR 131/1986), usufrutto, cedolare secca, spese condominiali.
+
+Dal 1/1/2027 le norme fiscali citate confluiscono nei testi unici: registro, successioni, ipotecaria e
+catastale nel D.Lgs. 123/2025, accertamento dei valori nel D.Lgs. 141/2026, redditi e cedolare secca nel
+D.Lgs. 117/2026, IVA nel D.Lgs. 10/2026. Corrispondenze lette su Normattiva il 2026-12-31."""
 
 import json
 from pathlib import Path
@@ -142,6 +146,8 @@ def imposte_successione(
     """Calcola imposta di successione con franchigie, aliquote e imposte ipocatastali.
     Vigenza: D.Lgs. 346/1990 (TU successioni e donazioni); aliquote: 4% (linea retta), 6% (fratelli/altri parenti), 8% (estranei).
     Franchigie: €1.000.000 (coniuge/figli), €100.000 (fratelli), €0 (altri).
+    Dal 1/1/2027 art. 93 D.Lgs. 123/2025 (ex art. 7 D.Lgs. 346/1990), stesse aliquote e franchigie; ipotecaria e
+    catastale artt. 71 e 79 e allegato 2 (ex D.Lgs. 347/1990).
     Precisione: ESATTO (aliquote e franchigie di legge vigenti).
 
     Args:
@@ -199,7 +205,9 @@ def imposte_successione(
     else:
         result["totale_imposte"] = imposta
 
-    result["riferimento_normativo"] = "TU 346/1990 — Imposta sulle successioni e donazioni"
+    result["riferimento_normativo"] = (
+        "TU 346/1990 — Imposta sulle successioni e donazioni; dal 1/1/2027 art. 93 D.Lgs. 123/2025"
+    )
     return result
 
 
@@ -210,7 +218,8 @@ def calcolo_usufrutto(
     eta_usufruttuario: int,
 ) -> dict:
     """Calcola valore dell'usufrutto e della nuda proprietà in base all'età dell'usufruttuario.
-    Vigenza: DPR 131/1986 — Prospetto coefficienti usufrutto (aggiornato periodicamente).
+    Vigenza: DPR 131/1986 — Prospetto coefficienti usufrutto (aggiornato periodicamente); dal 1/1/2027 artt. 50 e
+    52 e allegato 4 del D.Lgs. 123/2025.
     Precisione: ESATTO (coefficienti tabellari ufficiali dell'Agenzia delle Entrate).
 
     Args:
@@ -245,7 +254,9 @@ def calcolo_usufrutto(
         "valore_nuda_proprieta": valore_nuda_proprieta,
         "percentuale_usufrutto": round(valore_usufrutto / valore_piena_proprieta * 100, 2),
         "percentuale_nuda_proprieta": round(valore_nuda_proprieta / valore_piena_proprieta * 100, 2),
-        "riferimento_normativo": "DPR 131/1986 — Prospetto coefficienti usufrutto",
+        "riferimento_normativo": (
+            "DPR 131/1986 — Prospetto coefficienti usufrutto; dal 1/1/2027 allegato 4 D.Lgs. 123/2025"
+        ),
     }
 
 
@@ -341,6 +352,7 @@ def imposte_compravendita(
     """Calcola imposte per acquisto immobile: registro, ipotecaria, catastale e IVA.
     Se da_costruttore=True si applica IVA (4%, 10% o 22%); altrimenti imposta di registro (2% o 9%).
     Vigenza: DPR 131/1986 — TU Imposta di registro (art. 1 Tariffa I e nota II-bis, come modificati dall'art. 10 D.Lgs. 23/2011, dal 1/1/2014); DPR 633/1972 (IVA). Verificata al 2026-09-29.
+    Dal 1/1/2027 art. 1 (commi 1-3 e nota I) della Tariffa parte I, allegato 1 del D.Lgs. 123/2025, stesse misure (9%, 2%, 15%, minimo 1.000 euro, 50 + 50 euro); IVA art. 34 D.Lgs. 10/2026.
     Le abitazioni di lusso (A/1, A/8, A/9) non godono mai dell'aliquota prima casa: registro 9% anche con prima_casa=True.
     Non sono inclusi l'imposta di bollo e le tasse ipotecarie/tributi catastali dovuti negli atti soggetti a IVA (nelle vendite tra privati ne e' esente ex art. 10 co. 3 D.Lgs. 23/2011); non gestisce le cessioni di immobili strumentali da impresa (ipotecaria 3%, catastale 1%).
     Precisione: INDICATIVO (totale_imposte esclude bollo e tasse ipotecarie delle vendite con IVA; base prezzo-valore dipende dalla rendita).
@@ -420,7 +432,9 @@ def imposte_compravendita(
         "prima_casa": prima_casa,
         "da_costruttore": da_costruttore,
         **imposte,
-        "riferimento_normativo": "DPR 131/1986 — TU Imposta di registro",
+        "riferimento_normativo": (
+            "DPR 131/1986 — TU Imposta di registro; dal 1/1/2027 D.Lgs. 123/2025, allegato 1, Tariffa parte I art. 1"
+        ),
     }
 
 
@@ -633,7 +647,7 @@ def calcolo_valore_catastale(
     rivalutazione del 20% ex art. 1-bis co. 7 DL 168/2004 e non vanno maggiorati ancora; il gruppo B
     usa 168 (140 x 1,2) sia in successione sia in compravendita (art. 309 co. 6 lett. b D.Lgs. 141/2026). Terreni (categoria 'T'):
     reddito dominicale rivalutato del 25% (art. 3 co. 51 L. 662/1996) x 90 (x 135 per l'IMU, co. 746 L. 160/2019).
-    Vigenza: DPR 131/1986 art. 52 co. 4-5; D.Lgs. 346/1990 art. 34; DL 168/2004 art. 1-bis co. 7; DL 262/2006 art. 2 c.45
+    Vigenza (dal 1/1/2027 artt. 299 e 309 D.Lgs. 141/2026, stessi moltiplicatori): DPR 131/1986 art. 52 co. 4-5; D.Lgs. 346/1990 art. 34; DL 168/2004 art. 1-bis co. 7; DL 262/2006 art. 2 c.45
     (dal 1/1/2027 confluiti negli artt. 299 e 309 del D.Lgs. 141/2026, stessi moltiplicatori). Verificata al 2026-09-29.
     Non accetta una data di riferimento (successioni aperte prima del 2006) e non gestisce l'esenzione IMU del gruppo E.
     Precisione: ESATTO (rivalutazione + moltiplicatore-base per categoria).
@@ -713,7 +727,10 @@ def calcolo_valore_catastale(
         "tipo": tipo,
         "coefficiente": coeff,
         "valore_catastale": valore_catastale,
-        "riferimento_normativo": "DPR 131/1986 art. 52; D.Lgs. 346/1990 art. 34; DL 168/2004 art. 1-bis; DL 262/2006 art. 2 c.45",
+        "riferimento_normativo": (
+            "DPR 131/1986 art. 52; D.Lgs. 346/1990 art. 34; DL 168/2004 art. 1-bis; DL 262/2006 art. 2 c.45; "
+            "dal 1/1/2027 artt. 299 e 309 D.Lgs. 141/2026"
+        ),
     }
 
 
@@ -817,6 +834,7 @@ def cedolare_secca(
 ) -> dict:
     """Confronta la convenienza tra cedolare secca e IRPEF ordinaria per redditi da locazione.
     Vigenza: D.Lgs. 23/2011 art. 3 co. 2 — aliquote: 21% (libero), 10% (concordato), 26% (brevi periodi); IRPEF ordinaria: base 95% del canone, 66,5% per il concordato (art. 8 co. 1 L. 431/1998, riduzione ulteriore del 30%). Verificata al 2026-09-29.
+    Dal 1/1/2027 D.Lgs. 117/2026: artt. 203-206 (cedolare secca) e art. 39 co. 5 e 7 (riduzioni del 5% e del 30%).
     Precisione: INDICATIVO per IRPEF (le addizionali regionali/comunali stimate al 2% variano per comune).
 
     Args:
@@ -839,6 +857,7 @@ def cedolare_secca(
     # IRPEF ordinaria: base imponibile = 95% del canone (abbattimento forfettario 5%,
     # art. 37 co. 4-bis TUIR); per i contratti concordati il reddito ex art. 34 TUIR e'
     # "ulteriormente ridotto del 30 per cento" (art. 8 co. 1 L. 431/1998): 95% x 70% = 66,5%.
+    # Dal 1/1/2027: art. 39 co. 5 e 7 e art. 36 D.Lgs. 117/2026.
     base_irpef = canone_annuo * 0.95
     if tipo == "concordato":
         base_irpef *= 0.70
@@ -869,7 +888,9 @@ def cedolare_secca(
         "risparmio_cedolare": risparmio,
         "opzione_conveniente": conveniente,
         "nota": "Con cedolare secca: nessun adeguamento ISTAT, no addizionali, no imposta registro",
-        "riferimento_normativo": "D.Lgs. 23/2011 art. 3 — Cedolare secca sugli affitti",
+        "riferimento_normativo": (
+            "D.Lgs. 23/2011 art. 3 — Cedolare secca sugli affitti; dal 1/1/2027 artt. 203-206 D.Lgs. 117/2026"
+        ),
     }
 
 
@@ -886,8 +907,9 @@ def imposta_registro_locazioni(
     del canone (art. 8 c. 1 L. 431/1998), cioè 1,4% effettivo; minimo €67 sulla prima annualità.
     Pagando per l'intera durata l'imposta è ridotta di una percentuale pari alla metà del tasso di interesse
     legale per il numero delle annualità (nota all'art. 5 della Tariffa, parte prima, DPR 131/1986).
-    Vigenza: art. 5 Tariffa parte I e art. 17 c. 3 DPR 131/1986 (ora art. 21 c. 3 del testo unico, D.Lgs.
-    123/2025); art. 8 c. 1 L. 431/1998. Aggiornata al 2026-09-29.
+    Vigenza: art. 5 Tariffa parte I e art. 17 c. 3 DPR 131/1986; art. 8 c. 1 L. 431/1998. Aggiornata al
+    2026-09-29. Dal 1/1/2027 D.Lgs. 123/2025, allegato 1, Tariffa parte I art. 5 (note I e II) e art. 21 c. 3;
+    base del 70% per il canone concordato: art. 39 c. 7 D.Lgs. 117/2026.
     Precisione: ESATTO (aliquote, base del 70%, minimo e sconto di legge; importi non arrotondati all'euro,
     l'arrotondamento del versamento in F24 non è applicato)
 
@@ -936,7 +958,10 @@ def imposta_registro_locazioni(
         "sconto_intera_durata": sconto,
         "minimo_applicato": prima_registrazione and imposta_annua < minimo,
         "nota": "Imposta a carico 50% locatore e 50% conduttore (salvo patto contrario)" if tipo == "libero" else "Canone concordato: 2% sul 70% del canone (art. 8 c. 1 L. 431/1998), 1,4% effettivo",
-        "riferimento_normativo": "DPR 131/1986 art. 5 Tariffa Parte I (D.Lgs. 123/2025); art. 8 L. 431/1998 — Imposta registro locazioni",
+        "riferimento_normativo": (
+            "DPR 131/1986 art. 5 Tariffa Parte I; art. 8 L. 431/1998 — Imposta registro locazioni; dal 1/1/2027 "
+            "D.Lgs. 123/2025, allegato 1, Tariffa parte I art. 5; art. 39 c. 7 D.Lgs. 117/2026"
+        ),
     }
 
 

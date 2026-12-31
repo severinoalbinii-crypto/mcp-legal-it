@@ -387,7 +387,7 @@ def pignoramento_stipendio(
     Vigenza: art. 545 c.p.c. (co. 3-5 per stipendi; co. 7 per le pensioni nel testo dell'art.
     21-bis DL 115/2022 conv. L. 142/2022: impignorabile il doppio dell'assegno sociale con un
     minimo di 1.000 euro; co. 8 per le somme accreditate su conto); art. 72-ter DPR 602/1973 per
-    i crediti fiscali dell'agente della riscossione.
+    i crediti fiscali dell'agente della riscossione (dal 1/1/2027 art. 171 D.Lgs. 33/2025, stesse quote).
     Precisione: ESATTO per le quote di legge (1/5 ordinario, fino a 1/3 alimentare, scaglioni
     fiscali); INDICATIVO per le pensioni, perché il minimo impignorabile dipende dall'assegno
     sociale dell'anno (incluso: 2026, circolare INPS 153/2025) — passare `assegno_sociale_mensile` aggiornato.
@@ -426,16 +426,17 @@ def pignoramento_stipendio(
         quota = 1 / 3
         descrizione = "Fino a 1/3 dello stipendio netto (art. 545 co. 3 c.p.c.) — misura fissata dal giudice"
     elif tipo_credito == "fiscale":
-        # Scaglioni art. 72-ter DPR 602/1973 (introdotto dal DL 16/2012, conv. L. 44/2012)
+        # Scaglioni art. 72-ter DPR 602/1973 (introdotto dal DL 16/2012, conv. L. 44/2012);
+        # dal 1/1/2027 art. 171 D.Lgs. 33/2025, co. 1 (1/10 e 1/7) e co. 2 (1/5)
         if stipendio_netto_mensile <= 2500:
             quota = 1 / 10
-            descrizione = "1/10 — stipendio netto ≤ €2.500 (art. 72-ter DPR 602/73)"
+            descrizione = "1/10 — stipendio netto ≤ €2.500 (art. 72-ter DPR 602/73; dal 1/1/2027 art. 171 D.Lgs. 33/2025)"
         elif stipendio_netto_mensile <= 5000:
             quota = 1 / 7
-            descrizione = "1/7 — stipendio netto €2.500-5.000 (art. 72-ter DPR 602/73)"
+            descrizione = "1/7 — stipendio netto €2.500-5.000 (art. 72-ter DPR 602/73; dal 1/1/2027 art. 171 D.Lgs. 33/2025)"
         else:
             quota = 1 / 5
-            descrizione = "1/5 — stipendio netto > €5.000 (art. 72-ter DPR 602/73)"
+            descrizione = "1/5 — stipendio netto > €5.000 (art. 72-ter DPR 602/73; dal 1/1/2027 art. 171 D.Lgs. 33/2025)"
     elif tipo_credito == "concorso_crediti":
         quota = 1 / 2
         descrizione = "Fino a 1/2 in caso di concorso di crediti (art. 545 co. 5 c.p.c.)"
@@ -470,7 +471,7 @@ def pignoramento_stipendio(
             "dell'assegno sociale (art. 545 co. 8 c.p.c.)"
         ),
         "descrizione": descrizione,
-        "riferimento_normativo": "Art. 545 c.p.c. (co. 7 nel testo dell'art. 21-bis DL 115/2022 conv. L. 142/2022); art. 72-ter DPR 602/1973",
+        "riferimento_normativo": "Art. 545 c.p.c. (co. 7 nel testo dell'art. 21-bis DL 115/2022 conv. L. 142/2022); art. 72-ter DPR 602/1973 (dal 1/1/2027 art. 171 D.Lgs. 33/2025)",
     }
     if pensione and assegno_sociale_mensile is None:
         result["avvertenza"] = (
@@ -815,11 +816,13 @@ def tassazione_atti(
 ) -> dict:
     """Calcola l'imposta di registro dovuta su atti giudiziari, secondo il contenuto dell'atto.
     Vigenza: DPR 131/1986, Tariffa parte I art. 8 lett. a-g con Note I e II, art. 11, artt. 40 e 41 co. 2
-    (testo in vigore al 2026-09-29, fino al 31/12/2026: dal 1/1/2027 si applica il D.Lgs. 123/2025,
-    artt. 204-205 e 45 co. 2, da rileggere); misura fissa 200 euro (art. 26 co. 2 DL 104/2013);
+    (testo in vigore fino al 31/12/2026); misura fissa 200 euro (art. 26 co. 2 DL 104/2013);
     art. 10 D.Lgs. 23/2011 (art. 1 Tariffa: 9%, 2% prima casa, minimo 1.000 euro);
     art. 46 co. 1 L. 374/1991 (cause fino a 1.033,00 euro: solo contributo unificato, circ. AdE 30/E/2022);
     art. 17 co. 2 D.Lgs. 28/2010 (accordo di mediazione esente fino a 100.000 euro).
+    Dal 1/1/2027 D.Lgs. 123/2025, riletto il 2026-12-31, con le stesse misure: Tariffa (allegato 1) parte I
+    art. 8 lett. a-f con Note I e II, art. 1 co. 1-2 (9%, 2%, minimo 1.000 euro) e art. 12 (200 euro),
+    artt. 44 e 45 co. 2, art. 191 co. 2 (mediazione). L'art. 46 L. 374/1991 non è toccato.
     Precisione: INDICATIVO (imposte ipotecaria e catastale escluse; la misura applicata dall'ufficio a ordinanze
         di assegnazione e a condanne solo in parte soggette a IVA dipende dalla prassi; nessun arrotondamento
         all'euro per gli atti giudiziari dal 1/1/2025, art. 41 co. 1 come modificato dal D.Lgs. 139/2024)
@@ -871,9 +874,10 @@ def tassazione_atti(
             "descrizione": descrizione,
             "riferimento_normativo": (
                 "DPR 131/1986, Tariffa parte I art. 8 (Note I e II), art. 41 co. 2; art. 26 co. 2 DL 104/2013; "
-                "art. 10 D.Lgs. 23/2011; art. 46 L. 374/1991; art. 17 D.Lgs. 28/2010"
+                "art. 10 D.Lgs. 23/2011; art. 46 L. 374/1991; art. 17 D.Lgs. 28/2010; dal 1/1/2027 D.Lgs. 123/2025, "
+                "allegato 1 parte I artt. 1, 8 e 12, artt. 44, 45 co. 2 e 191 co. 2"
             ),
-            "avvertenze": "Imposte ipotecaria e catastale escluse. Dal 1/1/2027 si applica il D.Lgs. 123/2025.",
+            "avvertenze": "Imposte ipotecaria e catastale escluse. Dal 1/1/2027 si applica il D.Lgs. 123/2025, con le stesse misure.",
         }
 
     # art. 46 co. 1 L. 374/1991: causes up to 1.033,00 euro pay only the contributo unificato

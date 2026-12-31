@@ -553,7 +553,8 @@ def calcolo_inflazione(
 
 
 # Imposta sostitutiva sulle rivalutazioni del TFR: art. 11 co. 3 D.Lgs. 47/2000 (11%);
-# 17% per le rivalutazioni decorrenti dal 1 gennaio 2015 (L. 190/2014 art. 1 co. 623 e 625).
+# 17% per le rivalutazioni decorrenti dal 1 gennaio 2015 (L. 190/2014 art. 1 co. 623 e 625);
+# dal 1/1/2027 art. 36 co. 1 e 2 D.Lgs. 33/2025 (17%, a riduzione del fondo).
 _ALIQUOTA_IMPOSTA_TFR_FINO_2014 = 0.11
 _ALIQUOTA_IMPOSTA_TFR_DAL_2015 = 0.17
 
@@ -574,7 +575,8 @@ def rivalutazione_tfr(
     47/2000: 11% fino al 2014, 17% dalle rivalutazioni decorrenti dal 1° gennaio 2015, art. 1 co.
     623 e 625 L. 190/2014), che è imputata a riduzione del fondo (art. 11 co. 4): dall'anno
     successivo la rivalutazione si calcola quindi sul fondo al netto dell'imposta già trattenuta.
-    Vigenza: Art. 2120 c.c.; art. 11 D.Lgs. 47/2000 (verificato su Normattiva il 2026-09-29);
+    Vigenza: Art. 2120 c.c.; art. 11 D.Lgs. 47/2000 (verificato su Normattiva il 2026-09-29), dal
+    1/1/2027 art. 36 D.Lgs. 33/2025 (stessa aliquota del 17%);
     indici FOI ISTAT base 2015=100 raccordata (dal 2026 base 2025=100, coefficiente ufficiale
     1,214). La variazione dicembre/dicembre usa il valore UFFICIALE del comunicato ISTAT in GU
     quando pubblicato.
@@ -660,7 +662,7 @@ def rivalutazione_tfr(
         "riferimento_normativo": (
             "Art. 2120 c.c. — rivalutazione 1.5% fisso + 75% FOI ISTAT; "
             "art. 11 D.Lgs. 47/2000 — imposta sostitutiva 11% fino al 2014, 17% dal 2015, "
-            "imputata a riduzione del fondo"
+            "imputata a riduzione del fondo; dal 1/1/2027 art. 36 D.Lgs. 33/2025"
         ),
         "avvertenza": _formatta_avvertenza(sostituzioni),
         "dettaglio_anni": dettaglio,

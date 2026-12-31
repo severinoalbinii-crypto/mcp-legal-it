@@ -15,7 +15,7 @@ _TIMEOUT = httpx.Timeout(30.0, connect=10.0)
 
 
 def checksum_partita_iva(piva: str) -> bool:
-    """Luhn-like checksum for Italian 11-digit VAT numbers (DPR 633/1972 art. 35)."""
+    """Luhn-like checksum for Italian 11-digit VAT numbers (DPR 633/1972 art. 35; art. 68 D.Lgs. 10/2026 from 2027)."""
     piva = piva.strip().replace(" ", "")
     if not piva.isdigit() or len(piva) != 11:
         return False

@@ -438,6 +438,8 @@ def fattura_avvocato(
     """Genera struttura fattura avvocato con CPA, IVA e ritenuta d'acconto.
     Vigenza: L. 190/2014 (regime forfettario); DPR 633/1972 (IVA); DPR 600/1973 (ritenuta);
     DPR 642/1972 (imposta di bollo di 2 euro sulle fatture senza IVA oltre 77,47 euro).
+    Dal 1/1/2027 artt. 232-243 D.Lgs. 117/2026 (forfettario), art. 34 D.Lgs. 10/2026 (IVA), art. 38 D.Lgs. 33/2025
+    (ritenuta), art. 139 e allegato 3 D.Lgs. 123/2025 (bollo).
     Precisione: ESATTO (importi di legge: CPA 4%, IVA 22%, ritenuta 20%, bollo 2 euro). Ogni riga è
         arrotondata al centesimo, con la metà per eccesso (art. 5 Reg. CE 1103/97).
     Convenzione: nel forfettario la CPA è calcolata sul solo compenso; il bollo riaddebitato è aggiunto dopo.
@@ -477,12 +479,12 @@ def fattura_avvocato(
         voci.append({"descrizione": "Ritenuta d'acconto 20% (su compenso)", "importo": -ritenuta_importo})
         totale = _q(Decimal(str(imponibile_iva)) + Decimal(str(iva_importo)) - Decimal(str(ritenuta_importo)))
     else:
-        voci.append({"descrizione": "IVA: esente (regime forfettario art. 1 c. 54-89 L. 190/2014)", "importo": 0.0})
+        voci.append({"descrizione": "IVA: esente (regime forfettario art. 1 c. 54-89 L. 190/2014; dal 1/1/2027 artt. 232-243 D.Lgs. 117/2026)", "importo": 0.0})
         # Fattura senza IVA di importo superiore a 77,47 euro: imposta di bollo di 2 euro
         # (art. 13 Tariffa parte I DPR 642/1972), a carico del cliente se addebitata in fattura
         if imponibile_iva > 77.47:
             bollo = 2.0
-            voci.append({"descrizione": "Imposta di bollo (DPR 642/1972)", "importo": bollo})
+            voci.append({"descrizione": "Imposta di bollo (DPR 642/1972; dal 1/1/2027 D.Lgs. 123/2025)", "importo": bollo})
         totale = _q(Decimal(str(imponibile_iva)) + Decimal(str(bollo)))
 
     return {

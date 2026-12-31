@@ -5,13 +5,13 @@
    "arguments": {
     "imposta_anno_precedente": 10000.0
    },
-   "expected": "{\"imposta_anno_precedente\":10000.0,\"acconto_dovuto\":true,\"acconto_totale\":10000.0,\"primo_acconto\":{\"importo\":4000.0,\"percentuale\":40,\"scadenza\":\"30 giugno (o 30 luglio con maggiorazione 0.40%)\"},\"secondo_acconto\":{\"importo\":6000.0,\"percentuale\":60,\"scadenza\":\"30 novembre\"},\"riferimento_normativo\":\"Art. 3, comma 4, D.Lgs. 23/2011\"}"
+   "expected": "{\"imposta_anno_precedente\":10000.0,\"acconto_dovuto\":true,\"acconto_totale\":10000.0,\"primo_acconto\":{\"importo\":4000.0,\"percentuale\":40,\"scadenza\":\"30 giugno (o 30 luglio con maggiorazione 0.40%)\"},\"secondo_acconto\":{\"importo\":6000.0,\"percentuale\":60,\"scadenza\":\"30 novembre\"},\"riferimento_normativo\":\"Art. 3, comma 4, D.Lgs. 23/2011; dal 1/1/2027 art. 203 D.Lgs. 117/2026\"}"
   },
   "acconto_irpef": {
    "arguments": {
     "imposta_anno_precedente": 10000.0
    },
-   "expected": "{\"imposta_anno_precedente\":10000.0,\"metodo\":\"storico\",\"acconto_dovuto\":true,\"acconto_totale\":10000.0,\"primo_acconto\":{\"importo\":4000.0,\"percentuale\":40,\"scadenza\":\"30 giugno (o 30 luglio con maggiorazione 0.40%)\"},\"secondo_acconto\":{\"importo\":6000.0,\"percentuale\":60,\"scadenza\":\"30 novembre\"},\"nota_previsionale\":null,\"riferimento_normativo\":\"Art. 17 D.P.R. 435/2001 — Art. 4 D.L. 69/1989\"}"
+   "expected": "{\"imposta_anno_precedente\":10000.0,\"metodo\":\"storico\",\"acconto_dovuto\":true,\"acconto_totale\":10000.0,\"primo_acconto\":{\"importo\":4000.0,\"percentuale\":40,\"scadenza\":\"30 giugno (o 30 luglio con maggiorazione 0.40%)\"},\"secondo_acconto\":{\"importo\":6000.0,\"percentuale\":60,\"scadenza\":\"30 novembre\"},\"nota_previsionale\":null,\"riferimento_normativo\":\"Art. 17 D.P.R. 435/2001 — Art. 4 D.L. 69/1989; dal 1/1/2027 artt. 72 e 74 D.Lgs. 33/2025\"}"
   },
   "assegno_unico": {
    "arguments": {
@@ -119,13 +119,13 @@
     "categoria": "A/2",
     "rendita_catastale": 900.0
    },
-   "expected": "{\"rendita_catastale\":900.0,\"rendita_rivalutata\":945.0,\"categoria\":\"A/2\",\"tipo\":\"successione\",\"coefficiente\":120.0,\"valore_catastale\":113400.0,\"riferimento_normativo\":\"DPR 131/1986 art. 52; D.Lgs. 346/1990 art. 34; DL 168/2004 art. 1-bis; DL 262/2006 art. 2 c.45\"}"
+   "expected": "{\"rendita_catastale\":900.0,\"rendita_rivalutata\":945.0,\"categoria\":\"A/2\",\"tipo\":\"successione\",\"coefficiente\":120.0,\"valore_catastale\":113400.0,\"riferimento_normativo\":\"DPR 131/1986 art. 52; D.Lgs. 346/1990 art. 34; DL 168/2004 art. 1-bis; DL 262/2006 art. 2 c.45; dal 1/1/2027 artt. 299 e 309 D.Lgs. 141/2026\"}"
   },
   "cedolare_secca": {
    "arguments": {
     "canone_annuo": 10000.0
    },
-   "expected": "{\"canone_annuo\":10000.0,\"tipo_contratto\":\"libero\",\"cedolare_secca\":{\"aliquota_pct\":21.0,\"imposta\":2100.0},\"irpef_ordinaria\":{\"base_imponibile_95_pct\":9500.0,\"aliquota_marginale_pct\":38,\"imposta_irpef\":3610.0,\"addizionali_stimate\":190.0,\"totale\":3800.0},\"risparmio_cedolare\":1700.0,\"opzione_conveniente\":\"cedolare_secca\",\"nota\":\"Con cedolare secca: nessun adeguamento ISTAT, no addizionali, no imposta registro\",\"riferimento_normativo\":\"D.Lgs. 23/2011 art. 3 — Cedolare secca sugli affitti\"}"
+   "expected": "{\"canone_annuo\":10000.0,\"tipo_contratto\":\"libero\",\"cedolare_secca\":{\"aliquota_pct\":21.0,\"imposta\":2100.0},\"irpef_ordinaria\":{\"base_imponibile_95_pct\":9500.0,\"aliquota_marginale_pct\":38,\"imposta_irpef\":3610.0,\"addizionali_stimate\":190.0,\"totale\":3800.0},\"risparmio_cedolare\":1700.0,\"opzione_conveniente\":\"cedolare_secca\",\"nota\":\"Con cedolare secca: nessun adeguamento ISTAT, no addizionali, no imposta registro\",\"riferimento_normativo\":\"D.Lgs. 23/2011 art. 3 — Cedolare secca sugli affitti; dal 1/1/2027 artt. 203-206 D.Lgs. 117/2026\"}"
   },
   "compenso_ctu": {
    "arguments": {
@@ -215,45 +215,45 @@
    "arguments": {
     "tipo_societa": "srl"
    },
-   "expected": "{\"tipo_societa\":\"srl\",\"voci_costo\":[{\"voce\":\"Onorario notarile\",\"min\":1500.0,\"max\":2500.0,\"note\":\"Varia per zona e complessità statuto\"},{\"voce\":\"Imposta di registro\",\"min\":200.0,\"max\":200.0,\"note\":\"Fissa (DPR 131/1986)\"},{\"voce\":\"Bolli e diritti\",\"min\":156.0,\"max\":156.0,\"note\":\"Marche da bollo su atto e copia\"},{\"voce\":\"Diritto CCIAA (annuale)\",\"min\":120.0,\"max\":120.0,\"note\":\"Diritto annuale — varia per provincia\"},{\"voce\":\"Diritti MiSE (pratiche Registro Imprese)\",\"min\":90.0,\"max\":90.0,\"note\":\"Diritti di segreteria\"},{\"voce\":\"Tassa di concessione governativa\",\"min\":309.87,\"max\":309.87,\"note\":\"Art. 23 Tariffa TCG\"}],\"totale_stimato_min\":2375.87,\"totale_stimato_max\":3375.87,\"totale_stimato_formato\":\"€2.375,87 – €3.375,87\",\"capitale_minimo\":1.0,\"capitale_consigliato\":10000.0,\"note\":\"Il capitale minimo legale è €1, ma è consigliato almeno €10.000 per operatività e credibilità.\",\"avvertenza\":\"INDICATIVO — i costi notarili variano per zona geografica e complessità dell'operazione. Richiedere preventivo al notaio.\",\"riferimento_normativo\":\"Art. 2463 c.c. — Tariffa parte I DPR 131/1986 — Tariffa DPR 642/1972 art. 1 co. 1-bis.1 — art. 23 Tariffa DPR 641/1972 — D.M. 17/7/2012 (diritti di segreteria)\"}"
+   "expected": "{\"tipo_societa\":\"srl\",\"voci_costo\":[{\"voce\":\"Onorario notarile\",\"min\":1500.0,\"max\":2500.0,\"note\":\"Varia per zona e complessità statuto\"},{\"voce\":\"Imposta di registro\",\"min\":200.0,\"max\":200.0,\"note\":\"Fissa (DPR 131/1986; dal 1/1/2027 D.Lgs. 123/2025)\"},{\"voce\":\"Bolli e diritti\",\"min\":156.0,\"max\":156.0,\"note\":\"Marche da bollo su atto e copia\"},{\"voce\":\"Diritto CCIAA (annuale)\",\"min\":120.0,\"max\":120.0,\"note\":\"Diritto annuale — varia per provincia\"},{\"voce\":\"Diritti MiSE (pratiche Registro Imprese)\",\"min\":90.0,\"max\":90.0,\"note\":\"Diritti di segreteria\"},{\"voce\":\"Tassa di concessione governativa\",\"min\":309.87,\"max\":309.87,\"note\":\"Art. 23 Tariffa TCG\"}],\"totale_stimato_min\":2375.87,\"totale_stimato_max\":3375.87,\"totale_stimato_formato\":\"€2.375,87 – €3.375,87\",\"capitale_minimo\":1.0,\"capitale_consigliato\":10000.0,\"note\":\"Il capitale minimo legale è €1, ma è consigliato almeno €10.000 per operatività e credibilità.\",\"avvertenza\":\"INDICATIVO — i costi notarili variano per zona geografica e complessità dell'operazione. Richiedere preventivo al notaio.\",\"riferimento_normativo\":\"Art. 2463 c.c. — Tariffa parte I DPR 131/1986 — Tariffa DPR 642/1972 art. 1 co. 1-bis.1 — art. 23 Tariffa DPR 641/1972 (dal 1/1/2027 D.Lgs. 123/2025 per registro e bollo, D.Lgs. 174/2024 per le concessioni governative) — D.M. 17/7/2012 (diritti di segreteria)\"}"
   },
   "detrazione_altri_familiari": {
    "arguments": {
     "n_familiari": 2,
     "reddito_complessivo": 10000.0
    },
-   "expected": "{\"reddito_complessivo\":10000.0,\"n_familiari\":2,\"soglia_reddito\":80000,\"rapporto\":0.875,\"detrazione_unitaria_teorica\":750,\"detrazione_per_familiare\":656.25,\"detrazione_totale\":1312.5,\"riferimento_normativo\":\"Art. 12, comma 1, lett. d) e comma 4 TUIR — D.P.R. 917/1986\"}"
+   "expected": "{\"reddito_complessivo\":10000.0,\"n_familiari\":2,\"soglia_reddito\":80000,\"rapporto\":0.875,\"detrazione_unitaria_teorica\":750,\"detrazione_per_familiare\":656.25,\"detrazione_totale\":1312.5,\"riferimento_normativo\":\"Art. 12, comma 1, lett. d) e comma 4 TUIR — D.P.R. 917/1986; dal 1/1/2027 art. 12, comma 1, lett. d) e comma 5 D.Lgs. 117/2026\"}"
   },
   "detrazione_assegno_coniuge": {
    "arguments": {
     "reddito_complessivo": 10000.0
    },
-   "expected": "{\"reddito_complessivo\":10000.0,\"fascia\":\"8.501-28.000€\",\"detrazione\":1858.37,\"nota\":\"L'assegno periodico al coniuge e reddito assimilato al lavoro dipendente per il percipiente e onere deducibile per chi lo versa.\",\"riferimento_normativo\":\"Art. 13, commi 5-bis e 6 TUIR (misura del comma 3) — Art. 10, comma 1, lett. c) TUIR\"}"
+   "expected": "{\"reddito_complessivo\":10000.0,\"fascia\":\"8.501-28.000€\",\"detrazione\":1858.37,\"nota\":\"L'assegno periodico al coniuge e reddito assimilato al lavoro dipendente per il percipiente e onere deducibile per chi lo versa.\",\"riferimento_normativo\":\"Art. 13, commi 5-bis e 6 TUIR (misura del comma 3) — Art. 10, comma 1, lett. c) TUIR; dal 1/1/2027 art. 13, commi 6 e 8, e art. 10, comma 1, lett. c) D.Lgs. 117/2026\"}"
   },
   "detrazione_canone_locazione": {
    "arguments": {
     "reddito_complessivo": 10000.0
    },
-   "expected": "{\"reddito_complessivo\":10000.0,\"tipo_contratto\":\"libero\",\"detrazione\":300,\"nota_giovani\":null,\"riferimento_normativo\":\"Art. 16 TUIR — D.P.R. 917/1986\"}"
+   "expected": "{\"reddito_complessivo\":10000.0,\"tipo_contratto\":\"libero\",\"detrazione\":300,\"nota_giovani\":null,\"riferimento_normativo\":\"Art. 16 TUIR — D.P.R. 917/1986; dal 1/1/2027 art. 16 D.Lgs. 117/2026\"}"
   },
   "detrazione_coniuge": {
    "arguments": {
     "reddito_complessivo": 10000.0
    },
-   "expected": "{\"reddito_complessivo\":10000.0,\"fascia\":\"fino a 15.000€\",\"maggiorazione\":0,\"detrazione\":726.67,\"limite_reddito_coniuge\":2840.51,\"riferimento_normativo\":\"Art. 12, comma 1, lett. a) e b), commi 2 e 4 TUIR — D.P.R. 917/1986\"}"
+   "expected": "{\"reddito_complessivo\":10000.0,\"fascia\":\"fino a 15.000€\",\"maggiorazione\":0,\"detrazione\":726.67,\"limite_reddito_coniuge\":2840.51,\"riferimento_normativo\":\"Art. 12, comma 1, lett. a) e b), commi 2 e 4 TUIR — D.P.R. 917/1986; dal 1/1/2027 art. 12, comma 1, lett. a) e b), commi 2 e 5 D.Lgs. 117/2026\"}"
   },
   "detrazione_figli": {
    "arguments": {
     "n_figli_over21": 2,
     "reddito_complessivo": 10000.0
    },
-   "expected": "{\"reddito_complessivo\":10000.0,\"n_figli_over21\":2,\"n_figli_disabili\":0,\"soglia_reddito\":110000,\"rapporto\":0.909,\"dettaglio\":[{\"figlio\":1,\"tipo\":\"ordinario\",\"detrazione_teorica\":950,\"importo\":863.55},{\"figlio\":2,\"tipo\":\"ordinario\",\"detrazione_teorica\":950,\"importo\":863.55}],\"detrazione_totale\":1727.1,\"riferimento_normativo\":\"Art. 12, comma 1, lett. c) e comma 4 TUIR — D.P.R. 917/1986 (mod. D.Lgs. 230/2021)\"}"
+   "expected": "{\"reddito_complessivo\":10000.0,\"n_figli_over21\":2,\"n_figli_disabili\":0,\"soglia_reddito\":110000,\"rapporto\":0.909,\"dettaglio\":[{\"figlio\":1,\"tipo\":\"ordinario\",\"detrazione_teorica\":950,\"importo\":863.55},{\"figlio\":2,\"tipo\":\"ordinario\",\"detrazione_teorica\":950,\"importo\":863.55}],\"detrazione_totale\":1727.1,\"riferimento_normativo\":\"Art. 12, comma 1, lett. c) e comma 4 TUIR — D.P.R. 917/1986 (mod. D.Lgs. 230/2021); dal 1/1/2027 art. 12, comma 1, lett. c) e comma 5 D.Lgs. 117/2026\"}"
   },
   "detrazione_pensione": {
    "arguments": {
     "reddito_complessivo": 10000.0
    },
-   "expected": "{\"reddito_complessivo\":10000.0,\"giorni\":365,\"fascia\":\"8.501-28.000€\",\"detrazione_annua_piena\":1858.37,\"minimo_applicabile\":0,\"aumento_comma_3_bis\":0,\"detrazione_rapportata\":1858.37,\"riferimento_normativo\":\"Art. 13, commi 3, 3-bis e 6 TUIR — D.P.R. 917/1986\"}"
+   "expected": "{\"reddito_complessivo\":10000.0,\"giorni\":365,\"fascia\":\"8.501-28.000€\",\"detrazione_annua_piena\":1858.37,\"minimo_applicabile\":0,\"aumento_comma_3_bis\":0,\"detrazione_rapportata\":1858.37,\"riferimento_normativo\":\"Art. 13, commi 3, 3-bis e 6 TUIR — D.P.R. 917/1986; dal 1/1/2027 art. 13, commi 3, 4 e 8 D.Lgs. 117/2026\"}"
   },
   "dichiarazione_553_cpc": {
    "arguments": {
@@ -296,7 +296,7 @@
    "arguments": {
     "provvigioni": 10000.0
    },
-   "expected": "{\"provvigioni\":10000.0,\"tipo_agente\":\"monocommittente\",\"anno\":2026,\"contributo_enasarco\":{\"aliquota_totale\":17.0,\"aliquota_agente\":8.5,\"contributo_totale\":1700.0,\"quota_agente\":850.0,\"quota_preponente\":850.0,\"provvigioni_soggette_a_contributo\":10000.0,\"provvigioni_oltre_massimale\":0.0,\"minimale_annuo\":1026.0,\"massimale_annuo\":45717.0},\"iva_22pct\":2200.0,\"ritenuta_acconto\":{\"base\":5000.0,\"aliquota\":23.0,\"importo\":1150.0,\"nota\":\"23% sul 50% delle provvigioni (art. 25-bis DPR 600/1973)\"},\"totale_fattura\":12200.0,\"netto_a_pagare\":10200.0,\"nota\":\"Il preponente versa la propria quota Enasarco (€850,00) e trattiene dalla fattura la quota agente (€850,00) + ritenuta (€1.150,00)\",\"riferimento_normativo\":\"Art. 1742 c.c. — Regolamento Enasarco (attivita' istituzionali) artt. 4-5 — Art. 25-bis DPR 600/1973\"}"
+   "expected": "{\"provvigioni\":10000.0,\"tipo_agente\":\"monocommittente\",\"anno\":2026,\"contributo_enasarco\":{\"aliquota_totale\":17.0,\"aliquota_agente\":8.5,\"contributo_totale\":1700.0,\"quota_agente\":850.0,\"quota_preponente\":850.0,\"provvigioni_soggette_a_contributo\":10000.0,\"provvigioni_oltre_massimale\":0.0,\"minimale_annuo\":1026.0,\"massimale_annuo\":45717.0},\"iva_22pct\":2200.0,\"ritenuta_acconto\":{\"base\":5000.0,\"aliquota\":23.0,\"importo\":1150.0,\"nota\":\"23% sul 50% delle provvigioni (art. 25-bis DPR 600/1973)\"},\"totale_fattura\":12200.0,\"netto_a_pagare\":10200.0,\"nota\":\"Il preponente versa la propria quota Enasarco (€850,00) e trattiene dalla fattura la quota agente (€850,00) + ritenuta (€1.150,00)\",\"riferimento_normativo\":\"Art. 1742 c.c. — Regolamento Enasarco (attivita' istituzionali) artt. 4-5 — Art. 25-bis DPR 600/1973 (dal 1/1/2027 art. 39 D.Lgs. 33/2025)\"}"
   },
   "fattura_professionista": {
    "arguments": {
@@ -559,7 +559,7 @@
    "arguments": {
     "stipendio_netto_mensile": 10000.0
    },
-   "expected": "{\"stipendio_netto_mensile\":10000.0,\"pensione\":false,\"tipo_credito\":\"ordinario\",\"quota_pignorabile\":0.2,\"base_di_calcolo\":10000.0,\"importo_pignorabile\":2000.0,\"importo_non_pignorabile\":8000.0,\"assegno_sociale_mensile\":546.24,\"minimo_impignorabile_pensioni\":1092.48,\"nota_pensioni\":\"Per le pensioni è impignorabile la parte fino al doppio dell'assegno sociale, con un minimo di 1.000 euro (€1.092,48 con l'assegno sociale indicato); la quota si applica solo all'eccedenza (art. 545 co. 7 c.p.c.). Assegno sociale incluso: anno 2026 — aggiornarlo con `assegno_sociale_mensile`.\",\"nota_conto_corrente\":\"Somme accreditate su conto prima del pignoramento: pignorabili solo oltre il triplo dell'assegno sociale (art. 545 co. 8 c.p.c.)\",\"descrizione\":\"1/5 dello stipendio netto (art. 545 co. 4 c.p.c.)\",\"riferimento_normativo\":\"Art. 545 c.p.c. (co. 7 nel testo dell'art. 21-bis DL 115/2022 conv. L. 142/2022); art. 72-ter DPR 602/1973\"}"
+   "expected": "{\"stipendio_netto_mensile\":10000.0,\"pensione\":false,\"tipo_credito\":\"ordinario\",\"quota_pignorabile\":0.2,\"base_di_calcolo\":10000.0,\"importo_pignorabile\":2000.0,\"importo_non_pignorabile\":8000.0,\"assegno_sociale_mensile\":546.24,\"minimo_impignorabile_pensioni\":1092.48,\"nota_pensioni\":\"Per le pensioni è impignorabile la parte fino al doppio dell'assegno sociale, con un minimo di 1.000 euro (€1.092,48 con l'assegno sociale indicato); la quota si applica solo all'eccedenza (art. 545 co. 7 c.p.c.). Assegno sociale incluso: anno 2026 — aggiornarlo con `assegno_sociale_mensile`.\",\"nota_conto_corrente\":\"Somme accreditate su conto prima del pignoramento: pignorabili solo oltre il triplo dell'assegno sociale (art. 545 co. 8 c.p.c.)\",\"descrizione\":\"1/5 dello stipendio netto (art. 545 co. 4 c.p.c.)\",\"riferimento_normativo\":\"Art. 545 c.p.c. (co. 7 nel testo dell'art. 21-bis DL 115/2022 conv. L. 142/2022); art. 72-ter DPR 602/1973 (dal 1/1/2027 art. 171 D.Lgs. 33/2025)\"}"
   },
   "prescrizione_reato": {
    "arguments": {
@@ -584,7 +584,7 @@
     "giorni": 30,
     "tasso_lordo_pct": 5.0
    },
-   "expected": "{\"capitale\":10000.0,\"tasso_lordo_pct\":5.0,\"giorni\":30,\"tipo_sottostante\":\"titoli_stato\",\"interessi_lordi\":41.1,\"aliquota_pct\":12.5,\"imposta\":5.14,\"interessi_netti\":35.96,\"rendimento_netto_annuo_pct\":4.375,\"riferimento_normativo\":\"D.Lgs. 239/1996 (titoli di Stato 12,5%) — D.L. 66/2014 (altri strumenti 26%)\"}"
+   "expected": "{\"capitale\":10000.0,\"tasso_lordo_pct\":5.0,\"giorni\":30,\"tipo_sottostante\":\"titoli_stato\",\"interessi_lordi\":41.1,\"aliquota_pct\":12.5,\"imposta\":5.14,\"interessi_netti\":35.96,\"rendimento_netto_annuo_pct\":4.375,\"riferimento_normativo\":\"D.Lgs. 239/1996 (titoli di Stato 12,5%; dal 1/1/2027 art. 63 D.Lgs. 33/2025) — D.L. 66/2014 (altri strumenti 26%)\"}"
   },
   "quorum_assembleari": {
    "arguments": {
@@ -602,7 +602,7 @@
     "importo_totale": 10000.0,
     "n_rate": 2
    },
-   "expected": "{\"importo_totale\":10000.0,\"n_rate\":2,\"tasso_interesse_annuo_pct\":4.0,\"piano_rate\":[{\"rata\":1,\"data_scadenza\":\"2023-01-01\",\"importo_capitale\":5000.0,\"percentuale_interessi\":0.0,\"interessi\":0.0,\"rata_totale\":5000.0},{\"rata\":2,\"data_scadenza\":\"2023-02-16\",\"importo_capitale\":5000.0,\"percentuale_interessi\":0.18,\"interessi\":9.0,\"rata_totale\":5009.0}],\"totale_interessi\":9.0,\"totale_versato\":10009.0,\"riferimento_normativo\":\"Art. 20 D.Lgs. 241/1997\"}"
+   "expected": "{\"importo_totale\":10000.0,\"n_rate\":2,\"tasso_interesse_annuo_pct\":4.0,\"piano_rate\":[{\"rata\":1,\"data_scadenza\":\"2023-01-01\",\"importo_capitale\":5000.0,\"percentuale_interessi\":0.0,\"interessi\":0.0,\"rata_totale\":5000.0},{\"rata\":2,\"data_scadenza\":\"2023-02-16\",\"importo_capitale\":5000.0,\"percentuale_interessi\":0.18,\"interessi\":9.0,\"rata_totale\":5009.0}],\"totale_interessi\":9.0,\"totale_versato\":10009.0,\"riferimento_normativo\":\"Art. 20 D.Lgs. 241/1997 (dal 1/1/2027 art. 10 D.Lgs. 33/2025)\"}"
   },
   "relata_notifica_pec": {
    "arguments": {
@@ -620,7 +620,7 @@
     "prezzo_acquisto": 10000.0,
     "valore_nominale": 10000.0
    },
-   "expected": "{\"valore_nominale\":10000.0,\"prezzo_acquisto\":10000.0,\"giorni_scadenza\":30,\"plusvalenza_lorda\":0.0,\"imposta_sostitutiva_pct\":12.5,\"imposta\":0.0,\"commissione\":0.0,\"guadagno_netto\":0.0,\"esborso_totale\":10000.0,\"rendimento_lordo_annuo_pct\":0.0,\"rendimento_netto_annuo_pct\":0.0,\"rendimento_lordo_annuo_base_360_pct\":0.0,\"rendimento_netto_annuo_base_360_pct\":0.0,\"riferimento_normativo\":\"D.Lgs. 239/1996 — imposta sostitutiva 12,5% su titoli di Stato; D.M. 15/1/2015 (commissioni BOT)\"}"
+   "expected": "{\"valore_nominale\":10000.0,\"prezzo_acquisto\":10000.0,\"giorni_scadenza\":30,\"plusvalenza_lorda\":0.0,\"imposta_sostitutiva_pct\":12.5,\"imposta\":0.0,\"commissione\":0.0,\"guadagno_netto\":0.0,\"esborso_totale\":10000.0,\"rendimento_lordo_annuo_pct\":0.0,\"rendimento_netto_annuo_pct\":0.0,\"rendimento_lordo_annuo_base_360_pct\":0.0,\"rendimento_netto_annuo_base_360_pct\":0.0,\"riferimento_normativo\":\"D.Lgs. 239/1996 — imposta sostitutiva 12,5% su titoli di Stato (dal 1/1/2027 art. 63 D.Lgs. 33/2025); D.M. 15/1/2015 (commissioni BOT)\"}"
   },
   "rendimento_btp": {
    "arguments": {
@@ -629,7 +629,7 @@
     "prezzo_acquisto": 10000.0,
     "valore_nominale": 10000.0
    },
-   "expected": "{\"valore_nominale\":10000.0,\"prezzo_acquisto\":10000.0,\"cedola_annua_pct\":5.0,\"anni_scadenza\":10,\"frequenza_cedola\":2,\"totale_cedole_lordo\":5000.0,\"imposta_cedole\":625.0,\"totale_cedole_netto\":4375.0,\"plusvalenza_lorda\":0.0,\"imposta_plusvalenza\":0.0,\"plusvalenza_netta\":0.0,\"guadagno_netto_totale\":4375.0,\"rendimento_netto_annuo_pct\":4.375,\"flusso_cedole\":[{\"cedola_n\":1,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":2,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":3,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":4,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":5,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":6,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":7,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":8,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":9,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":10,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":11,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":12,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":13,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":14,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":15,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":16,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":17,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":18,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":19,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":20,\"lorda\":250.0,\"netta\":218.75}],\"riferimento_normativo\":\"D.Lgs. 239/1996 — imposta sostitutiva 12,5% su titoli di Stato\"}"
+   "expected": "{\"valore_nominale\":10000.0,\"prezzo_acquisto\":10000.0,\"cedola_annua_pct\":5.0,\"anni_scadenza\":10,\"frequenza_cedola\":2,\"totale_cedole_lordo\":5000.0,\"imposta_cedole\":625.0,\"totale_cedole_netto\":4375.0,\"plusvalenza_lorda\":0.0,\"imposta_plusvalenza\":0.0,\"plusvalenza_netta\":0.0,\"guadagno_netto_totale\":4375.0,\"rendimento_netto_annuo_pct\":4.375,\"flusso_cedole\":[{\"cedola_n\":1,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":2,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":3,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":4,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":5,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":6,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":7,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":8,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":9,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":10,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":11,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":12,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":13,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":14,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":15,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":16,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":17,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":18,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":19,\"lorda\":250.0,\"netta\":218.75},{\"cedola_n\":20,\"lorda\":250.0,\"netta\":218.75}],\"riferimento_normativo\":\"D.Lgs. 239/1996 — imposta sostitutiva 12,5% su titoli di Stato (dal 1/1/2027 art. 63 D.Lgs. 33/2025)\"}"
   },
   "ricevuta_prestazione_occasionale": {
    "arguments": {
@@ -638,7 +638,7 @@
     "descrizione": "descrizione",
     "prestatore": "x"
    },
-   "expected": "{\"testo_ricevuta\":\"RICEVUTA PER PRESTAZIONE OCCASIONALE\\nArt. 2222 c.c. — Art. 67, comma 1, lett. l) TUIR\\n\\nPrestatore: x\\nCommittente: x\\n\\nDescrizione: descrizione\\n\\n  Compenso lordo: €10.000,00\\n  Ritenuta d'acconto 20%: -€2.000,00\\n  Contributo INPS Gestione separata a carico del prestatore (1/3): -€562,00\\n  Netto a pagare: €7.438,00\\n  Imposta di bollo: €2,00 (importo > €77,47)\\n\\nOperazione fuori campo IVA ex art. 5 DPR 633/1972\",\"calcoli\":{\"compenso_lordo\":10000.0,\"ritenuta_acconto_20pct\":2000.0,\"netto_a_pagare\":7438.0,\"bollo\":2.0,\"inps_gestione_separata\":{\"aliquota\":33.72,\"franchigia_annua\":5000.0,\"base_contributiva\":5000.0,\"contributo_totale\":1686.0,\"quota_prestatore_1_3\":562.0,\"quota_committente_2_3\":1124.0}},\"committente\":\"x\",\"prestatore\":\"x\",\"descrizione\":\"descrizione\",\"note\":[\"Il committente versa la ritenuta con F24 (codice tributo 1040) entro il 16 del mese successivo\",\"Il prestatore dichiara il reddito nella dichiarazione dei redditi (quadro RL)\",\"Franchigia INPS: fino a €5.000 annui di compensi occasionali (somma di tutti i committenti) non c'e' obbligo contributivo; oltre, il contributo e' dovuto sulla sola eccedenza (art. 44 co. 2 DL 269/2003), 1/3 a carico del prestatore e 2/3 del committente, che versa entro il 16 del mese successivo\"],\"riferimento_normativo\":\"Art. 2222 c.c. — Art. 67 co. 1 lett. l) TUIR — Art. 25 DPR 600/1973 — Art. 44 co. 2 DL 269/2003\"}"
+   "expected": "{\"testo_ricevuta\":\"RICEVUTA PER PRESTAZIONE OCCASIONALE\\nArt. 2222 c.c. — Art. 67, comma 1, lett. l) TUIR\\n\\nPrestatore: x\\nCommittente: x\\n\\nDescrizione: descrizione\\n\\n  Compenso lordo: €10.000,00\\n  Ritenuta d'acconto 20%: -€2.000,00\\n  Contributo INPS Gestione separata a carico del prestatore (1/3): -€562,00\\n  Netto a pagare: €7.438,00\\n  Imposta di bollo: €2,00 (importo > €77,47)\\n\\nOperazione fuori campo IVA ex art. 5 DPR 633/1972\",\"calcoli\":{\"compenso_lordo\":10000.0,\"ritenuta_acconto_20pct\":2000.0,\"netto_a_pagare\":7438.0,\"bollo\":2.0,\"inps_gestione_separata\":{\"aliquota\":33.72,\"franchigia_annua\":5000.0,\"base_contributiva\":5000.0,\"contributo_totale\":1686.0,\"quota_prestatore_1_3\":562.0,\"quota_committente_2_3\":1124.0}},\"committente\":\"x\",\"prestatore\":\"x\",\"descrizione\":\"descrizione\",\"note\":[\"Il committente versa la ritenuta con F24 (codice tributo 1040) entro il 16 del mese successivo\",\"Il prestatore dichiara il reddito nella dichiarazione dei redditi (quadro RL)\",\"Franchigia INPS: fino a €5.000 annui di compensi occasionali (somma di tutti i committenti) non c'e' obbligo contributivo; oltre, il contributo e' dovuto sulla sola eccedenza (art. 44 co. 2 DL 269/2003), 1/3 a carico del prestatore e 2/3 del committente, che versa entro il 16 del mese successivo\",\"Per i compensi pagati dal 1/1/2027 passare anno=2027: la ricevuta cita i testi unici (art. 76 co. 1 lett. t) D.Lgs. 117/2026, art. 38 D.Lgs. 33/2025, art. 4 D.Lgs. 10/2026)\"],\"riferimento_normativo\":\"Art. 2222 c.c. — Art. 67, comma 1, lett. l) TUIR — Art. 25 DPR 600/1973 — Art. 44 co. 2 DL 269/2003\"}"
   },
   "risarcimento_inail": {
    "arguments": {
@@ -651,7 +651,7 @@
    "arguments": {
     "compenso_lordo": 10000.0
    },
-   "expected": "{\"compenso_lordo\":10000.0,\"aliquota_ritenuta_pct\":20.0,\"ritenuta\":2000.0,\"netto_percepito\":8000.0,\"certificazione_unica\":{\"punto_4_compensi\":10000.0,\"punto_8_ritenute\":2000.0,\"punto_9_netto\":8000.0,\"codice_tributo_f24\":\"1040\",\"periodo_versamento\":\"Entro il 16 del mese successivo al pagamento\"},\"nota\":\"Il committente (sostituto d'imposta) trattiene la ritenuta e la versa con F24. Rilascia la CU entro il 16/03 dell'anno successivo.\",\"riferimento_normativo\":\"Art. 25 DPR 600/1973\"}"
+   "expected": "{\"compenso_lordo\":10000.0,\"aliquota_ritenuta_pct\":20.0,\"ritenuta\":2000.0,\"netto_percepito\":8000.0,\"certificazione_unica\":{\"punto_4_compensi\":10000.0,\"punto_8_ritenute\":2000.0,\"punto_9_netto\":8000.0,\"codice_tributo_f24\":\"1040\",\"periodo_versamento\":\"Entro il 16 del mese successivo al pagamento\"},\"nota\":\"Il committente (sostituto d'imposta) trattiene la ritenuta e la versa con F24. Rilascia la CU entro il 16/03 dell'anno successivo.\",\"riferimento_normativo\":\"Art. 25 DPR 600/1973; dal 1/1/2027 art. 38 D.Lgs. 33/2025\"}"
   },
   "scadenze_licenziamento": {
    "arguments": {
@@ -722,7 +722,7 @@
     "tipo_atto": "sentenza_condanna",
     "valore": 10000.0
    },
-   "expected": "{\"tipo_atto\":\"sentenza_condanna\",\"valore\":10000.0,\"prima_casa\":false,\"contenuto\":\"condanna\",\"aliquota_pct\":3.0,\"imposta_registro\":300.0,\"descrizione\":\"Imposta proporzionale 3% su condanna al pagamento (art. 8 lett. b Tariffa I)\",\"riferimento_normativo\":\"DPR 131/1986, Tariffa parte I art. 8 (Note I e II), art. 41 co. 2; art. 26 co. 2 DL 104/2013; art. 10 D.Lgs. 23/2011; art. 46 L. 374/1991; art. 17 D.Lgs. 28/2010\",\"avvertenze\":\"Imposte ipotecaria e catastale escluse. Dal 1/1/2027 si applica il D.Lgs. 123/2025.\"}"
+   "expected": "{\"tipo_atto\":\"sentenza_condanna\",\"valore\":10000.0,\"prima_casa\":false,\"contenuto\":\"condanna\",\"aliquota_pct\":3.0,\"imposta_registro\":300.0,\"descrizione\":\"Imposta proporzionale 3% su condanna al pagamento (art. 8 lett. b Tariffa I)\",\"riferimento_normativo\":\"DPR 131/1986, Tariffa parte I art. 8 (Note I e II), art. 41 co. 2; art. 26 co. 2 DL 104/2013; art. 10 D.Lgs. 23/2011; art. 46 L. 374/1991; art. 17 D.Lgs. 28/2010; dal 1/1/2027 D.Lgs. 123/2025, allegato 1 parte I artt. 1, 8 e 12, artt. 44, 45 co. 2 e 191 co. 2\",\"avvertenze\":\"Imposte ipotecaria e catastale escluse. Dal 1/1/2027 si applica il D.Lgs. 123/2025, con le stesse misure.\"}"
   },
   "tasso_alcolemico": {
    "arguments": {

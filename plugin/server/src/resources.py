@@ -376,7 +376,7 @@ La riduzione al 33% dal 2026 (L. 199/2025, art. 1, c. 3) è neutralizzata per i
 redditi complessivi oltre € 200.000 tramite una corrispondente riduzione delle detrazioni.
 
 ═══════════════════════════════════════════════════════════
-DETRAZIONI PER LAVORO DIPENDENTE (art. 13 TUIR)
+DETRAZIONI PER LAVORO DIPENDENTE (art. 13 TUIR; dal 1/1/2027 art. 13 D.Lgs. 117/2026)
 ═══════════════════════════════════════════════════════════
 
 | Reddito complessivo | Detrazione |
@@ -389,7 +389,7 @@ DETRAZIONI PER LAVORO DIPENDENTE (art. 13 TUIR)
 + € 65 aggiuntivi se reddito tra € 25.001 e € 35.000
 
 ═══════════════════════════════════════════════════════════
-DETRAZIONI PER PENSIONE (art. 13 TUIR)
+DETRAZIONI PER PENSIONE (art. 13 TUIR; dal 1/1/2027 art. 13 D.Lgs. 117/2026)
 ═══════════════════════════════════════════════════════════
 
 | Reddito complessivo | Detrazione |
@@ -400,16 +400,16 @@ DETRAZIONI PER PENSIONE (art. 13 TUIR)
 | Oltre € 50.000 | Nessuna |
 
 ═══════════════════════════════════════════════════════════
-DETRAZIONI PER CARICHI DI FAMIGLIA (art. 12 TUIR)
+DETRAZIONI PER CARICHI DI FAMIGLIA (art. 12 TUIR; dal 1/1/2027 art. 12 D.Lgs. 117/2026)
 ═══════════════════════════════════════════════════════════
 
 | Familiare | Detrazione | Note |
 |-----------|-----------|------|
 | Coniuge (no separato) | € 800 (variabile per reddito) | Decresce sopra € 15.000 |
 | Figli < 21 anni | Assegno Unico (non più detrazione) | ISEE-based |
-| Figli ≥ 21 anni a carico | € 950 × (€ 95.000 - reddito) / € 95.000 | Reddito figlio < € 2.840,51 |
-| Figli disabili ≥ 21 | € 1.350 × formula | Idem |
-| Altri familiari a carico | € 750 × (€ 80.000 - reddito) / € 80.000 | Reddito < € 2.840,51 |
+| Figli ≥ 21 e < 30 anni a carico (oltre i 30 solo se disabili) | € 950 × (€ 95.000 - reddito) / € 95.000 | Reddito figlio < € 2.840,51 |
+| Figli disabili ≥ 21 | € 950, come gli altri | Maggiorazione soppressa dal 1/3/2022 (D.Lgs. 230/2021) |
+| Ascendenti conviventi a carico (gli altri familiari non più, dal 2025) | € 750 × (€ 80.000 - reddito) / € 80.000 | Reddito < € 2.840,51 |
 
 Limite reddito "a carico": € 2.840,51 (€ 4.000 per figli fino a 24 anni)
 
@@ -753,7 +753,8 @@ TESTI UNICI E CODICI DI SETTORE
 | Cod. Privacy | D.Lgs. 196/2003 | art. N D.Lgs. 196/2003 | protezione dati personali (integrativo GDPR) |
 | Cod. Amministrazione Digitale | D.Lgs. 82/2005 | art. N CAD | PEC, firma digitale, documento informatico |
 | TU Edilizia | D.P.R. 380/2001 | art. N TUE | permesso costruire, SCIA, abusi |
-| TU Imposte sui Redditi | D.P.R. 917/1986 | art. N TUIR | IRPEF, IRES, deduzioni, detrazioni |
+| TU Imposte sui Redditi | D.P.R. 917/1986 (fino al 31/12/2026) | art. N TUIR | IRPEF, IRES, deduzioni, detrazioni |
+| TU Imposte sui Redditi (nuovo) | D.Lgs. 117/2026 (dal 1/1/2027) | art. N D.Lgs. 117/2026 | IRPEF, IRES, cedolare secca, forfettario |
 | TU Spese di Giustizia | D.P.R. 115/2002 | art. N DPR 115/2002 | contributo unificato, patrocinio |
 | TU Enti Locali | D.Lgs. 267/2000 | art. N TUEL | comuni, province, organi, bilancio |
 | Cod. Contratti Pubblici | D.Lgs. 36/2023 | art. N Cod. Appalti | appalti, concessioni, procedure |
@@ -1244,16 +1245,31 @@ NORME TRIBUTARIE PRINCIPALI
 
 | Nome | Riferimento | Citazione | Materia |
 |------|-------------|-----------|---------|
-| TUIR | D.P.R. 917/1986 | art. N TUIR | IRPEF, IRES, redditi, deduzioni |
-| IVA | D.P.R. 633/1972 | art. N DPR 633/1972 | Imposta sul Valore Aggiunto |
+| TUIR | D.P.R. 917/1986; dal 1/1/2027 D.Lgs. 117/2026 | art. N TUIR | IRPEF, IRES, redditi, deduzioni |
+| IVA | D.P.R. 633/1972; dal 1/1/2027 D.Lgs. 10/2026 | art. N DPR 633/1972 | Imposta sul Valore Aggiunto |
 | Contenzioso tributario | D.Lgs. 546/1992 | art. N D.Lgs. 546/1992 | Processo tributario |
-| Sanzioni tributarie | D.Lgs. 472/1997 | art. N D.Lgs. 472/1997 | Sanzioni amministrative fiscali |
+| Sanzioni tributarie | D.Lgs. 472/1997; dal 1/1/2027 D.Lgs. 173/2024 | art. N D.Lgs. 472/1997 | Sanzioni amministrative fiscali |
 | Accertamento imposte | D.P.R. 600/1973 | art. N DPR 600/1973 | Accertamento IRPEF/IRES |
 | Riscossione | D.P.R. 602/1973 | art. N DPR 602/1973 | Riscossione coattiva |
-| Registro | D.P.R. 131/1986 | art. N DPR 131/1986 | Imposta di registro |
+| Registro | D.P.R. 131/1986; dal 1/1/2027 D.Lgs. 123/2025 | art. N DPR 131/1986 | Imposta di registro |
 | IMU | D.Lgs. 23/2011 + L. 160/2019 | art. N D.Lgs. 23/2011 | Imposta municipale propria |
 | ICI (storico) | D.Lgs. 504/1992 | art. N D.Lgs. 504/1992 | Imposta comunale sugli immobili |
 | Successioni e donazioni | D.Lgs. 346/1990 | art. N D.Lgs. 346/1990 | Imposta successioni e donazioni |
+
+TESTI UNICI FISCALI — in vigore dal 1° gennaio 2027 (Normattiva, letti il 31/12/2026)
+Per fatti e periodi fino al 31/12/2026 si citano gli atti della tabella sopra; dal 1/1/2027 questi.
+I numeri degli articoli cambiano: la corrispondenza è nel sottotitolo di ogni articolo nuovo.
+
+| Testo unico | Riferimento | Sostituisce, tra gli altri | Corrispondenze frequenti (vecchio → nuovo) |
+|-------------|-------------|----------------------------|--------------------------------------------|
+| Imposte sui redditi | D.Lgs. 117/2026 | D.P.R. 917/1986; L. 190/2014 art. 1 co. 54-89; D.Lgs. 23/2011 art. 3 | TUIR 10-13 → 10-13; 15 → 14; 16 → 16; 17 → 19; 19 → 21; 34 → 36; 37 → 39; 45 → 47; 51 → 53; 67 → 76; forfettario → 232-243; cedolare secca → 203-206 |
+| IVA | D.Lgs. 10/2026 | D.P.R. 633/1972 | 5 → 4; 10 → 37; 15 → 29; 16 → 34; 21 → 72; 35 → 68 |
+| Giustizia tributaria | D.Lgs. 175/2024 | D.Lgs. 546/1992 | 7 → 52; 19 → 65; 21 → 67; 47 → 96; 48 → 99; 62 → 116 |
+| Sanzioni tributarie | D.Lgs. 173/2024 | D.Lgs. 471/1997; D.Lgs. 472/1997 | 472: 12 → 13; 13 → 14; 471: 13 → 38 |
+| Adempimenti e accertamento | D.Lgs. 141/2026 | D.P.R. 600/1973 (accertamento) | 600: 36-bis → 243; 36-ter → 245; 38 → 253; 39 → 254; 42 → 262; 43 → 293; 60 → 266; registro 52 → 299; successioni 34 → 309 |
+| Versamenti e riscossione | D.Lgs. 33/2025 | D.P.R. 602/1973; D.P.R. 600/1973 (ritenute); D.Lgs. 239/1996 | 600: 25 → 38; 25-bis → 39; 26 → 48; 602: 25 → 101; 72-ter → 171; D.Lgs. 239/1996 2 → 63 |
+| Registro, successioni, bollo e altri indiretti | D.Lgs. 123/2025 | D.P.R. 131/1986; D.Lgs. 346/1990; D.Lgs. 347/1990; D.P.R. 642/1972 | registro 40 → 44; 41 → 45; 48 → 52; Tariffa → allegato 1; successioni 7 → 93; bollo: Tariffa → allegato 3 |
+| Tributi erariali minori | D.Lgs. 174/2024 | D.P.R. 641/1972 (concessioni governative) | 1 → 83; Tariffa → allegato 4 |
 
 Per il testo vigente: usare cite_law("art. N [fonte]").
 
@@ -1264,7 +1280,7 @@ WORKFLOW CONSIGLIATI
 Ricerca tematica:
 1. cerca_giurisprudenza_tributaria(query="tema") → lista provvedimenti
 2. cerdef_leggi_provvedimento(guid) → massima e testo completo
-3. cite_law("art. N TUIR") → norma tributaria di riferimento
+3. cite_law("art. N TUIR") → norma tributaria di riferimento (dal 1/1/2027 cite_law("art. N D.Lgs. 117/2026"))
 
 Monitoraggio novità:
 1. ultime_sentenze_tributarie() → provvedimenti degli ultimi 12 mesi, dal più recente (se nessuno, i più recenti disponibili con avviso)

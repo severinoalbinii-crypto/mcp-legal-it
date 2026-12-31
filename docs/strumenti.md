@@ -1529,7 +1529,7 @@ _Calcola IRPEF lorda/netta con scaglioni 2026, detrazioni da lavoro e addizional
 ---
 
 ### `regime_forfettario`
-_Simula l'imposta sostitutiva forfettaria e la confronta con l'IRPEF ordinaria (art. 1, commi 54-89, L. 190/2014)._
+_Simula l'imposta sostitutiva forfettaria e la confronta con l'IRPEF ordinaria (art. 1, commi 54-89, L. 190/2014; dal 1/1/2027 artt. 232-243 D.Lgs. 117/2026)._
 
 **Parametri**: `ricavi` (float, obbligatorio) — ricavi annui ≤85.000€; `coefficiente_redditivita` (float, opzionale, default `78`) — da Allegato L. 190/2014 per categoria ATECO; `anni_attivita` (int, opzionale, default `1`) — 1-5 = aliquota startup 5%, >5 = 15%; `contributi_inps` (float, opzionale, default `0`) — contributi INPS deducibili.
 
@@ -1540,7 +1540,7 @@ _Simula l'imposta sostitutiva forfettaria e la confronta con l'IRPEF ordinaria (
 ---
 
 ### `calcolo_tfr`
-_Calcola il TFR lordo e netto con tassazione separata ex artt. 17 e 19 TUIR._
+_Calcola il TFR lordo e netto con tassazione separata ex artt. 17 e 19 TUIR (dal 1/1/2027 artt. 19 e 21 D.Lgs. 117/2026)._
 
 **Parametri**: `retribuzione_annua_lorda` (float, obbligatorio) — RAL in euro; `anni_servizio` (int, obbligatorio) — anni interi positivi; `rivalutazione_media_pct` (float, opzionale, default `2.0`) — indice FOI medio per la rivalutazione.
 
@@ -1551,7 +1551,7 @@ _Calcola il TFR lordo e netto con tassazione separata ex artt. 17 e 19 TUIR._
 ---
 
 ### `ravvedimento_operoso`
-_Calcola sanzione ridotta e interessi legali per regolarizzare un omesso versamento o dichiarazione tardiva (art. 13 D.Lgs. 472/1997, mod. D.Lgs. 87/2024)._
+_Calcola sanzione ridotta e interessi legali per regolarizzare un omesso versamento o dichiarazione tardiva (art. 13 D.Lgs. 472/1997, mod. D.Lgs. 87/2024; dal 1/1/2027 art. 14 D.Lgs. 173/2024)._
 
 **Parametri**: `imposta_dovuta` (float, obbligatorio) — importo originario non versato; `giorni_ritardo` (int, obbligatorio) — giorni dalla scadenza; `tipo` (str, opzionale, default `"omesso_versamento"`) — `"omesso_versamento"` (sanzione base 25%) o `"dichiarazione_tardiva"` (120%).
 
@@ -1573,7 +1573,7 @@ _Simula l'Assegno Unico Universale (D.Lgs. 230/2021) con maggiorazioni per neona
 ---
 
 ### `detrazione_figli`
-_Calcola la detrazione IRPEF per figli a carico con età ≥21 anni (art. 12 TUIR)._
+_Calcola la detrazione IRPEF per figli a carico con età ≥21 anni (art. 12 TUIR; dal 1/1/2027 art. 12 D.Lgs. 117/2026)._
 
 **Parametri**: `reddito_complessivo` (float, obbligatorio); `n_figli_over21` (int, obbligatorio); `n_figli_disabili` (int, opzionale, default `0`) — detrazione maggiorata a 1.350€.
 
@@ -1584,7 +1584,7 @@ _Calcola la detrazione IRPEF per figli a carico con età ≥21 anni (art. 12 TUI
 ---
 
 ### `detrazione_coniuge`
-_Calcola la detrazione IRPEF per coniuge a carico per fasce di reddito (art. 12, co. 1, lett. a) TUIR)._
+_Calcola la detrazione IRPEF per coniuge a carico per fasce di reddito (art. 12, co. 1, lett. a) TUIR; dal 1/1/2027 stessa lettera, art. 12 D.Lgs. 117/2026)._
 
 **Parametri**: `reddito_complessivo` (float, obbligatorio) — reddito annuo del contribuente.
 
@@ -1606,7 +1606,7 @@ _Calcola la detrazione IRPEF per altri familiari a carico ex art. 433 c.c. (geni
 ---
 
 ### `detrazione_lavoro_dipendente`
-_Calcola la detrazione art. 13 TUIR per redditi da lavoro dipendente, proporzionata ai giorni lavorati (scaglioni 2026 ex L. 199/2025)._
+_Calcola la detrazione art. 13 TUIR per redditi da lavoro dipendente, proporzionata ai giorni lavorati (scaglioni 2026 ex L. 199/2025; dal 1/1/2027 art. 13 D.Lgs. 117/2026)._
 
 **Parametri**: `reddito_complessivo` (float, obbligatorio); `giorni_lavoro` (int, opzionale, default `365`).
 
@@ -1617,7 +1617,7 @@ _Calcola la detrazione art. 13 TUIR per redditi da lavoro dipendente, proporzion
 ---
 
 ### `detrazione_pensione`
-_Calcola la detrazione art. 13, co. 3, TUIR per redditi da pensione, proporzionata ai giorni._
+_Calcola la detrazione art. 13, co. 3, TUIR (dal 1/1/2027 art. 13, co. 3, D.Lgs. 117/2026) per redditi da pensione, proporzionata ai giorni._
 
 **Parametri**: `reddito_complessivo` (float, obbligatorio); `giorni` (int, opzionale, default `365`).
 
@@ -1628,7 +1628,7 @@ _Calcola la detrazione art. 13, co. 3, TUIR per redditi da pensione, proporziona
 ---
 
 ### `detrazione_assegno_coniuge`
-_Calcola la detrazione IRPEF per assegno periodico percepito dall'ex coniuge (art. 13, co. 5-bis, TUIR); spiega anche la deducibilità per chi lo versa._
+_Calcola la detrazione IRPEF per assegno periodico percepito dall'ex coniuge (art. 13, co. 5-bis, TUIR; dal 1/1/2027 art. 13, co. 6, D.Lgs. 117/2026); spiega anche la deducibilità per chi lo versa._
 
 **Parametri**: `reddito_complessivo` (float, obbligatorio) — reddito del percipiente.
 
@@ -1639,7 +1639,7 @@ _Calcola la detrazione IRPEF per assegno periodico percepito dall'ex coniuge (ar
 ---
 
 ### `detrazione_canone_locazione`
-_Calcola la detrazione IRPEF per inquilino con abitazione principale (art. 16 TUIR): contratto libero, concordato o agevolato giovani under 31._
+_Calcola la detrazione IRPEF per inquilino con abitazione principale (art. 16 TUIR; dal 1/1/2027 art. 16 D.Lgs. 117/2026): contratto libero, concordato o agevolato giovani under 31._
 
 **Parametri**: `reddito_complessivo` (float, obbligatorio); `tipo_contratto` (str, opzionale, default `"libero"`) — `"libero"`, `"concordato"` o `"giovani_under31"`.
 
@@ -1661,7 +1661,7 @@ _Calcola primo acconto (40%, giugno) e secondo acconto (60%, novembre) IRPEF con
 ---
 
 ### `acconto_cedolare_secca`
-_Calcola gli acconti della cedolare secca con stesse regole e scadenze dell'IRPEF (art. 3, co. 4, D.Lgs. 23/2011)._
+_Calcola gli acconti della cedolare secca con stesse regole e scadenze dell'IRPEF (art. 3, co. 4, D.Lgs. 23/2011; dal 1/1/2027 art. 203 D.Lgs. 117/2026)._
 
 **Parametri**: `imposta_anno_precedente` (float, obbligatorio) — cedolare secca dell'anno precedente.
 

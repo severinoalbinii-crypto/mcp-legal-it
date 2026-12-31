@@ -48,7 +48,7 @@ def _cent(valore: Decimal) -> Decimal:
 
 
 def _quattro_decimali(rapporto: Decimal) -> Decimal:
-    """Art. 13 co. 6 TUIR: a positive ratio 'si assume nelle prime quattro cifre decimali'."""
+    """Art. 13 co. 6 TUIR (co. 8 D.Lgs. 117/2026 from 2027): a positive ratio 'si assume nelle prime quattro cifre decimali'."""
     return rapporto.quantize(Decimal("0.0001"), rounding=ROUND_DOWN)
 
 
@@ -532,7 +532,7 @@ def costo_lavoro(
     della L. 207/2024 (somma non imponibile fino a 20.000 euro di reddito, ulteriore detrazione oltre).
     IRAP sul personale a tempo indeterminato pari a zero (costo interamente deducibile). TFR: quota annua
     al netto dello 0,50% dell'art. 3 L. 297/1982.
-    Vigenza: art. 2120 c.c.; artt. 11 e 13 TUIR; art. 1 co. 4-6 L. 207/2024 (dal 2025); art. 11 co. 4-octies D.Lgs. 446/1997; art. 3-ter D.L. 384/1992; art. 1 co. 773 L. 296/2006 (apprendistato); art. 42 L. 289/2002 (dirigenti iscritti al FPLD INPS dal 2003); circ. INPS n. 128/2012 e n. 6/2026; testo vigente al 2026-09-29.
+    Vigenza: art. 2120 c.c.; artt. 11 e 13 TUIR; art. 1 co. 4-6 L. 207/2024 (dal 2025); art. 11 co. 4-octies D.Lgs. 446/1997; art. 3-ter D.L. 384/1992; art. 1 co. 773 L. 296/2006 (apprendistato); art. 42 L. 289/2002 (dirigenti iscritti al FPLD INPS dal 2003); circ. INPS n. 128/2012 e n. 6/2026; testo vigente al 2026-09-29. Dal 1/1/2027 artt. 11 e 13 (co. 1, 2, 8 e, per l'ulteriore detrazione dell'art. 1 co. 6 L. 207/2024, co. 10) D.Lgs. 117/2026, stessi importi.
     Precisione: INDICATIVO (aliquota del datore al 30% media non verificabile su fonte ufficiale; nessun massimale contributivo per gli iscritti dal 1996; rapporto a tempo pieno e indeterminato, senza addizionali locali, trattamento integrativo né detrazioni per carichi di famiglia; verificare le aliquote del CCNL e dell'INPS applicabili)
     Chaining: → calcolo_naspi() per la stima NASpI in caso di licenziamento.
 
@@ -636,7 +636,7 @@ def costo_lavoro(
         "nota": nota_contrib,
         "avvertenze": avvertenze,
         "avvertimento": "INDICATIVO — le aliquote variano per settore INAIL, dimensione, regione e agevolazioni. Verificare con consulente del lavoro. IRAP sul personale a tempo indeterminato: costo deducibile (art. 11 co. 4-octies D.Lgs. 446/1997), non sommata.",
-        "riferimento_normativo": "D.P.R. 917/1986 artt. 11 e 13 (IRPEF) — L. 207/2024 art. 1 co. 4-6 — D.L. 384/1992 art. 3-ter e circ. INPS 128/2012 e 6/2026 (contributi) — D.Lgs. 446/1997 art. 11 co. 4-octies (IRAP) — Art. 2120 c.c. e art. 3 L. 297/1982 (TFR)",
+        "riferimento_normativo": "D.P.R. 917/1986 artt. 11 e 13 (IRPEF; dal 1/1/2027 artt. 11 e 13 D.Lgs. 117/2026) — L. 207/2024 art. 1 co. 4-6 — D.L. 384/1992 art. 3-ter e circ. INPS 128/2012 e 6/2026 (contributi) — D.Lgs. 446/1997 art. 11 co. 4-octies (IRAP) — Art. 2120 c.c. e art. 3 L. 297/1982 (TFR)",
     }
 
 

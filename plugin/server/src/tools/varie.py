@@ -499,7 +499,7 @@ def scorporo_iva(
 ) -> dict:
     """Scorporo dell'IVA da un importo ivato: ricava imponibile e IVA separati.
 
-    Vigenza: DPR 633/1972 — aliquote IVA vigenti: 4% (beni prima necessità), 5% (alcuni servizi), 10% (ridotta), 22% (ordinaria).
+    Vigenza: DPR 633/1972 — aliquote IVA vigenti: 4% (beni prima necessità), 5% (alcuni servizi), 10% (ridotta), 22% (ordinaria). Dal 1/1/2027 art. 34 D.Lgs. 10/2026, stesse aliquote.
     Precisione: ESATTO (formula matematica: imponibile = importo_ivato / (1 + aliquota/100)).
 
     Args:
@@ -787,7 +787,7 @@ def verifica_partita_iva(partita_iva: str) -> dict:
 
     Vigenza: DPR 633/1972 art. 35 (attribuzione del numero) — struttura P.IVA italiana secondo l'Agenzia
     delle Entrate: 7 cifre di matricola, 3 di codice ufficio (cifre 8-10), 1 di controllo; algoritmo
-    di controllo invariato. Verificato al 29/09/2026.
+    di controllo invariato. Verificato al 29/09/2026. Dal 1/1/2027 art. 68 D.Lgs. 10/2026.
     Precisione: ESATTO per validità formale algoritmica; non verifica attivazione effettiva presso Agenzia Entrate
     né che il codice ufficio sia tra quelli attribuiti (non controllato).
 
@@ -899,7 +899,7 @@ def ricerca_codici_ateco(keyword: str) -> dict:
 
     Utile per identificare il codice ATECO corretto e il coefficiente di redditività applicabile
     nel regime forfettario (L. 190/2014) per il calcolo del reddito imponibile.
-    Vigenza: Classificazione ATECO 2007 (aggiornata 2022) — Allegato alla L. 190/2014 per coefficienti forfettario.
+    Vigenza: Classificazione ATECO 2007 (aggiornata 2022) — Allegato alla L. 190/2014 per coefficienti forfettario (dal 1/1/2027 allegato D del D.Lgs. 117/2026).
     Precisione: INDICATIVO (la categoria ATECO corretta va verificata con il proprio consulente fiscale).
 
     Args:
