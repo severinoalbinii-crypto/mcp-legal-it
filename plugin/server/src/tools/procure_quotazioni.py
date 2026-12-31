@@ -183,11 +183,14 @@ def genera_procura_liti_docx(
     Produce il modello completo usato nel recupero crediti seriale: conferimento a uno o
     piu' difensori (congiuntamente e disgiuntamente), elezione di domicilio, dichiarazioni
     su mediazione (art. 4 D.Lgs. 28/2010), negoziazione assistita (D.L. 132/2014),
-    preventivo e polizza, consenso privacy, apposizione in calce ex art. 18 D.M. 44/2011,
-    blocco firma del mandante e autentica dei difensori. Formattazione: Times New Roman 11,
-    impaginata su una sola pagina. Usare quando serve la procura in Word da far firmare;
-    per un semplice testo base usare invece procura_alle_liti().
-    Vigenza: art. 83 c.p.c.; art. 18, co. 5, D.M. 44/2011. Precisione: ESATTO (testo modello).
+    preventivo e polizza, trattamento dei dati (GDPR, senza consenso), apposizione in calce
+    ex art. 18 D.M. 44/2011, blocco firma del mandante e autentica dei difensori.
+    Formattazione: Times New Roman 11, impaginata su una sola pagina. Usare quando serve la
+    procura in Word da far firmare; per un semplice testo base usare procura_alle_liti().
+    Non vale per il ricorso per cassazione, che vuole una procura speciale (art. 365 c.p.c.).
+    Vigenza: artt. 83 e 365 c.p.c.; art. 4 D.Lgs. 28/2010; art. 191 D.Lgs. 123/2025 (dal 1/1/2027 in luogo
+    dell'art. 17, co. 1 e 2, D.Lgs. 28/2010); art. 18, co. 5, D.M. 44/2011; artt. 6 e 9 GDPR. Testi letti su
+    Normattiva e EUR-Lex il 31/12/2026. Precisione: ESATTO (testo modello).
 
     Args:
         mandante_denominazione: Denominazione della parte che conferisce la procura (es. "Esempio S.r.l.")
@@ -260,31 +263,36 @@ def genera_procura_liti_docx(
         f"all’avv. {d['nome']}" + (f" (Cod. Fisc. {d['cf']})" if d.get("cf") else "")
         for d in difensori
     )
-    congiunzione = "congiuntamente e disgiuntamente tra loro, " if len(difensori) > 1 else ""
+    piu_difensori = len(difensori) > 1
+    congiunzione = "congiuntamente e disgiuntamente tra loro, " if piu_difensori else ""
+    a_chi = "loro all’uopo" if piu_difensori else "all’uopo al difensore"
+    operato = "loro operato" if piu_difensori else "suo operato"
+    antistatario = "antistatari" if piu_difensori else "antistatario"
     par(
         f"{elenco}, {congiunzione}per rappresentare e difendere la predetta parte nel procedimento "
         f"nei confronti di {controparte}, ed in ogni successiva fase e grado, compresa quella di appello, "
-        "reclamo, opposizione ed esecuzione, conferendo loro all’uopo ogni più ampia facoltà di legge, "
+        "reclamo, opposizione ed esecuzione, escluso il ricorso per cassazione (art. 365 "
+        f"c.p.c.), conferendo {a_chi} ogni più ampia facoltà di legge, "
         "ivi comprese, a titolo meramente esemplificativo e non esaustivo, la facoltà di transigere, "
         "conciliare, incassare, rinunciare agli atti, farsi rappresentare, assistere e sostituire, "
         "indicare domiciliatari, riassumere la causa, proseguirla, chiamare terzi in causa, deferire "
         "giuramento, proporre domande riconvenzionali ed azioni cautelari di qualsiasi genere, dando "
-        "sin d’ora per rato e valido il loro operato senza bisogno di alcuna ratifica espressa, e con "
-        "espresso potere di dichiararsi antistatari."
+        f"sin d’ora per rato e valido il {operato} senza bisogno di alcuna ratifica espressa, e con "
+        f"espresso potere di dichiararsi {antistatario}."
     )
     recapiti = f"fax {fax}, PEC {pec}" if fax else f"PEC {pec}"
-    plurale = "i nominati difensori" if len(difensori) > 1 else "il nominato difensore"
+    plurale = "i nominati difensori" if piu_difensori else "il nominato difensore"
     par(f"Elegge domicilio presso {plurale} con studio in {domicilio_studio}, {recapiti}.")
 
     par("DICHIARA", bold=True, align=WD_ALIGN_PARAGRAPH.CENTER)
     dichiarazioni = [
         "di voler ricevere le comunicazioni, le notifiche e gli avvisi relativi al presente procedimento al domicilio eletto;",
-        "di essere stato informato, ai sensi dell’art. 4, co. 3, D.Lgs. n. 28/2010 e ss.mm.ii., della possibilità di ricorrere al procedimento di mediazione ivi previsto e dei benefici fiscali di cui agli artt. 17 e 20 del medesimo decreto, nonché dei casi in cui l’esperimento del procedimento di mediazione è condizione di procedibilità della domanda giudiziale;",
+        "di essere stato informato, ai sensi dell’art. 4, co. 3, D.Lgs. n. 28/2010 e ss.mm.ii., della possibilità di ricorrere al procedimento di mediazione ivi previsto e dei benefici fiscali di cui agli artt. 17 e 20 del medesimo decreto e all’art. 191 D.Lgs. n. 123/2025, nonché dei casi in cui l’esperimento del procedimento di mediazione è condizione di procedibilità della domanda giudiziale;",
         "di essere stato informato, ai sensi dell’art. 2, co. 7, D.L. n. 132/2014, convertito in L. n. 162/2014, della possibilità di ricorrere alla convenzione di negoziazione assistita da uno o più avvocati disciplinata dagli artt. 2 e ss. del suddetto decreto legge, nonché dei casi di cui all’art. 3 del suddetto decreto in cui l’esperimento di tale procedimento è condizione di procedibilità della domanda giudiziale;",
         "di essere stato reso edotto circa i rischi del contenzioso e il grado di complessità dell’incarico che con la presente conferisce, delle caratteristiche e dell’importanza dell’incarico, delle attività da espletare, delle iniziative da intraprendere, delle ipotesi di soluzione e della prevedibile durata del processo;",
         "di avere ricevuto tutte le informazioni utili circa gli oneri ipotizzabili dal momento del conferimento sino alla conclusione dell’incarico, nonché di aver ricevuto ed accettato un preventivo scritto relativo alla prevedibile misura dei costi della prestazione, con distinzione analitica delle voci di costo tra oneri, anche fiscali e previdenziali, spese, anche forfettarie, e compenso professionale;",
-        "di essere stato reso edotto degli estremi della polizza assicurativa professionale dei suoi difensori e della facoltà di recedere dall’incarico professionale costituendo giusta causa il mancato pagamento degli oneri così come convenuti e formalizzati nelle proforma da trasmettersi;",
-        "ai sensi e per gli effetti di cui al D.Lgs. n. 196/2003 e del Regolamento UE n. 679/2016 e ss.mm.ii., di essere stato informato che i dati personali, anche sensibili, verranno utilizzati per le finalità inerenti al presente mandato, autorizzando sin d’ora il rispettivo trattamento.",
+        f"di essere stato reso edotto degli estremi della polizza assicurativa professionale {'dei suoi difensori' if piu_difensori else 'del suo difensore'} e della facoltà di recedere dall’incarico professionale costituendo giusta causa il mancato pagamento degli oneri così come convenuti e formalizzati nelle proforma da trasmettersi;",
+        "ai sensi del Regolamento (UE) 2016/679 (artt. 6, par. 1, lett. b, e 9, par. 2, lett. f) e del D.Lgs. n. 196/2003, di essere stato informato che i dati personali, anche di categorie particolari, sono trattati per eseguire il presente mandato e per difendere un diritto in sede giudiziaria, senza necessità di consenso.",
     ]
     for voce in dichiarazioni:
         par("-  " + voce, hang=True)

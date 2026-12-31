@@ -310,7 +310,7 @@ def _riferimenti_procura(testo: str) -> list[str]:
     trovati: list[tuple[int, str]] = []
     for m in _ART_ESPLICITO.finditer(testo):
         comma = re.sub(r"\s+", " ", m.group(2)).lower()
-        trovati.append((m.start(), f"art. {m.group(1)}{comma}, {_normalizza_atto(m.group(3))}"))
+        trovati.append((m.start(), f"art. {m.group(1)}{comma}{',' if comma else ''} {_normalizza_atto(m.group(3))}"))
     for m in _ART_RELATIVO.finditer(testo):
         precedenti = [a for a in _ATTO_CITATO.finditer(testo[: m.start()])]
         assert precedenti, m.group(0)
@@ -484,7 +484,15 @@ def test_procura_una_sola_pagina(out_dir, tmp_path):
     if not soffice or not pdfinfo:
         pytest.skip("LibreOffice (soffice) o pdfinfo non disponibili: conteggio pagine non eseguibile")
     pdf_dir = tmp_path / "pdf"
-    for caso in (PROCURA_DUE_DIFENSORI, PROCURA_DIFENSORE_UNICO):
+    lungo = {  # two defenders, long names, fax: the text must not grow past the page
+        **PROCURA_DUE_DIFENSORI,
+        "mandante_denominazione": "Esempio Costruzioni Generali e Servizi Immobiliari S.r.l. unipersonale",
+        "firmatario_qualifica": "presidente del consiglio di amministrazione e legale rappresentante",
+        "controparte": "Delta S.r.l., in persona del proprio legale rappresentante pro tempore, con sede legale in "
+                       "via Verdi n. 2, 20100 Milano (MI), Cod. Fiscale e Partita IVA 09876543210",
+        "fax": "02 1234567",
+    }
+    for caso in (PROCURA_DUE_DIFENSORI, PROCURA_DIFENSORE_UNICO, lungo):
         percorso, _ = _apri(PROCURA(**caso))
         subprocess.run(
             [soffice, f"-env:UserInstallation=file://{tmp_path / 'lo_profile'}", "--headless",
@@ -552,7 +560,7 @@ def test_procura_informative_al_cliente_nel_testo_vigente(out_dir):
     mancanti = contiene(
         testo,
         "della possibilità di ricorrere al procedimento di mediazione",
-        "dei benefici fiscali di cui agli artt. 17 e 20 del medesimo decreto",
+        "dei benefici fiscali di cui agli artt. 17 e 20 del medesimo decreto e all’art. 191 D.Lgs. n. 123/2025",
         "dei casi in cui l’esperimento del procedimento di mediazione è condizione di procedibilità",
         "della possibilità di ricorrere alla convenzione di negoziazione assistita",
         "il grado di complessità dell’incarico",
@@ -569,7 +577,9 @@ def test_procura_riferimenti_normativi_verifica_citazioni(out_dir):
     riferimenti = _riferimenti_procura(testo)
     assert set(riferimenti) == {
         "art. 83, comma 3, c.p.c.",
+        "art. 365 c.p.c.",
         "art. 4, co. 3, D.Lgs. n. 28/2010",
+        "art. 191 D.Lgs. n. 123/2025",
         "art. 17 D.Lgs. n. 28/2010",
         "art. 20 D.Lgs. n. 28/2010",
         "art. 2, co. 7, D.L. n. 132/2014",
@@ -593,7 +603,8 @@ def test_procura_art_18_co_5_dm_44_2011_come_sostituito_dal_dm_48_2013(out_dir):
     assert not vigente.get("errore"), vigente
     dm_48 = cite_law_json("art. 1 D.M. n. 48/2013")
     assert not dm_48.get("errore"), dm_48
-    assert contiene(dm_48["testo"], "l'articolo 18 del decreto del ministro della giustizia 21 febbraio 2011 n. 44 è sostituito dal seguente") == []
+    assert contiene(dm_48["testo"], "l'articolo 18 del decreto del ministro della giustizia 21 febbraio 2011 n. 44 è sostituito dal seguente|"
+                    "l'articolo 18 del decreto del ministro della giustizia 21 febbraio 2011 n. 44 e' sostituito dal seguente") == []
 
     def comma_5(testo: str) -> str:
         m = re.search(r"5\. (La procura alle liti si considera apposta in calce.+?anche per immagine\.)", testo, re.S)
@@ -609,12 +620,11 @@ def test_procura_art_18_co_5_dm_44_2011_come_sostituito_dal_dm_48_2013(out_dir):
 
 
 def test_procura_privacy_regolamento_ue_citato_nella_forma_ufficiale(out_dir):
-    """The privacy clause cites the GDPR as "Regolamento UE n. 679/2016".
+    """The privacy clause cites the GDPR as "Regolamento (UE) 2016/679".
 
-    Since 1 January 2015 EU acts are numbered "(UE) anno/numero": the act is "Regolamento (UE)
-    2016/679", the form the Italian legislator uses (art. 22 D.Lgs. 101/2018) and the one the
-    plan requires. The inverted form still resolves (verifica_citazioni accepts it), so this is a
-    formal defect of the citation, not a missing act.
+    Since 1 January 2015 EU acts are numbered "(UE) anno/numero": it is the form the Italian
+    legislator uses (art. 22 D.Lgs. 101/2018) and the one the plan requires. The clause used to
+    say "Regolamento UE n. 679/2016".
     """
     assert_parole("art. 22 D.Lgs. 101/2018", "regolamento (ue) 2016/679")
     esiti = _verifica_citazioni(["art. 9 Regolamento (UE) 2016/679", "art. 2-sexies D.Lgs. n. 196/2003"])
@@ -627,13 +637,12 @@ def test_procura_privacy_regolamento_ue_citato_nella_forma_ufficiale(out_dir):
     )
 
 
-def test_procura_privacy_lessico_dati_sensibili_ponte_art_22_dlgs_101_2018(out_dir):
-    """"Dati sensibili" is pre-GDPR lexicon, still readable through art. 22, co. 2, D.Lgs. 101/2018.
+def test_procura_privacy_categorie_particolari_senza_consenso(out_dir):
+    """The clause speaks of "categorie particolari di dati" and asks for no consent.
 
-    The comma maps "dati sensibili" onto the categorie particolari of art. 9 GDPR, so the clause
-    is not void; but art. 9(2)(f) GDPR (defence of legal claims) makes the lawyer's processing
-    lawful without the client's "autorizzazione", which the clause still asks for. Kept as a
-    documented finding (no failing assertion): the wording is outdated, not unlawful.
+    Art. 9(2)(f) GDPR (defence of legal claims) makes the lawyer's processing lawful without it.
+    The clause used to say "dati sensibili", pre-GDPR lexicon that art. 22, co. 2, D.Lgs. 101/2018
+    maps onto art. 9: the procure already signed stay readable.
     """
     assert_parole(
         "art. 22 D.Lgs. 101/2018",
@@ -645,8 +654,8 @@ def test_procura_privacy_lessico_dati_sensibili_ponte_art_22_dlgs_101_2018(out_d
     assert contiene(art_9["testo"], "categorie particolari di dati personali", "sede giudiziaria") == []
 
     testo = _testo(_apri(PROCURA(**PROCURA_DUE_DIFENSORI))[1])
-    assert "i dati personali, anche sensibili" in testo
-    assert "autorizzando sin d’ora il rispettivo trattamento" in testo
+    assert "anche di categorie particolari" in testo and "senza necessità di consenso" in testo
+    assert "sensibili" not in testo and "autorizzando" not in testo
 
 
 # ===========================================================================

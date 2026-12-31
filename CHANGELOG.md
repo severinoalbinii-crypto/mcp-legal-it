@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (procura alle liti in Word)
+- `genera_procura_liti_docx`: la procura esclude il ricorso per cassazione, che vuole una procura speciale (art. 365 c.p.c.), come già fa `procura_alle_liti`; i benefici fiscali della mediazione richiamano anche l'art. 191 D.Lgs. 123/2025, che dal 1/1/2027 prende il posto dell'art. 17, co. 1 e 2, D.Lgs. 28/2010; la clausola privacy cita il Regolamento (UE) 2016/679 e le basi giuridiche degli artt. 6 e 9, senza chiedere un consenso non necessario; con un solo difensore il testo è al singolare.
+
 ### Fixed (compensi minimi e massimi degli avvocati)
 - Parcelle, preventivi e notule arrotondavano all'euro i valori minimi e massimi del D.M. 55/2014: 66 e 197 € invece di 65,50 e 196,50 € per un medio di 131 €. Ora sono il medio -/+ 50% esatto, al centesimo (artt. 4, 12 e 19). La differenza era al massimo di 50 centesimi per fase sul compenso; i valori medi non cambiano. La lettera di `genera_quotazione_docx` era già esatta.
 - Spese generali, CPA e IVA di `preventivo_civile`, `preventivo_stragiudiziale`, `preventivo_volontaria_giurisdizione` e `modello_notula`: il mezzo centesimo va sempre per eccesso, come negli altri strumenti. Prima dipendeva dalla rappresentazione binaria del numero.

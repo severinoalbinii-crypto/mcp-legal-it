@@ -94,6 +94,36 @@ class TestGeneraProcuraLitiDocx:
         assert "congiuntamente e disgiuntamente" not in testo
         assert "il nominato difensore" in testo
 
+    def test_concordanza_con_il_numero_dei_difensori(self):
+        uno = {**_PROCURA_KWARGS, "difensori": _PROCURA_KWARGS["difensori"][:1]}
+        testo = _leggi_docx(_call("genera_procura_liti_docx", **uno))
+        for singolare in ("conferendo all’uopo al difensore", "il suo operato", "dichiararsi antistatario.",
+                          "professionale del suo difensore"):
+            assert singolare in testo, singolare
+        testo = _leggi_docx(_call("genera_procura_liti_docx", **_PROCURA_KWARGS))
+        for plurale in ("conferendo loro all’uopo", "il loro operato", "dichiararsi antistatari.",
+                        "professionale dei suoi difensori"):
+            assert plurale in testo, plurale
+
+    def test_cassazione_esclusa(self):
+        # art. 365 c.p.c.: the ricorso needs a special power of attorney
+        testo = _leggi_docx(_call("genera_procura_liti_docx", **_PROCURA_KWARGS))
+        assert "escluso il ricorso per cassazione" in testo
+        assert "art. 365 c.p.c." in testo
+
+    def test_benefici_fiscali_della_mediazione(self):
+        # From 1/1/2027 art. 17 co. 1-2 D.Lgs. 28/2010 is art. 191 D.Lgs. 123/2025; art. 4 co. 3
+        # D.Lgs. 28/2010 still names artt. 17 and 20
+        testo = _leggi_docx(_call("genera_procura_liti_docx", **_PROCURA_KWARGS))
+        assert "artt. 17 e 20 del medesimo decreto e all’art. 191 D.Lgs. n. 123/2025" in testo
+
+    def test_privacy_senza_consenso(self):
+        testo = _leggi_docx(_call("genera_procura_liti_docx", **_PROCURA_KWARGS))
+        assert "Regolamento (UE) 2016/679" in testo
+        assert "senza necessità di consenso" in testo
+        for superato in ("sensibili", "autorizzando", "679/2016"):
+            assert superato not in testo, superato
+
     def test_errore_senza_difensori(self):
         kwargs = dict(_PROCURA_KWARGS)
         kwargs["difensori"] = []
