@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (PDF delle leggi lunghe sul server online)
+- `download_law_pdf`: il PDF di un codice intero fermava il server per circa due minuti, anche per le altre richieste, e superava comunque il limite degli allegati. Online, oltre 200.000 caratteri, il PDF non viene creato e la risposta dà il link ufficiale. Gli altri PDF non bloccano più le altre richieste. L'uso locale (stdio) genera ancora ogni PDF.
+
 ### Added (consegna dei file dal server online)
 - I file Word, Excel e PDF creati dal server pubblicato erano irraggiungibili: la risposta dava un percorso sul disco del server. Ora il file è allegato alla risposta e un riquadro mostra il pulsante «Scarica», senza indirizzi pubblici; Word ed Excel vengono cancellati dal server dopo la consegna. Limite 100 KB: oltre, la risposta lo dice e indica la fonte ufficiale. L'uso locale (stdio) non cambia.
 

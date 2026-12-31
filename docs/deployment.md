@@ -327,9 +327,9 @@ indirizzo pubblico del file. I documenti Word ed Excel vengono cancellati dal se
 subito dopo la consegna.
 
 - Limite: 100 KB per file, perché Claude non passa al riquadro risposte oltre circa
-  150.000 caratteri. Un atto Word di 20 pagine pesa circa 40 KB; i PDF delle leggi più
-  lunghe superano il limite, e in quel caso la risposta lo dice e resta il link alla
-  fonte ufficiale.
+  150.000 caratteri. Un atto Word di 20 pagine pesa circa 40 KB; per le leggi
+  oltre 200.000 caratteri (i codici, il d.P.R. 380/2001, il d.lgs. 36/2023) il PDF
+  supererebbe il limite: il server non lo crea e dà subito il link alla fonte ufficiale.
 - Dopo l'aggiornamento scollegare e ricollegare il connettore, perché Claude rilegga
   l'elenco degli strumenti.
 - Dove il client non mostra riquadri il file resta comunque allegato alla risposta, ma

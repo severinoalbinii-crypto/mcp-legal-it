@@ -1,5 +1,6 @@
 """Consegna dei file creati quando il server è remoto (src/lib/_consegna.py)."""
 
+import asyncio
 import base64
 import io
 import json
@@ -7,6 +8,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -133,6 +135,56 @@ async def test_pdf_piccolo_allegato_e_pdf_grande_con_fonte(remoto, tmp_path, mon
     assert not _allegati(r)
     assert "NON consegnato" in testo and "100 KB" in testo
     assert "https://eur-lex.europa.eu/" in testo and str(tmp_path) not in testo
+
+
+def _legge_finta(monkeypatch, tmp_path, caratteri):
+    monkeypatch.setattr(legal_citations, "_PDF_OUTPUT_DIR", str(tmp_path))
+    frase = "Art. 1. Testo di prova della legge. "
+
+    async def testo(_norma):
+        return {"text": (frase * (caratteri // len(frase) + 1))[:caratteri],
+                "title": "Legge di prova", "url": "https://www.normattiva.it/prova"}
+
+    monkeypatch.setattr(legal_citations, "fetch_normattiva_full_text", testo)
+
+
+async def test_legge_lunga_online_da_il_link_senza_creare_il_pdf(remoto, tmp_path, monkeypatch):
+    monkeypatch.setenv("MCP_TRANSPORT", "http")
+    _legge_finta(monkeypatch, tmp_path, legal_citations._PDF_MAX_CARATTERI_REMOTO + 1)
+    monkeypatch.setattr(legal_citations, "_generate_pdf_from_text",
+                        lambda *a: pytest.fail("il PDF non va creato"))
+    r = await _chiama(remoto, "download_law_pdf", {"reference": "codice civile"})
+    testo = r.content[0].text
+    assert not _allegati(r) and testo.startswith("**PDF non generato** (Legge di prova)")
+    assert "https://www.normattiva.it/prova" in testo and "200.001 caratteri" in testo
+    assert "allegato a questa risposta" not in testo
+
+
+@pytest.mark.parametrize("trasporto, in_piu", [("http", 0), ("stdio", 1)])
+async def test_pdf_ancora_creato_entro_la_soglia_e_sempre_in_locale(trasporto, in_piu, tmp_path, monkeypatch):
+    monkeypatch.setenv("MCP_TRANSPORT", trasporto)
+    _legge_finta(monkeypatch, tmp_path, legal_citations._PDF_MAX_CARATTERI_REMOTO + in_piu)
+    r = await _chiama(mcp, "download_law_pdf", {"reference": "codice civile"})
+    assert r.content[0].text.startswith("**PDF generato**")
+    # Un solo file, intero: il provvisorio non resta sul disco.
+    (pdf,) = tmp_path.iterdir()
+    assert pdf.name == "codice_civile.pdf"
+    assert pdf.read_bytes().startswith(b"%PDF") and b"%%EOF" in pdf.read_bytes()[-16:]
+
+
+async def test_creare_un_pdf_non_ferma_le_altre_richieste(remoto, tmp_path, monkeypatch):
+    _legge_finta(monkeypatch, tmp_path, 1000)
+
+    def lento(_titolo, _testo, _url, percorso):
+        time.sleep(1.5)
+        Path(percorso).write_bytes(b"%PDF-1.4")
+
+    monkeypatch.setattr(legal_citations, "_generate_pdf_from_text", lento)
+    pdf = asyncio.create_task(_chiama(remoto, "download_law_pdf", {"reference": "codice civile"}))
+    await asyncio.sleep(0.3)
+    r = await _chiama(remoto, "esporta_atto_docx", {"testo": "Prova", "titolo": "Prova"})
+    assert _allegati(r) and not pdf.done()
+    assert len(_allegati(await pdf)) == 1
 
 
 async def test_file_sparito_prima_della_consegna(remoto, monkeypatch):

@@ -9,6 +9,7 @@ import os
 import re
 import tempfile
 import time
+import uuid
 from datetime import date as _date
 from typing import Literal
 
@@ -16,7 +17,7 @@ import httpx
 
 from src.server import mcp
 from src.lib import _clock
-from src.lib._consegna import file_pronto
+from src.lib._consegna import MAX_BYTES, file_pronto, remoto
 from src.lib.visualex import (
     Norma,
     NormaVisitata,
@@ -965,6 +966,10 @@ async def fetch_full_act(reference: str) -> str:
 
 _PDF_OUTPUT_DIR = os.path.join(tempfile.gettempdir(), "mcp-legal-it")
 _PDF_MAX_AGE_SECONDS = 3600  # 1 hour
+# Il PDF generato pesa almeno 0,52 byte per carattere (nove atti misurati il
+# 31/12/2026, da 82.000 a 1.850.000 caratteri): oltre questa lunghezza supera di
+# certo il limite degli allegati, e crearlo online sarebbe lavoro perso.
+_PDF_MAX_CARATTERI_REMOTO = MAX_BYTES * 2
 
 
 def _cleanup_old_pdfs() -> None:
@@ -1020,7 +1025,11 @@ def _generate_pdf_from_text(title: str, text: str, source_url: str, output_path:
     pdf.set_font("Helvetica", "", 9)
     pdf.multi_cell(0, 4, _sanitize_for_pdf(text))
 
-    pdf.output(output_path)
+    # Due richieste per la stessa legge usano lo stesso nome: chi legge deve
+    # trovare un file intero, mai uno a metà.
+    provvisorio = f"{output_path}.{uuid.uuid4().hex[:8]}.pdf"
+    pdf.output(provvisorio)
+    os.replace(provvisorio, output_path)
 
 
 def _safe_filename(name: str) -> str:
@@ -1088,7 +1097,18 @@ async def _download_law_pdf_impl(reference: str) -> str:
         if not text or len(text) < 50:
             return f"**Errore**: testo insufficiente per generare il PDF. URL: {url}"
 
-        _generate_pdf_from_text(title, text, url, filepath)
+        if remoto() and len(text) > _PDF_MAX_CARATTERI_REMOTO:
+            caratteri = f"{len(text):,}".replace(",", ".")
+            return (
+                f"**PDF non generato** ({title})\n\n"
+                f"Il testo è troppo lungo per un allegato ({caratteri} caratteri).\n"
+                f"Testo ufficiale completo: Normattiva — {url}\n"
+                f"Dare all'utente questo link; per singoli articoli usare cite_law()."
+            )
+
+        # In un altro thread: impaginare richiede secondi di calcolo, e nel
+        # ciclo principale fermerebbe tutte le altre richieste.
+        await asyncio.to_thread(_generate_pdf_from_text, title, text, url, filepath)
         size = os.path.getsize(filepath)
 
         file_pronto(filepath)
