@@ -14,7 +14,7 @@ from bs4 import BeautifulSoup, NavigableString, Tag, XMLParsedAsHTMLWarning
 warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
 
 from .. import _clock
-from .._http import note_source
+from .._http import CONNECTION_DROPPED, note_source, retry_request
 from . import normattiva_api
 from .akn_parser import annex_id_of, normalize_article_key
 from .models import Norma, NormaVisitata, names_an_annex, split_annex
@@ -557,16 +557,14 @@ async def _fetch_article_oggi(nv: NormaVisitata) -> dict:
                         result["allegato"] = act.main_part
                     return result
 
-        async with httpx.AsyncClient(headers=_HEADERS, timeout=_TIMEOUT, follow_redirects=True) as client:
-            resp = await client.get(url)
-            resp.raise_for_status()
-            note_source("normattiva", str(resp.url) if hasattr(resp, "url") else "")
-            html = resp.text
-        controlla_intestazione(url, html)  # never another act's article
-        text, served = _normattiva_article_page(html)
+        html, text, served = await _pagina_vigente(nv, url)
         result = {"text": text, "url": url, "source": source, "data_atto": nv.norma.data}
         if not nv.numero_articolo:
             return result
+        if act is None:
+            dal_testo_annesso = await _articolo_dal_testo_annesso(nv, url, html, served, result)
+            if dal_testo_annesso is not None:
+                return dal_testo_annesso
         return _checked_html_article(result, nv, served, act, part)
 
     return {"text": text, "url": url, "source": source}
@@ -589,6 +587,94 @@ def _nomina_il_decreto(act, nv: NormaVisitata, url: str, part: "str | None") -> 
             and not codice_urn(nv.norma.tipo_atto_normalized.lower()))
 
 
+async def _leggi_pagina(url: str) -> "tuple[str, str, str | None]":
+    """``(html, article text, article number the page names)`` of a Normattiva article URL."""
+    async with httpx.AsyncClient(headers=_HEADERS, timeout=_TIMEOUT, follow_redirects=True) as client:
+        resp = await retry_request(client, "GET", url, dataset="normattiva", max_retries=1, backoff_base=0.5,
+                                   retry_on=CONNECTION_DROPPED)
+        html = resp.text
+    controlla_intestazione(url, html)  # never another act's article
+    return (html, *_normattiva_article_page(html))
+
+
+async def _pagina_vigente(nv: NormaVisitata, url: str, *, solo_oggi: bool = False) -> "tuple[str, str, str | None]":
+    """The page of the article as in force today.
+
+    The undated page shows the last version published, even one not in force yet (on
+    2026-12-31 art. 13 TUIR read "PROVVEDIMENTO ABROGATO", true from 2027-01-01). It is read
+    only when today's page does not have the article, e.g. one introduced at a later date;
+    never with ``solo_oggi``, for a caller that has the article from elsewhere.
+    """
+    if not nv.numero_articolo:
+        return await _leggi_pagina(url)
+    oggi = await _leggi_pagina(vigenza_url(url, _clock.today().isoformat()))
+    if solo_oggi or oggi[2] is not None and _article_identity(oggi[2]) == _article_identity(
+            normalize_article_key(nv.numero_articolo)):
+        return oggi
+    return await _leggi_pagina(url)
+
+
+def _testo_annesso(html: str) -> "tuple[int, str, set] | None":
+    """``(k, name, articles)`` of the annex that is the act's main text, from the page's index.
+
+    Same rule as the parser of the structured export: the part with the most articles, when it
+    has more than the decree's own body («È approvato l'allegato testo unico …»). ``k`` is the
+    number that names the part in the URN (``;117:1~art13``). None when the main text is the
+    body, or the page has no index.
+    """
+    albero = BeautifulSoup(html, "lxml").find(id="albero")
+    if albero is None:
+        return None
+    parti: dict[int, tuple[str, set]] = {}
+    nome = ""
+    for nodo in albero.find_all(["li", "a"]):
+        if nodo.name == "li":
+            if any(c.startswith("box_allegati") for c in nodo.get("class") or []):
+                nome = nodo.get_text(" ", strip=True)
+            continue
+        parte = re.search(r"flagTipoArticolo=(\d+)", nodo.get("onclick") or "")
+        if parte is None:
+            continue
+        articoli = parti.setdefault(int(parte.group(1)), (nome, set()))[1]
+        # "13", "art. 13 bis"; not "agg.2" / "orig." (older versions) nor "Allegato A"
+        if re.match(r"(?:art\.\s*)?\d", etichetta := nodo.get_text(" ", strip=True)):
+            articoli.add(_article_identity(normalize_article_key(etichetta)))
+    corpo = len(parti.pop(0, ("", set()))[1])
+    if not parti:
+        return None
+    k = max(parti, key=lambda p: len(parti[p][1]))
+    nome, articoli = parti[k]
+    return (k, nome or "Allegato", articoli) if len(articoli) > corpo else None
+
+
+async def _articolo_dal_testo_annesso(nv: NormaVisitata, url: str, html: str, served: "str | None",
+                                      result: dict) -> "dict | None":
+    """The article of the annexed code when the structured export could not be read.
+
+    Cited by the decree's number (``;117~art13``), an article of the annexed testo unico is
+    answered with art. 1 of the decree: without the export that read as "the article does not
+    exist". The page's index says whether the annex has it; if so it is read from the URN that
+    names the part, and served only if that page names the article asked for. None when the
+    page already answers, or the annex does not have the article.
+    """
+    requested = _article_identity(normalize_article_key(nv.numero_articolo))
+    if (requested is None or served is None or _article_identity(served) == requested
+            or _URL_NOMINA_PARTE.search(url)):
+        return None
+    annesso = _testo_annesso(html)
+    if annesso is None or requested not in annesso[2]:
+        return None
+    k, nome, _ = annesso
+    try:
+        _, text, letto = await _pagina_vigente(nv, url.replace("~art", f":{k}~art", 1))
+    except httpx.HTTPError as exc:
+        text, letto = type(exc).__name__, None
+    if letto is None or _article_identity(letto) != requested:
+        return _unavailable({**result, "text": ""}, nv, f"l'articolo è nell'indice di «{nome}», annesso all'atto, "
+                                                        "ma Normattiva non ne ha restituito il testo. Riprova")
+    return {**result, "text": text, "allegato": nome}
+
+
 async def _articolo_del_decreto(nv: NormaVisitata, url: str, act) -> dict:
     """The decree's own article; the annex's, labelled with it, when the decree has none (G-440).
 
@@ -598,18 +684,12 @@ async def _articolo_del_decreto(nv: NormaVisitata, url: str, act) -> dict:
     with ``allegato`` naming the annex. A page that names no article proves nothing either way
     (:func:`_checked_html_article`).
     """
-    async with httpx.AsyncClient(headers=_HEADERS, timeout=_TIMEOUT, follow_redirects=True) as client:
-        resp = await client.get(url)
-        resp.raise_for_status()
-        note_source("normattiva", str(resp.url) if hasattr(resp, "url") else "")
-        html = resp.text
-    controlla_intestazione(url, html)  # never another act's article
-    text, served = _normattiva_article_page(html)
+    annesso = _akn_article(act, nv.numero_articolo, None)
+    _, text, served = await _pagina_vigente(nv, url, solo_oggi=bool(annesso))
     result = {"text": text, "url": url, "source": "normattiva", "data_atto": nv.norma.data}
     requested = _article_identity(normalize_article_key(nv.numero_articolo))
     got = _article_identity(served) if served is not None else None
     if requested is not None and got is not None and got[0] != requested[0]:
-        annesso = _akn_article(act, nv.numero_articolo, None)
         if annesso:
             return {"text": annesso, "url": url, "source": "normattiva-akn", "data_atto": nv.norma.data,
                     "allegato": act.main_part}
@@ -687,6 +767,10 @@ _ATTACHMENT_ARTICLE_RE = re.compile(
     r"((?i:\d+(?:[\s-]*(?:bis|ter|quater|sex|[a-z]*ies)\b)*(?:\.\d+)?|unico))\b"
 )
 
+# "ART. 13", in capitals, opens the articles of some testi unici (d.lgs. 117/2026): read only
+# as the very first words, where an editorial note ("((ARTICOLO ABROGATO ...") cannot be.
+_ATTACHMENT_CAPS_RE = re.compile(r"ART\.\s*((?i:\d+(?:[\s-]*(?:bis|ter|quater|sex|[a-z]*ies)\b)*(?:\.\d+)?))\b")
+
 
 def _served_article_key(corpo: Tag) -> "str | None":
     """The number Normattiva gives the article it served, or None if the page does not say.
@@ -703,7 +787,8 @@ def _served_article_key(corpo: Tag) -> "str | None":
         return key or None
     attachment = corpo.find(class_="attachment-just-text")
     if attachment is not None:
-        m = _ATTACHMENT_ARTICLE_RE.search(attachment.get_text(" ", strip=True)[:400])
+        testa = attachment.get_text(" ", strip=True)[:400]
+        m = _ATTACHMENT_CAPS_RE.match(testa) or _ATTACHMENT_ARTICLE_RE.search(testa)
         if m:
             return normalize_article_key(m.group(1)) or None
     return None

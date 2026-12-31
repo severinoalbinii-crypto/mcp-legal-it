@@ -119,7 +119,8 @@ def _serve(monkeypatch, act: "ParsedAct | None", pages: "dict[str, str] | None" 
             requested.append(url)
             if error is not None:
                 raise error
-            urn = url.split("urn:nir:stato:", 1)[-1]
+            # The page is asked as in force today ("!vig=AAAA-MM-GG"): same recorded page.
+            urn = url.split("urn:nir:stato:", 1)[-1].split("!vig=")[0]
             if urn in pages:
                 return _Response(url, (N2LS / pages[urn]).read_text(encoding="utf-8"))
             if fallback is not None:

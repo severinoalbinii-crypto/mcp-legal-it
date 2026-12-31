@@ -22,6 +22,19 @@ inside a minimal HTML shell; the rest of the page (navigation, the act's whole t
 Used by `tests/unit/test_articolo_inesistente.py`. To refresh, fetch the same URLs
 (a few seconds apart) and keep only the `bodyTesto` element.
 
+## Annexed code and dated pages
+
+Captured on 2026-12-31, used by `tests/unit/test_export_non_disponibile.py`. They keep the
+`<title>` and the `bodyTesto` verbatim; the first also keeps the index (`#albero`), cut to its
+first 20 articles.
+
+| File | URN (after `urn:nir:stato:`) | What Normattiva served |
+|------|------------------------------|------------------------|
+| `dlgs117_2026_art13_serve_art1.html` | `decreto.legislativo:2026-06-19;117~art13!vig=2026-12-31` | art. 1 of the approving decree; the index lists art. 13 of the annexed testo unico |
+| `dlgs117_2026_testo_unico_art13.html` | `decreto.legislativo:2026-06-19;117:1~art13!vig=2026-12-31` | art. 13 of the testo unico ("ART. 13" head, in capitals) |
+| `tuir_art13_vigente_2026_12_31.html` | `...;917~art13!vig=2026-12-31` | art. 13 TUIR as in force that day |
+| `tuir_art13_senza_data.html` | `...;917~art13` | the last version published, in force from 2027-01-01: "PROVVEDIMENTO ABROGATO" |
+
 ## Act pages (identity only)
 
 Trimmed copies of what Normattiva served for an act asked by its year-only URN, without an

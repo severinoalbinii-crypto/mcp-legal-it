@@ -18,6 +18,7 @@ from pathlib import Path
 import httpx
 import pytest
 
+from src.lib import _clock
 from src.lib.visualex import akn_fetch, scraper
 from src.lib.visualex.akn_parser import ParsedAct, ParsedPart
 from src.lib.visualex.map import resolve_atto
@@ -60,7 +61,7 @@ def _normattiva(monkeypatch, routes: dict) -> list:
         url = str(request.url)
         chieste.append(url)
         for suffisso, pagina in routes.items():
-            if url.endswith(suffisso):
+            if url.split("!vig=")[0].endswith(suffisso):  # the page as in force today
                 return httpx.Response(200, text=pagina)
         raise AssertionError(f"unexpected request: {url}")
 
@@ -106,7 +107,7 @@ class TestDecretoEAllegato:
         r = await scraper.fetch_article(NormaVisitata(norma=DLGS175, numero_articolo="1"))
         assert "È approvato l'allegato testo unico" in r["text"] and "TESTO UNICO DELLA GIUSTIZIA" not in r["text"]
         assert not r.get("allegato") and not r.get("error")
-        assert chieste == [N2LS + "decreto.legislativo:2024-11-14;175~art1"]
+        assert chieste == [N2LS + "decreto.legislativo:2024-11-14;175~art1!vig=" + _clock.today().isoformat()]
 
     async def test_an_article_the_decree_lacks_is_the_annex_s_labelled(self, monkeypatch):
         _export(monkeypatch, "Allegato", TU)

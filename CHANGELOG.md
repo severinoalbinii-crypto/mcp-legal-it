@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (articoli dati per inesistenti da `cite_law`)
+- Se la connessione a Normattiva cadeva durante la lettura strutturata, un articolo dei testi unici approvati con decreto ("art. 13 D.Lgs. 117/2026") poteva risultare «non esiste»: la pagina di riserva mostra l'art. 1 del decreto. Ora la lettura si ripete una volta; se fallisce ancora, l'articolo si legge direttamente dal testo annesso, e se nemmeno questo riesce la risposta è «verifica non disponibile».
+- La stessa pagina di riserva poteva mostrare una versione non ancora in vigore (l'art. 13 TUIR come «abrogato» già nel 2026): ora si chiede il testo vigente oggi. Vale anche per `fetch_law_article` e `verifica_citazioni`.
+
 ### Changed (testi unici fiscali dal 1/1/2027)
 - Dal 1° gennaio 2027 otto testi unici sostituiscono TUIR, IVA, registro, successioni, riscossione, accertamento, sanzioni e giustizia tributaria, con altri numeri di articolo. Gli strumenti fiscali citano ora, accanto alla norma valida fino al 31/12/2026, l'articolo che la sostituisce: per esempio art. 13 co. 1.1 TUIR → art. 13 co. 2 D.Lgs. 117/2026; art. 13 D.Lgs. 472/1997 → art. 14 D.Lgs. 173/2024. Le corrispondenze sono lette nel sottotitolo di ogni articolo nuovo su Normattiva (31/12/2026). **Nessun calcolo cambia**: gli importi riletti nei nuovi testi sono gli stessi.
 - `ricevuta_prestazione_occasionale`: con `anno` dal 2027 la ricevuta cita solo le norme nuove (art. 76 co. 1 lett. t) D.Lgs. 117/2026, art. 38 D.Lgs. 33/2025, art. 4 D.Lgs. 10/2026).

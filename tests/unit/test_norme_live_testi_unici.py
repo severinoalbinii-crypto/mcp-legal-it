@@ -66,18 +66,6 @@ CORRISPONDENZE = {
 }
 
 
-def _testo(reference: str) -> str:
-    """Text of the article; a second try when Normattiva's structured export did not answer.
-
-    Without the export the HTML page serves art. 1 of the approving decree, and `cite_law`
-    reports the article of the annexed testo unico as missing.
-    """
-    try:
-        return _norme_live.testo_vigente(reference)
-    except AssertionError:
-        return _norme_live.testo_vigente(reference)
-
-
 def _senza_accenti(testo: str) -> str:
     return re.sub(r"[°º]", "", _norme_live.normalizza(testo))
 
@@ -86,7 +74,7 @@ def _senza_accenti(testo: str) -> str:
 def test_ogni_articolo_nuovo_indica_quello_vecchio(atto):
     errori = []
     for nuovo, (vecchio, fonte) in CORRISPONDENZE[atto].items():
-        testo = _senza_accenti(_testo(f"art. {nuovo} D.Lgs. {atto}"))
+        testo = _senza_accenti(_norme_live.testo_vigente(f"art. {nuovo} D.Lgs. {atto}"))
         intestazione = testo.split(" 1. ")[0]
         if _senza_accenti(fonte) not in intestazione or not re.search(rf"\b{vecchio}\b(?!-)", intestazione):
             errori.append(f"art. {nuovo} D.Lgs. {atto}: atteso art. {vecchio} {fonte}; letto: {intestazione[:300]}")
@@ -106,5 +94,4 @@ def test_ogni_articolo_nuovo_indica_quello_vecchio(atto):
     ],
 )
 def test_importi_uguali_a_quelli_applicati(riferimento, frasi):
-    mancanti = _norme_live.contiene(_testo(riferimento), *frasi)
-    assert not mancanti, f"{riferimento}: il testo non contiene {mancanti}"
+    _norme_live.assert_parole(riferimento, *frasi)

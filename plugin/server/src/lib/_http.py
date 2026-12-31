@@ -24,6 +24,11 @@ def note_source(dataset: str, url: str | None) -> None:
     _sources.note(dataset, url)
 
 
+#: The connection failed or was cut: a second try usually works. A source that is slow to
+#: answer (read timeout) is not here: trying again would double an already long wait.
+CONNECTION_DROPPED = (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadError, httpx.RemoteProtocolError)
+
+
 async def retry_request(
     client: httpx.AsyncClient,
     method: str,
@@ -32,11 +37,13 @@ async def retry_request(
     dataset: str = "",
     max_retries: int = 2,
     backoff_base: float = 1.0,
+    retry_on: "tuple[type[httpx.TransportError], ...]" = (httpx.TransportError,),
     **kwargs,
 ) -> httpx.Response:
     """HTTP request with retry and exponential backoff.
 
-    Retries on transport errors (connection, timeout) and 5xx status codes.
+    Retries on transport errors (connection, timeout) and 5xx status codes. `retry_on`
+    narrows the transport errors retried, e.g. to `CONNECTION_DROPPED`.
     Does NOT retry on 4xx (client errors are not transient). On success, notes
     the consult as provenance for the current call when `dataset` is given.
 
@@ -53,6 +60,8 @@ async def retry_request(
             return resp
         except (httpx.TransportError, httpx.HTTPStatusError) as exc:
             if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code < 500:
+                raise
+            if isinstance(exc, httpx.TransportError) and not isinstance(exc, retry_on):
                 raise
             last_exc = exc
             if attempt < max_retries:

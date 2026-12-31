@@ -30,7 +30,7 @@ import httpx
 
 from .. import _clock
 from .._cache import cache_enabled, cache_root
-from .._http import note_source
+from .._http import CONNECTION_DROPPED, note_source, retry_request
 from .akn_parser import ParsedAct, ParsedPart, parse_akn
 
 _CARICA_AKN_BASE = "https://www.normattiva.it/do/atto/caricaAKN"
@@ -330,6 +330,11 @@ def _today_vigenza() -> str:
     return _clock.today().strftime("%Y%m%d")
 
 
+async def _get(client: httpx.AsyncClient, url: str) -> httpx.Response:
+    """GET with one more try when the connection drops: losing the export costs the article."""
+    return await retry_request(client, "GET", url, max_retries=1, backoff_base=0.5, retry_on=CONNECTION_DROPPED)
+
+
 async def fetch_act_akn(norma, data_vigenza: "str | None" = None) -> "ParsedAct | None":
     """Fetch and parse the whole-act AKN XML for ``norma``.
 
@@ -366,8 +371,7 @@ async def fetch_act_akn(norma, data_vigenza: "str | None" = None) -> "ParsedAct 
             follow_redirects=True,
         ) as client:
             # Step 1 — landing page: establishes the session + yields params.
-            landing_resp = await client.get(landing_url)
-            landing_resp.raise_for_status()
+            landing_resp = await _get(client, landing_url)
             note_source("normattiva", str(landing_resp.url) if hasattr(landing_resp, "url") else "")
             # Another act's landing page (the resolver does not check what it is asked): the
             # caller refuses, never that act's export nor a kept URL entry.
@@ -393,8 +397,7 @@ async def fetch_act_akn(norma, data_vigenza: "str | None" = None) -> "ParsedAct 
                 f"{_CARICA_AKN_BASE}?dataGU={data_gu}"
                 f"&codiceRedaz={codice}&dataVigenza={data_vigenza}"
             )
-            akn_resp = await client.get(akn_url)
-            akn_resp.raise_for_status()
+            akn_resp = await _get(client, akn_url)
             note_source("normattiva", str(akn_resp.url) if hasattr(akn_resp, "url") else "")
             xml = akn_resp.text
 
@@ -420,5 +423,5 @@ async def fetch_act_akn(norma, data_vigenza: "str | None" = None) -> "ParsedAct 
 
         if isinstance(exc, AttoNonVerificato):
             raise  # the one exception: the page is another act's, the caller refuses
-        print(f"[akn_fetch] fetch failed for {landing_url}: {exc}", file=sys.stderr)
+        print(f"[akn_fetch] fetch failed for {landing_url}: {type(exc).__name__} {exc}", file=sys.stderr)
         return None

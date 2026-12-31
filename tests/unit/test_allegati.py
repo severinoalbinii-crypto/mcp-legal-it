@@ -243,7 +243,7 @@ class TestNormattivaAnnexes:
 
         async def handler(request):
             chieste.append(str(request.url))
-            assert str(request.url).endswith("decreto.legislativo:2010-07-02;104~art3"), request.url
+            assert str(request.url).split("!vig=")[0].endswith("decreto.legislativo:2010-07-02;104~art3"), request.url
             return httpx.Response(200, text=pagina)
 
         reale = _CLIENT_REALE
