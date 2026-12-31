@@ -218,7 +218,7 @@ Tabella scaglioni del contributo unificato (D.P.R. 115/2002):
 
 #### `parametri_forensi.json`
 
-Parametri per il calcolo del compenso degli avvocati (D.M. 55/2014, aggiornato D.M. 147/2022). Struttura per scaglione di valore della causa e per fase processuale (studio, introduttiva, istruttoria/trattazione, decisoria). Ogni voce ha `minimo`, `medio`, `massimo`.
+Parametri per il calcolo del compenso degli avvocati (D.M. 55/2014, aggiornato D.M. 147/2022). Struttura per scaglione di valore della causa e per fase processuale (studio, introduttiva, istruttoria/trattazione, decisoria). Ogni voce ha `min`, `medio`, `max`: la tabella ministeriale riporta solo il medio, minimo e massimo sono il medio -/+ 50% esatto (es. 131 → 65,50 e 196,50), mai arrotondato all'euro.
 
 ---
 

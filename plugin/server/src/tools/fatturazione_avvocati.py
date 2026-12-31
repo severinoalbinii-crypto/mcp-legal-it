@@ -42,6 +42,20 @@ _FASI_VOLONTARIA = ["studio", "trattazione"]
 _COMPETENZE_PENALE = [c["tipo"] for c in _PARAMETRI["penale"]["competenze"]]
 
 
+_LIVELLO_FATTORE = {"min": Decimal("0.5"), "medio": Decimal("1"), "max": Decimal("1.5")}
+
+
+def _al_livello(medio, livello: str) -> int | float:
+    """The medium taken to a level: -50%, unchanged, +50%, never rounded to the euro.
+
+    Artt. 4, 12 and 19 DM 55/2014 let the medium go up "fino al 50 per cento" or down
+    "in ogni caso non oltre il 50 per cento": half of 131 is 65,50. Rounding to 66 and
+    197 put the minimum above the floor and the maximum above the ceiling (196,50).
+    """
+    importo = Decimal(str(medio)) * _LIVELLO_FATTORE[livello]
+    return int(importo) if importo == importo.to_integral_value() else float(importo)
+
+
 def _scaglione_label(scaglione: dict, scaglioni: list[dict]) -> str:
     if not scaglione.get("oltre"):
         return f"fino a {numero_it(scaglione['fino_a'], 0)}€"
@@ -57,7 +71,7 @@ def _scaglione_civile_oltre_32_milioni(valore_causa: float, ultimo: dict, limite
     doubling (32-64 million +30%, 64-128 million +30% on the result, ...). Same
     convention as the bands the table already carries up to 32 million (verified
     against all of them): the medium is the previous rounded medium x 1,3 rounded to
-    the euro half up, minimum and maximum are that medium -/+ 50%, rounded.
+    the euro half up, minimum and maximum are that medium -/+ 50%, to the cent.
     """
     fasi = {f: int(ultimo[f]["medio"]) for f in _FASI_CIVILE}
     while valore_causa > limite:
@@ -66,11 +80,7 @@ def _scaglione_civile_oltre_32_milioni(valore_causa: float, ultimo: dict, limite
     return {
         "oltre": True,
         **{
-            f: {
-                "min": int(_round_euro(Decimal(m) * Decimal("0.5"))),
-                "medio": m,
-                "max": int(_round_euro(Decimal(m) * Decimal("1.5"))),
-            }
+            f: {livello: _al_livello(m, livello) for livello in _LIVELLO_FATTORE}
             for f, m in fasi.items()
         },
     }
@@ -110,9 +120,7 @@ def _find_scaglione_stragiudiziale(valore_pratica: float) -> dict:
     return {
         "oltre": True,
         "pct": float(pct),
-        "min": int(_round_euro(Decimal(medio) * Decimal("0.5"))),
-        "medio": medio,
-        "max": int(_round_euro(Decimal(medio) * Decimal("1.5"))),
+        **{livello: _al_livello(medio, livello) for livello in _LIVELLO_FATTORE},
     }
 
 
@@ -243,7 +251,7 @@ def parcella_stragiudiziale(
     Vigenza: DM 55/2014 aggiornato DM 147/2022, Tab. 25 (art. 20 e 22); oltre 520.000 euro art. 22: percentuale
     decrescente del valore (3% fino a 2 milioni, 2,75% fino a 4, ... 0,25% oltre 22 milioni, applicata all'intero
     valore), verificata il 2026-09-29. Non copre mediazione e negoziazione assistita (Tab. 25-bis, per fasi).
-    Precisione: INDICATIVO (valori medi tabellari arrotondati all'euro; il giudice può variare ±50% ex art. 19 DM 55/2014).
+    Precisione: INDICATIVO (valori medi tabellari; il giudice può variare ±50% ex art. 19 DM 55/2014).
 
     Args:
         valore_pratica: Valore della pratica in euro (€)
@@ -283,7 +291,7 @@ def parcella_volontaria_giurisdizione(
     amministrazioni di sostegno, tutele, curatele, DAT, autorizzazioni giudiziali.
     Per procedimenti contenziosi usare parcella_avvocato_civile.
     Vigenza: DM 55/2014 aggiornato DM 147/2022, Tabella 7 (verificata il 2026-09-29: 425, 1.418, 2.336, 3.329, 4.536 medi).
-    Precisione: INDICATIVO (valori medi tabellari arrotondati all'euro, la tabella riporta i centesimi, es. 212,50;
+    Precisione: INDICATIVO (valori medi tabellari interi; minimo e massimo al centesimo, es. 212,50;
     il giudice può variare ±50%). Compenso unico per scaglione: la ripartizione studio/trattazione (50%) è
     convenzionale, non prevista dalla tabella. Oltre 520.000 euro la tabella non ha riga e si usa l'ultimo
     scaglione: l'aumento dell'art. 6 DM 55/2014 è solo "fino al 30 per cento" e non viene applicato
@@ -342,7 +350,7 @@ def preventivo_volontaria_giurisdizione(
     Si applica a procedimenti non contenziosi: interdizioni, inabilitazioni, amministrazioni di sostegno,
     tutele, curatele, DAT, autorizzazioni giudiziali.
     Vigenza: DM 55/2014 aggiornato DM 147/2022, Tabella 7 (verificata il 2026-09-29).
-    Precisione: INDICATIVO per compensi (valori tabellari medi arrotondati all'euro; compenso unico per scaglione,
+    Precisione: INDICATIVO per compensi (valori tabellari medi; compenso unico per scaglione,
     la ripartizione studio/trattazione è convenzionale; oltre 520.000 euro si usa l'ultimo scaglione senza
     l'aumento facoltativo "fino al 30 per cento" dell'art. 6); ESATTO per CPA e IVA. Ogni riga è arrotondata al centesimo, con la metà per eccesso (art. 5 Reg. CE 1103/97).
 
@@ -377,11 +385,11 @@ def preventivo_volontaria_giurisdizione(
         totale_compensi += importo
         dettaglio_fasi.append({"fase": fase, "importo": importo})
 
-    sg_importo = round(totale_compensi * 0.15, 2) if spese_generali else 0.0
+    sg_importo = _pct(totale_compensi, "15") if spese_generali else 0.0
     subtotale = round(totale_compensi + sg_importo, 2)
-    cpa_importo = round(subtotale * 0.04, 2) if cpa else 0.0
+    cpa_importo = _pct(subtotale, "4") if cpa else 0.0
     imponibile_iva = round(subtotale + cpa_importo, 2)
-    iva_importo = round(imponibile_iva * 0.22, 2) if iva else 0.0
+    iva_importo = _pct(imponibile_iva, "22") if iva else 0.0
     totale_onorari = round(imponibile_iva + iva_importo, 2)
 
     linee = [
@@ -618,11 +626,11 @@ def preventivo_civile(
         totale_compensi += importo
         dettaglio_fasi.append({"fase": fase, "importo": importo})
 
-    sg_importo = round(totale_compensi * 0.15, 2) if spese_generali else 0.0
+    sg_importo = _pct(totale_compensi, "15") if spese_generali else 0.0
     subtotale = round(totale_compensi + sg_importo, 2)
-    cpa_importo = round(subtotale * 0.04, 2) if cpa else 0.0
+    cpa_importo = _pct(subtotale, "4") if cpa else 0.0
     imponibile_iva = round(subtotale + cpa_importo, 2)
-    iva_importo = round(imponibile_iva * 0.22, 2) if iva else 0.0
+    iva_importo = _pct(imponibile_iva, "22") if iva else 0.0
     totale_onorari = round(imponibile_iva + iva_importo, 2)
 
     # Spese vive stimate
@@ -697,7 +705,7 @@ def preventivo_stragiudiziale(
     Vigenza: DM 55/2014 aggiornato DM 147/2022, Tab. 25; oltre 520.000 euro art. 22 (percentuale decrescente del
     valore, applicata all'intero valore), verificata il 2026-09-29. Non copre la mediazione e la negoziazione
     assistita (Tab. 25-bis, compensi per fasi): per quelle il compenso è diverso.
-    Precisione: INDICATIVO per compensi (valori tabellari medi arrotondati all'euro); ESATTO per CPA e IVA.
+    Precisione: INDICATIVO per compensi (valori tabellari medi); ESATTO per CPA e IVA.
 
     Args:
         valore_pratica: Valore della pratica in euro (€)
@@ -716,11 +724,11 @@ def preventivo_stragiudiziale(
     scaglione_label = _label_stragiudiziale(scaglione)
     compenso = scaglione[livello]
 
-    sg_importo = round(compenso * 0.15, 2) if spese_generali else 0.0
+    sg_importo = _pct(compenso, "15") if spese_generali else 0.0
     subtotale = round(compenso + sg_importo, 2)
-    cpa_importo = round(subtotale * 0.04, 2) if cpa else 0.0
+    cpa_importo = _pct(subtotale, "4") if cpa else 0.0
     imponibile_iva = round(subtotale + cpa_importo, 2)
-    iva_importo = round(imponibile_iva * 0.22, 2) if iva else 0.0
+    iva_importo = _pct(imponibile_iva, "22") if iva else 0.0
     totale = round(imponibile_iva + iva_importo, 2)
 
     linee = [
@@ -913,11 +921,9 @@ _CU_CIVILE_TUTTO: dict = json.loads((_DATA / "contributo_unificato.json").read_t
 _CU_ESEC_MOBILIARE: list[dict] = _CU_CIVILE_TUTTO["esecuzione_mobiliare"]["scaglioni"]
 _CU_ESEC_IMMOBILIARE: float = float(_CU_CIVILE_TUTTO["esecuzione_immobiliare"])
 
-_LIVELLO_FATTORE = {"min": Decimal("0.5"), "medio": Decimal("1"), "max": Decimal("1.5")}
-
 
 def _round_euro(x: Decimal | float) -> float:
-    """Whole euro, half up: the convention of the module (the tables print cents)."""
+    """Whole euro, half up: only for a medium the tables do not print."""
     return float(Decimal(str(x)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
@@ -946,8 +952,8 @@ def modello_notula(
     278 per le immobiliari; nessun contributo per il precetto). Anticipazione forfettaria di 27 euro
     (art. 30 DPR 115/2002) per ricorso monitorio ed esecuzioni, non per il precetto.
     Vigenza: DM 55/2014 aggiornato DM 147/2022 (tabelle allegate); DPR 115/2002 artt. 13 e 30, verificati il 2026-09-29.
-    Precisione: INDICATIVO per compensi (valori tabellari medi arrotondati all'euro, le tabelle riportano i
-    centesimi; il giudice puo' variare -/+50% ex art. 19 DM 55/2014); oltre 520.000 euro le tabelle non hanno
+    Precisione: INDICATIVO per compensi (valori tabellari medi, minimo e massimo al
+    centesimo; il giudice puo' variare -/+50% ex art. 19 DM 55/2014); oltre 520.000 euro le tabelle non hanno
     riga e si usa l'ultimo scaglione, senza l'aumento facoltativo dell'art. 6. ESATTO per contributo unificato
     e CPA/IVA. Notifica del precetto (27) e trascrizione del pignoramento immobiliare (300) sono STIME senza fonte.
 
@@ -979,20 +985,19 @@ def modello_notula(
             return {"errore": f"Fasi duplicate: {fasi}"}
 
     scaglione = _find_notula_scaglione(tabella["scaglioni"], valore_causa)
-    fattore = _LIVELLO_FATTORE[livello]
 
     dettaglio_fasi = []
     totale_compensi = 0.0
     for fase in fasi:
-        importo = _round_euro(Decimal(str(scaglione[fase])) * fattore)
+        importo = float(_al_livello(scaglione[fase], livello))
         totale_compensi += importo
         dettaglio_fasi.append({"fase": fase, "importo": importo})
 
-    sg = round(totale_compensi * 0.15, 2)
+    sg = _pct(totale_compensi, "15")
     subtotale = round(totale_compensi + sg, 2)
-    cpa_importo = round(subtotale * 0.04, 2)
+    cpa_importo = _pct(subtotale, "4")
     imponibile_iva = round(subtotale + cpa_importo, 2)
-    iva_importo = round(imponibile_iva * 0.22, 2)
+    iva_importo = _pct(imponibile_iva, "22")
     totale_onorari = round(imponibile_iva + iva_importo, 2)
 
     # Spese vive

@@ -1,6 +1,8 @@
 """Shared fixtures for comparison tests against avvocatoandreani.it."""
 
+import copy
 import re
+from decimal import ROUND_HALF_UP, Decimal
 
 import pytest
 from playwright.sync_api import sync_playwright
@@ -19,6 +21,40 @@ def pytest_collection_modifyitems(items):
         if "/comparison/" in str(item.fspath):
             if item.fspath.basename not in _NO_LIVE_MARK:
                 item.add_marker(live_marker)
+
+
+def _euro_come_il_sito(importo) -> int:
+    return int(Decimal(str(importo)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+@pytest.fixture(autouse=True)
+def minimi_e_massimi_come_il_sito(monkeypatch):
+    """Put the lawyers' minimum and maximum in the convention of the site.
+
+    The site rounds medium -/+ 50% to the euro (131 -> 66 and 197), the tools keep the cent
+    the decree gives (65,50 and 196,50, artt. 4, 12 and 19 DM 55/2014). Rounding only the
+    starting figures here leaves the rest of the chain (spese generali, CPA, IVA) compared
+    to the cent. The exact values are checked in tests/unit/test_fatturazione_avvocati.py.
+    """
+    from src.tools import fatturazione_avvocati as fa
+
+    parametri = copy.deepcopy(fa._PARAMETRI)
+    voci = [r[f] for r in parametri["civile"]["scaglioni"] for f in fa._FASI_CIVILE]
+    voci += [r[f] for r in parametri["penale"]["competenze"] for f in fa._FASI_PENALE if r.get(f)]
+    voci += parametri["stragiudiziale"]["scaglioni"]
+    for voce in voci:
+        for livello in ("min", "max"):
+            voce[livello] = _euro_come_il_sito(voce[livello])
+    # The site shows one compenso for the volontaria giurisdizione: round the sum of the two halves.
+    for riga in parametri["volontaria_giurisdizione"]["scaglioni"]:
+        for livello in ("min", "max"):
+            totale = _euro_come_il_sito(riga["studio"][livello] + riga["trattazione"][livello])
+            riga["studio"][livello] = _euro_come_il_sito(riga["studio"][livello])
+            riga["trattazione"][livello] = totale - riga["studio"][livello]
+
+    esatto = fa._al_livello
+    monkeypatch.setattr(fa, "_PARAMETRI", parametri)
+    monkeypatch.setattr(fa, "_al_livello", lambda medio, livello: _euro_come_il_sito(esatto(medio, livello)))
 
 
 @pytest.fixture(scope="session")

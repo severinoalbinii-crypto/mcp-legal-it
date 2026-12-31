@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (compensi minimi e massimi degli avvocati)
+- Parcelle, preventivi e notule arrotondavano all'euro i valori minimi e massimi del D.M. 55/2014: 66 e 197 € invece di 65,50 e 196,50 € per un medio di 131 €. Ora sono il medio -/+ 50% esatto, al centesimo (artt. 4, 12 e 19). La differenza era al massimo di 50 centesimi per fase sul compenso; i valori medi non cambiano. La lettera di `genera_quotazione_docx` era già esatta.
+- Spese generali, CPA e IVA di `preventivo_civile`, `preventivo_stragiudiziale`, `preventivo_volontaria_giurisdizione` e `modello_notula`: il mezzo centesimo va sempre per eccesso, come negli altri strumenti. Prima dipendeva dalla rappresentazione binaria del numero.
+
 ### Fixed (PDF delle leggi lunghe sul server online)
 - `download_law_pdf`: il PDF di un codice intero fermava il server per circa due minuti, anche per le altre richieste, e superava comunque il limite degli allegati. Online, oltre 200.000 caratteri, il PDF non viene creato e la risposta dà il link ufficiale. Gli altri PDF non bloccano più le altre richieste. L'uso locale (stdio) genera ancora ogni PDF.
 

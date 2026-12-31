@@ -740,8 +740,8 @@ class TestModelloNotulaTabelleDedicate:
         assert d["spese_vive"]["anticipazione_forfettaria_art_30"] == 27.0
 
     def test_decreto_ingiuntivo_max_primo_scaglione(self):
-        # Tab. VIII, fino a 5.200: medio 473, max +50% = 709.50, whole euro half up = 710
-        assert _notula("decreto_ingiuntivo", 5200, "max")["totale_compensi"] == 710
+        # Tab. VIII, fino a 5.200: medio 473, max +50% = 709.50 exactly
+        assert _notula("decreto_ingiuntivo", 5200, "max")["totale_compensi"] == 709.5
 
     def test_precetto_tab_vi_senza_bollo(self):
         # Tab. VI (atto di precetto), fino a 5.200: medio 142, min -50% = 71.
@@ -820,11 +820,11 @@ class TestParcellaCivileOltre32Milioni:
         assert _call("parcella_avvocato_civile", valore_causa=64_000_000)["totale_compenso"] == 140912
 
     def test_minimo_massimo_oltre_32_milioni(self):
-        # min/max = medium -/+ 50% (art. 4 co. 1 as amended by DM 147/2022), rounded
+        # min/max = medium -/+ 50% (art. 4 co. 1 as amended by DM 147/2022), to the cent
         r_min = _call("parcella_avvocato_civile", valore_causa=40_000_000, livello="min")
         r_max = _call("parcella_avvocato_civile", valore_causa=40_000_000, livello="max")
-        assert [f["importo"] for f in r_min["fasi"]] == [11120, 7335, 32663, 19340]
-        assert [f["importo"] for f in r_max["fasi"]] == [33359, 22004, 97988, 58019]
+        assert [f["importo"] for f in r_min["fasi"]] == [11119.5, 7334.5, 32662.5, 19339.5]
+        assert [f["importo"] for f in r_max["fasi"]] == [33358.5, 22003.5, 97987.5, 58018.5]
 
 
 # ---------------------------------------------------------------------------
@@ -914,15 +914,77 @@ class TestArrotondamentoMetaCentesimo:
         ])
         assert r["totale_compensi"] == 0.3
 
-    def test_notula_penale_iva_tie(self):
-        # DM 147/2022 penale, tribunale monocratico, studio+introduttiva+istruttoria at minimum:
-        # 237+284+567 = 1088; SG 163.20; CPA 4% of 1251.20 = 50.048 -> 50.05; taxable 1301.25;
-        # IVA 22% = 286.275 exactly -> 286.28; total 1587.53
-        r = _call("calcolo_notula_penale", competenza="tribunale_monocratico",
+    def test_notula_penale_sg_tie(self):
+        # DM 147/2022 penale, giudice di pace, studio+introduttiva+istruttoria at minimum:
+        # 189+236.50+378 = 803.50; SG 15% = 120.525 exactly -> 120.53; CPA 4% of 924.03 =
+        # 36.9612 -> 36.96; taxable 960.99; IVA 211.4178 -> 211.42; total 1172.41
+        r = _call("calcolo_notula_penale", competenza="giudice_pace",
                   fasi=["studio", "introduttiva", "istruttoria"], livello="min")
-        assert r["imponibile_iva"] == 1301.25
-        assert r["iva_22pct"] == 286.28
-        assert r["totale"] == 1587.53
+        assert r["spese_generali_15pct"] == 120.53
+        assert r["imponibile_iva"] == 960.99
+        assert r["iva_22pct"] == 211.42
+        assert r["totale"] == 1172.41
+
+
+class TestMinimoMassimoAlCentesimo:
+    """Minimum and maximum are the medium -/+ 50% exactly (artt. 4, 12, 19 DM 55/2014).
+
+    They used to be rounded to the euro: 131 gave 66 and 197, so the minimum sat above the
+    floor of the decree and the maximum above its ceiling.
+    """
+
+    def test_ogni_voce_della_tabella(self):
+        dati = importlib.import_module("src.tools.fatturazione_avvocati")._PARAMETRI
+        voci = []
+
+        def visita(nodo, percorso):
+            if isinstance(nodo, dict):
+                if "medio" in nodo:
+                    voci.append((percorso, nodo))
+                for chiave, valore in nodo.items():
+                    visita(valore, f"{percorso}/{chiave}")
+            elif isinstance(nodo, list):
+                for i, valore in enumerate(nodo):
+                    visita(valore, f"{percorso}/{i}")
+
+        visita(dati, "")
+        assert len(voci) == 94
+        errate = [p for p, v in voci if v["min"] * 2 != v["medio"] or v["max"] * 2 != v["medio"] * 3]
+        assert not errate, errate
+
+    @pytest.mark.parametrize("livello, fasi, totale", [
+        ("min", [65.5, 65.5, 100, 100], 331),
+        ("max", [196.5, 196.5, 300, 300], 993),
+    ])
+    def test_parcella_civile_primo_scaglione(self, livello, fasi, totale):
+        r = _call("parcella_avvocato_civile", valore_causa=1000, livello=livello)
+        assert [f["importo"] for f in r["fasi"]] == fasi
+        assert r["totale_compenso"] == totale
+
+    def test_preventivo_civile_minimo(self):
+        # 331; SG 49.65; CPA 4% of 380.65 = 15.226 -> 15.23; taxable 395.88;
+        # IVA 87.0936 -> 87.09; total 482.97
+        r = _call("preventivo_civile", valore_causa=1000, livello="min")
+        assert r["dettaglio_calcoli"]["totale_onorari"] == 482.97
+        assert "Fase studio: €65,50" in r["testo_preventivo"]
+
+    def test_preventivo_stragiudiziale_sg_tie(self):
+        # Tab. 25, 5.200,01-26.000: 1985 / 2 = 992.50; SG 148.875 exactly -> 148.88;
+        # CPA 4% of 1141.38 = 45.6552 -> 45.66; taxable 1187.04; IVA 261.1488 -> 261.15
+        d = _call("preventivo_stragiudiziale", valore_pratica=20000, livello="min")["dettaglio_calcoli"]
+        assert d["compenso_base"] == 992.5
+        assert d["spese_generali_15pct"] == 148.88
+        assert d["totale"] == 1448.19
+
+    def test_volontaria_giurisdizione_somma_delle_fasi(self):
+        # Tab. 7, fino a 5.200: compenso unico 425 -> 212.50 and 637.50
+        for livello, atteso in (("min", 212.5), ("max", 637.5)):
+            r = _call("parcella_volontaria_giurisdizione", valore_causa=3000, livello=livello)
+            assert r["totale_compenso"] == atteso
+
+    def test_notula_monitorio_minimo(self):
+        # Tab. VIII, fino a 5.200: 473 / 2
+        assert _notula("decreto_ingiuntivo", 5000, "min")["totale_compensi"] == 236.5
 
 
 class TestSpeseTrasfertaArt27:
