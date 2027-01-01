@@ -3,6 +3,7 @@
     "fonte": "INPS, circolare n. 4 del 28-01-2026 par. 6 (NASpI: retribuzione di riferimento e importo massimo mensile 2026); circolare n. 6 del 30-01-2026 parr. 5-6 (prima fascia di retribuzione pensionabile e massimale annuo della base contributiva 2026)",
     "aggiornato_al": "2026-09-29",
     "copre_fino_a": "2026-12-31",
+    "in_attesa_entro": "2027-02-15",
     "verifica": "manuale",
     "nota": "valori annuali rivalutati con l'indice ISTAT dei prezzi al consumo per le famiglie di operai e impiegati: ogni gennaio l'INPS pubblica le nuove circolari e la tabella va aggiornata con una nuova voce in `anni`"
   },

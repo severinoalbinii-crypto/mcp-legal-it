@@ -309,7 +309,7 @@ descrizione di ogni tool.
 |------|-------|-------------|
 | `calcolo_eredita` | `calcolo_eredita(massa_ereditaria: float, eredi: dict)` | Quote di legittima e quota disponibile per composizione del nucleo familiare. |
 | `imposte_successione` | `imposte_successione(valore_beni: float, parentela: str, immobili: bool = False, prima_casa: bool = False)` | Imposta di successione con franchigie, aliquote e imposte ipocatastali. |
-| `calcolo_usufrutto` | `calcolo_usufrutto(valore_piena_proprieta: float, eta_usufruttuario: int)` | Valore dell'usufrutto e della nuda proprietà per coefficienti AgE. |
+| `calcolo_usufrutto` | `calcolo_usufrutto(valore_piena_proprieta: float, eta_usufruttuario: int, data_atto: str = "")` | Valore dell'usufrutto e della nuda proprietà per coefficienti AgE. |
 | `calcolo_imu` | `calcolo_imu(rendita_catastale: float, categoria: str, aliquota_comunale: float = 0.86, prima_casa: bool = False)` | IMU annua e semestrale per categoria catastale e aliquota comunale. |
 | `imposte_compravendita` | `imposte_compravendita(prezzo: float, tipo_immobile: str = "abitazione", prima_casa: bool = False, da_costruttore: bool = False, rendita_catastale: float \| None = None)` | Imposte acquisto immobile: registro, ipotecaria, catastale e IVA. |
 | `pensione_reversibilita` | `pensione_reversibilita(pensione_de_cuius: float, beneficiari: dict, reddito_beneficiario: float = 0)` | Pensione di reversibilità INPS con quote e riduzione per cumulo redditi. |

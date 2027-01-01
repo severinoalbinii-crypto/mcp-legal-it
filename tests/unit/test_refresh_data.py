@@ -255,6 +255,12 @@ def test_append_mora_new_semester():
     assert '"bce": 2.40, "mora": 10.40' in out
 
 
+def test_append_mora_moves_the_covered_period():
+    text = MORA_JSON.replace("{\n", '{\n  "_vintage": {"copre_fino_a": "2026-06-30"},\n', 1)
+    data = json.loads(rd.append_mora(text, date(2026, 7, 1), date(2026, 12, 31), Decimal("2.40")))
+    assert data["_vintage"]["copre_fino_a"] == "2026-12-31" == data["tassi"][-1]["al"]
+
+
 def test_append_mora_rejects_unknown_structure():
     with pytest.raises(ValueError):
         rd.append_mora('{"tassi": []}', date(2026, 7, 1), date(2026, 12, 31), Decimal("2.40"))

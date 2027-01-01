@@ -164,6 +164,11 @@ class TestImposteSuccessione:
 # ---------------------------------------------------------------------------
 
 class TestCalcoloUsufrutto:
+    """2024-2026 table, 2,5%."""
+
+    @pytest.fixture(autouse=True)
+    def _nel_2026(self, monkeypatch):
+        monkeypatch.setenv("LEGAL_TODAY", "2026-12-31")
 
     def test_eta_giovane(self):
         # Età 20, coefficiente 38, tasso 2.5%
@@ -205,6 +210,45 @@ class TestCalcoloUsufrutto:
     def test_rendita_annua(self):
         r = _call("calcolo_usufrutto", valore_piena_proprieta=100000, eta_usufruttuario=50)
         assert r["rendita_annua"] == pytest.approx(2500.0)  # 100000 * 2.5%
+
+
+class TestUsufrutto2027:
+    """DM 17/12/2026, GU n. 303 del 31/12/2026 (26A06806): 3,40%, from 1/1/2027."""
+
+    @pytest.fixture(autouse=True)
+    def _nel_2027(self, monkeypatch):
+        monkeypatch.setenv("LEGAL_TODAY", "2027-01-01")
+
+    @pytest.mark.parametrize("eta, coefficiente", [
+        (0, 27.94), (20, 27.94), (21, 26.47), (40, 25.00), (45, 23.52), (50, 22.05), (53, 20.58), (56, 19.11),
+        (60, 17.64), (63, 16.17), (66, 14.70), (69, 13.23), (70, 11.76), (75, 10.29), (78, 8.82), (82, 7.35),
+        (86, 5.88), (92, 4.41), (93, 2.94), (99, 2.94),
+    ])
+    def test_prospetto(self, eta, coefficiente):
+        r = _call("calcolo_usufrutto", valore_piena_proprieta=100000, eta_usufruttuario=eta)
+        assert (r["tasso_legale_pct"], r["coefficiente"]) == (3.4, coefficiente)
+        assert "17/12/2026" in r["riferimento_normativo"]
+
+    def test_valore(self):
+        # 100.000 x 3,40% = 3.400; x 11,76 = 39.984; bare ownership 60.016
+        r = _call("calcolo_usufrutto", valore_piena_proprieta=100000, eta_usufruttuario=70)
+        assert (r["rendita_annua"], r["valore_usufrutto"], r["valore_nuda_proprieta"]) == (3400, 39984, 60016)
+
+    @pytest.mark.parametrize("data_atto, tasso", [
+        ("2024-01-01", 2.5), ("2026-12-31", 2.5), ("2027-01-01", 3.4), ("2027-12-31", 3.4),
+    ])
+    def test_conta_la_data_dell_atto(self, data_atto, tasso):
+        r = _call("calcolo_usufrutto", valore_piena_proprieta=100000, eta_usufruttuario=70, data_atto=data_atto)
+        assert (r["tasso_legale_pct"], r["data_atto"]) == (tasso, data_atto)
+
+    @pytest.mark.parametrize("data_atto", ["2023-12-31", "2028-01-01", "31/12/2026"])
+    def test_data_non_in_tabella(self, data_atto):
+        r = _call("calcolo_usufrutto", valore_piena_proprieta=100000, eta_usufruttuario=70, data_atto=data_atto)
+        assert "errore" in r and "valore_usufrutto" not in r
+
+    def test_il_prospetto_2027_si_ferma_a_99_anni(self):
+        r = _call("calcolo_usufrutto", valore_piena_proprieta=100000, eta_usufruttuario=100)
+        assert "0-99" in r["errore"]
 
 
 # ---------------------------------------------------------------------------

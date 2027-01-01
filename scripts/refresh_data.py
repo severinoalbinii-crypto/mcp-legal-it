@@ -230,7 +230,11 @@ def current_semester(today: date) -> tuple[date, date]:
 
 
 def append_mora(text: str, dal: date, al: date, bce: Decimal) -> str | None:
-    """Appends a semester to tassi_mora.json content; None if already present."""
+    """Appends a semester to tassi_mora.json content; None if already present.
+
+    Moves `_vintage.copre_fino_a` to the end of the semester too: left behind, the
+    table would still read as expired after the refresh.
+    """
     data = json.loads(text)
     if any(t["dal"] == dal.isoformat() for t in data["tassi"]):
         return None
@@ -245,9 +249,14 @@ def append_mora(text: str, dal: date, al: date, bce: Decimal) -> str | None:
         raise ValueError("struttura di tassi_mora.json non riconosciuta")
     new_text = text.replace(marker, "},\n" + entry + "\n  ]")
 
-    new_data = json.loads(new_text)
-    expected = data["tassi"] + [json.loads(entry)]
-    if new_data["tassi"] != expected:
+    expected = copy.deepcopy(data)
+    expected["tassi"].append(json.loads(entry))
+    copre = data.get("_vintage", {}).get("copre_fino_a")
+    if copre:
+        new_text = new_text.replace(f'"copre_fino_a": "{copre}"', f'"copre_fino_a": "{al.isoformat()}"', 1)
+        expected["_vintage"]["copre_fino_a"] = al.isoformat()
+
+    if json.loads(new_text) != expected:
         raise ValueError("la modifica a tassi_mora.json non corrisponde al solo semestre atteso")
     return new_text
 

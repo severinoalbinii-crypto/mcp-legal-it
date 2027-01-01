@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed (IRPEF e forfettario 2027: legge di bilancio, L. 242/2026)
 - `calcolo_irpef`: per il solo 2027 il secondo scaglione (33%) arriva a 55.000 € (art. 1 co. 29). Dal 2028 torna a 50.000 €, a legislazione vigente. Il 2026 non cambia.
 - `regime_forfettario`: dal 2027 il limite di ricavi è 100.000 € per le imposte sui redditi e resta 85.000 € per l'IVA (art. 1 co. 30); gli avvisi segnalano quando scatta l'IVA ordinaria e il limite di 35.000 € di redditi di lavoro dipendente per il 2027 (co. 31). Nuovo parametro `anno_fiscale`, per calcolare il 2026 nel 2027.
+- `verifica_usura`: tassi soglia del primo trimestre 2027 (DM 23/12/2026, GU n. 303 del 31/12/2026).
+- `calcolo_usufrutto`: coefficienti 2027 al 3,40% (DM 17/12/2026, GU n. 303 del 31/12/2026). Il nuovo parametro `data_atto` sceglie il prospetto: gli atti dal 2024 al 2026 restano al 2,5%. Una data o un'età fuori dai prospetti dà errore.
+- Interessi di mora: primo semestre 2027 al 10,90% (tasso BCE 2,90% in vigore dal 23/12/2026, Data Portal BCE).
+- I parametri INPS 2027 non sono ancora pubblicati: NASpI e costo del lavoro continuano a rifiutare il calcolo. La tabella lo dichiara (`in_attesa_entro`, 15/02/2027) e fino ad allora i controlli del repository avvisano invece di fallire.
+- L'aggiornamento automatico dei tassi di mora sposta anche il periodo coperto dalla tabella.
 - La tabella IRPEF copre il 2027: gli strumenti che la usano non rifiutano più il calcolo dal 1° gennaio.
 
 ### Fixed (leggi non ancora in vigore in `cite_law`)

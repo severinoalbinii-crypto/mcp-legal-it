@@ -6,6 +6,7 @@ catastale nel D.Lgs. 123/2025, accertamento dei valori nel D.Lgs. 141/2026, redd
 D.Lgs. 117/2026, IVA nel D.Lgs. 10/2026. Corrispondenze lette su Normattiva il 2026-12-31."""
 
 import json
+from datetime import date
 from pathlib import Path
 
 from src.lib._numeri import numero_it
@@ -13,6 +14,7 @@ from src.lib import _clock
 from src.server import mcp
 from src.lib import _clock
 from src.lib._data import sourced
+from src.lib._data import vintage as _vintage
 
 _DATA = Path(__file__).resolve().parent.parent / "data"
 
@@ -211,34 +213,59 @@ def imposte_successione(
     return result
 
 
+def _prospetto_usufrutto(giorno: str) -> dict | None:
+    """Rate and coefficients in force on the day of the deed (ISO date), None when not in table."""
+    fine = _vintage("usufrutto_coefficienti").copre_fino_a.isoformat()
+    if giorno > fine:
+        return None
+    if giorno >= _USUFRUTTO["dal"]:
+        return _USUFRUTTO
+    return next((p for p in _USUFRUTTO["precedenti"] if p["dal"] <= giorno <= p["al"]), None)
+
+
 @mcp.tool(tags={"proprieta"})
 @sourced("usufrutto_coefficienti")
 def calcolo_usufrutto(
     valore_piena_proprieta: float,
     eta_usufruttuario: int,
+    data_atto: str = "",
 ) -> dict:
     """Calcola valore dell'usufrutto e della nuda proprietà in base all'età dell'usufruttuario.
-    Vigenza: DPR 131/1986 — Prospetto coefficienti usufrutto (aggiornato periodicamente); dal 1/1/2027 artt. 50 e
-    52 e allegato 4 del D.Lgs. 123/2025.
+    Vigenza: DPR 131/1986 — Prospetto coefficienti usufrutto (tasso 2,5% dal 2024 al 2026); dal 1/1/2027 artt. 50 e
+    52 e allegato 4 del D.Lgs. 123/2025, coefficienti al 3,40% (DM 17/12/2026, GU n. 303 del 31/12/2026).
     Precisione: ESATTO (coefficienti tabellari ufficiali dell'Agenzia delle Entrate).
 
     Args:
         valore_piena_proprieta: Valore della piena proprietà in euro (€)
-        eta_usufruttuario: Età dell'usufruttuario in anni compiuti (0-120)
+        eta_usufruttuario: Età dell'usufruttuario in anni compiuti (0-120; il prospetto 2027 si ferma a 99)
+        data_atto: Data dell'atto, dell'apertura della successione o della donazione, formato YYYY-MM-DD, dal
+                   2024-01-01 (per la scrittura privata non autenticata: data di presentazione per la
+                   registrazione). Default: oggi
     """
     if valore_piena_proprieta <= 0:
         return {"errore": "valore_piena_proprieta deve essere positivo"}
 
-    tasso_legale = _USUFRUTTO["tasso_legale"]
+    try:
+        giorno = (date.fromisoformat(data_atto) if data_atto else _clock.today()).isoformat()
+    except ValueError:
+        return {"errore": f"data_atto '{data_atto}' non valida: usare il formato YYYY-MM-DD"}
+    prospetto = _prospetto_usufrutto(giorno)
+    if prospetto is None:
+        return {"errore": f"Coefficienti per il {giorno} non in tabella: disponibili dal "
+                          f"{_USUFRUTTO['precedenti'][-1]['dal']} al "
+                          f"{_vintage('usufrutto_coefficienti').copre_fino_a.isoformat()}"}
+
+    tasso_legale = prospetto["tasso_legale"]
     coefficiente = None
 
-    for fascia in _USUFRUTTO["coefficienti"]:
+    for fascia in prospetto["coefficienti"]:
         if fascia["eta_min"] <= eta_usufruttuario <= fascia["eta_max"]:
             coefficiente = fascia["coefficiente"]
             break
 
     if coefficiente is None:
-        return {"errore": f"Età {eta_usufruttuario} fuori range (0-120)"}
+        eta_max = prospetto["coefficienti"][-1]["eta_max"]
+        return {"errore": f"Età {eta_usufruttuario} fuori dal prospetto in vigore il {giorno} (0-{eta_max})"}
 
     rendita_annua = valore_piena_proprieta * tasso_legale / 100
     valore_usufrutto = round(rendita_annua * coefficiente, 2)
@@ -247,6 +274,7 @@ def calcolo_usufrutto(
     return {
         "valore_piena_proprieta": valore_piena_proprieta,
         "eta_usufruttuario": eta_usufruttuario,
+        "data_atto": giorno,
         "tasso_legale_pct": tasso_legale,
         "coefficiente": coefficiente,
         "rendita_annua": round(rendita_annua, 2),
@@ -255,6 +283,8 @@ def calcolo_usufrutto(
         "percentuale_usufrutto": round(valore_usufrutto / valore_piena_proprieta * 100, 2),
         "percentuale_nuda_proprieta": round(valore_nuda_proprieta / valore_piena_proprieta * 100, 2),
         "riferimento_normativo": (
+            "Artt. 50 e 52 e allegato 4 D.Lgs. 123/2025 — coefficienti del DM 17/12/2026"
+            if giorno >= "2027-01-01" else
             "DPR 131/1986 — Prospetto coefficienti usufrutto; dal 1/1/2027 allegato 4 D.Lgs. 123/2025"
         ),
     }

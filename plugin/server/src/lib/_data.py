@@ -86,6 +86,15 @@ class Vintage:
     #: ISTAT posts a month's FOI index about a month later, so the series
     #: trailing the calendar by a few weeks is normal, not stale.
     tolleranza_giorni: int = 0
+    #: The period has ended and the act with the new figures is not out yet: until this day
+    #: the repository checks warn instead of failing. It changes nothing for a tool: the table
+    #: stays expired and a figure about today is still refused.
+    in_attesa_entro: date | None = None
+
+    def in_attesa(self, oggi: date | None = None) -> bool:
+        """True while the table is expired and its source has not published yet, as declared."""
+        oggi = oggi or _clock.today()
+        return self.scaduto(oggi) and self.in_attesa_entro is not None and oggi <= self.in_attesa_entro
 
     @property
     def verificato(self) -> bool:
@@ -170,6 +179,7 @@ def vintage(dataset: str) -> Vintage:
         verifica=block.get("verifica", UNVERIFIED),
         nota=block.get("nota", ""),
         tolleranza_giorni=int(block.get("tolleranza_giorni", 0)),
+        in_attesa_entro=_parse_date(block.get("in_attesa_entro")),
     )
 
 

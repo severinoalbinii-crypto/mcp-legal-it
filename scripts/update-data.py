@@ -392,7 +392,7 @@ def check_vintages(today: date) -> bool:
     """Returns True if stale. Covers every table's `_vintage` declaration."""
     print(f"\n{BOLD}[vintage] Dichiarazione di freschezza di tutte le tabelle{RESET}")
 
-    mancanti, scadute, da_verificare = [], [], []
+    mancanti, scadute, da_verificare, in_attesa = [], [], [], []
     for name in all_datasets():
         payload = json.loads((DATA_DIR / f"{name}.json").read_text(encoding="utf-8"))
         if not isinstance(payload, dict) or "_vintage" not in payload:
@@ -401,6 +401,8 @@ def check_vintages(today: date) -> bool:
         v = vintage(name)
         if v.verifica == UNVERIFIED:
             da_verificare.append(name)
+        elif name not in DEDICATED and v.in_attesa(today):
+            in_attesa.append(f"{name} (scaduta il {v.copre_fino_a}, atto atteso entro il {v.in_attesa_entro})")
         elif name not in DEDICATED and v.scaduto(today):
             scadute.append(f"{name} (copriva fino al {v.copre_fino_a})")
 
@@ -410,6 +412,8 @@ def check_vintages(today: date) -> bool:
     for voce in scadute:
         print(stale(f"{voce} — periodo elapsed"))
         print("  Azione: riconciliare con la fonte e spostare `copre_fino_a`")
+    for voce in in_attesa:
+        print(warn(f"{voce} — i tool continuano a rifiutare i calcoli su oggi"))
     if da_verificare:
         print(warn(f"{len(da_verificare)} tabelle marcate `da_verificare`: {', '.join(da_verificare)}"))
         _report_osservazioni(da_verificare)

@@ -1,10 +1,10 @@
 {
   "_vintage": {
-    "copre_fino_a": "2026-12-31",
+    "copre_fino_a": "2027-03-31",
     "fonte": "decreti MEF trimestrali ex L. 108/1996, CSV Banca d'Italia",
     "verifica": "manuale",
-    "aggiornato_al": "2026-12-29",
-    "nota": "2025-Q1 leasing strumentale riletto sul decreto MEF; 2026-Q4 dal DM 28/09/2026, GU n. 227 del 30-09-2026 (26A05180)"
+    "aggiornato_al": "2027-01-01",
+    "nota": "2025-Q1 leasing strumentale riletto sul decreto MEF; 2026-Q4 dal DM 28/09/2026, GU n. 227 del 30-09-2026 (26A05180); 2027-Q1 dal DM 23/12/2026, GU n. 303 del 31-12-2026 (26A06782)"
   },
   "_descrizione": "TEGM storico trimestrale — Banca d'Italia / Decreti MEF ex L. 108/1996",
   "_fonte": "CSV Banca d'Italia + DM trimestrali in Gazzetta Ufficiale",
@@ -176,6 +176,27 @@
         "leasing_immobiliare_variabile": {"tegm": 5.82, "descrizione": "Leasing immobiliare a tasso variabile"},
         "leasing_auto": {"tegm": 9.51, "descrizione": "Leasing autoveicoli (fino a 25.000€)"},
         "scoperti_senza_affidamento": {"tegm": 16.08, "descrizione": "Scoperti senza affidamento (fino a 1.500€)"}
+      }
+    },
+    "2027-Q1": {
+      "dal": "2027-01-01",
+      "al": "2027-03-31",
+      "categorie": {
+        "mutuo_prima_casa": {"tegm": 4.59, "descrizione": "Mutui ipotecari a tasso fisso"},
+        "mutuo_tasso_variabile": {"tegm": 4.53, "descrizione": "Mutui ipotecari a tasso variabile"},
+        "credito_personale": {"tegm": 12.19, "descrizione": "Prestiti personali"},
+        "apertura_credito": {"tegm": 10.82, "descrizione": "Aperture di credito in c/c (fino a 5.000€)"},
+        "apertura_credito_oltre_5000": {"tegm": 9.18, "descrizione": "Aperture di credito in c/c (oltre 5.000€)"},
+        "leasing": {"tegm": 10.36, "descrizione": "Leasing strumentale (fino a 25.000€)"},
+        "factoring": {"tegm": 6.74, "descrizione": "Factoring (fino a 50.000€)"},
+        "carte_revolving": {"tegm": 16.49, "descrizione": "Credito revolving"},
+        "cessione_quinto": {"tegm": 14.46, "descrizione": "Cessione del quinto (fino a 15.000€)"},
+        "cessione_quinto_oltre_15000": {"tegm": 9.95, "descrizione": "Cessione del quinto (oltre 15.000€)"},
+        "credito_finalizzato": {"tegm": 11.43, "descrizione": "Credito finalizzato rateale"},
+        "leasing_immobiliare_fisso": {"tegm": 6.57, "descrizione": "Leasing immobiliare a tasso fisso"},
+        "leasing_immobiliare_variabile": {"tegm": 5.86, "descrizione": "Leasing immobiliare a tasso variabile"},
+        "leasing_auto": {"tegm": 9.75, "descrizione": "Leasing autoveicoli (fino a 25.000€)"},
+        "scoperti_senza_affidamento": {"tegm": 16.19, "descrizione": "Scoperti senza affidamento (fino a 1.500€)"}
       }
     }
   }

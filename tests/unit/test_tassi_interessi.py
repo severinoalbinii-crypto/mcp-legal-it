@@ -218,7 +218,13 @@ class TestInteressiMoraRegime:
         assert [p["tasso_mora_pct"] for p in r["periodi"]] == [9.85, 9.10]
 
     def test_beyond_table_warns_instead_of_silent_zero(self):
-        r = _call("interessi_mora", capitale=10000, data_inizio="2026-12-31", data_fine="2027-01-31")
+        from datetime import timedelta
+
+        from src.lib._data import vintage
+
+        fine = vintage("tassi_mora").copre_fino_a
+        r = _call("interessi_mora", capitale=10000, data_inizio=fine.isoformat(),
+                  data_fine=(fine + timedelta(days=31)).isoformat())
         assert r["totale_interessi"] == 0
         assert "avvertenza" in r
 
@@ -527,6 +533,34 @@ class TestDatiFine2026:
         assert {k: v["tegm"] for k, v in voci.items()} == {k: t for k, (t, _) in attesi.items()}
         for tegm, soglia in attesi.values():
             assert min(tegm * 1.25 + 4, tegm + 8) == pytest.approx(soglia, abs=1e-4)
+
+    def test_tegm_primo_trimestre_2027(self, monkeypatch):
+        # DM 23-12-2026, GU n.303 del 31-12-2026 (26A06782), Allegato A: (TEGM, soglia del decreto)
+        attesi = {
+            "apertura_credito": (10.82, 17.525), "apertura_credito_oltre_5000": (9.18, 15.475),
+            "scoperti_senza_affidamento": (16.19, 24.19), "credito_personale": (12.19, 19.2375),
+            "credito_finalizzato": (11.43, 18.2875), "factoring": (6.74, 12.425),
+            "leasing_immobiliare_fisso": (6.57, 12.2125), "leasing_immobiliare_variabile": (5.86, 11.325),
+            "leasing_auto": (9.75, 16.1875), "leasing": (10.36, 16.95),
+            "mutuo_prima_casa": (4.59, 9.7375), "mutuo_tasso_variabile": (4.53, 9.6625),
+            "cessione_quinto": (14.46, 22.075), "cessione_quinto_oltre_15000": (9.95, 16.4375),
+            "carte_revolving": (16.49, 24.49),
+        }
+        dati = json.loads((Path(__file__).parents[2] / "plugin/server/src/data/tegm.json").read_text())
+        assert set(dati["trimestri"]["2027-Q1"]["categorie"]) == set(attesi)
+        monkeypatch.setenv("LEGAL_TODAY", "2027-01-01")
+        for categoria, (tegm, soglia) in attesi.items():
+            r = _call("verifica_usura", tasso_applicato=5.0, tipo_operazione=categoria)
+            assert (r["trimestre"], r["tegm_pct"]) == ("2027-Q1", tegm)
+            assert r["tasso_soglia_decreto_pct"] == pytest.approx(soglia, abs=1e-6), categoria
+
+    def test_mora_primo_semestre_2027(self):
+        # ECB Data Portal, FM.D.U2.EUR.4F.KR.MRR_FR.LEV: 2,90 from 2026-12-23, last seen 2027-01-01
+        r = _call("interessi_mora", capitale=10000, data_inizio="2026-12-01", data_fine="2027-01-10")
+        # 30 days at 10,40% + 10 days at 10,90%
+        assert [(p["giorni"], p["tasso_mora_pct"]) for p in r["periodi"]] == [(30, 10.4), (10, 10.9)]
+        assert r["totale_interessi"] == pytest.approx(85.48 + 29.86)
+        assert "avvertenza" not in r
 
     def test_tasso_legale_2027(self):
         # DM 14-12-2026, GU n.291 del 15-12-2026

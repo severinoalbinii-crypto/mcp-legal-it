@@ -54,14 +54,48 @@ def test_declared_coverage_has_not_elapsed(dataset):
     A table marked `da_verificare` is a known gap, tracked as a warning by
     `scripts/update-data.py`; it is not this test's business. A table that
     claims a period and has outlived it is a wrong answer waiting to happen.
+
+    One exception, with a deadline: a table whose source has not published the new
+    figures yet says so (`in_attesa_entro`), and its tools go on refusing.
     """
     v = vintage(dataset)
     if v.verifica == UNVERIFIED:
         pytest.skip("gap noto, sorvegliato da update-data.py come warning")
+    if v.in_attesa():
+        pytest.skip(f"atto non ancora pubblicato, atteso entro il {v.in_attesa_entro}")
     assert not v.scaduto(), (
         f"{dataset}: copre fino al {v.copre_fino_a} (tolleranza {v.tolleranza_giorni}gg) "
         "— riconciliare con la fonte"
     )
+
+
+@pytest.mark.parametrize("dataset", all_datasets())
+def test_a_declared_wait_is_short(dataset):
+    """The exception above cannot become a way to mute the gate."""
+    v = vintage(dataset)
+    if v.in_attesa_entro is not None:
+        assert v.copre_fino_a is not None and 0 < (v.in_attesa_entro - v.copre_fino_a).days <= 60
+
+
+def test_waiting_ends_on_its_day_and_never_hides_the_expiry():
+    v = _data.Vintage("x", None, date(2026, 12, 31), "fonte", MANUAL, in_attesa_entro=date(2027, 2, 15))
+    assert not v.in_attesa(date(2026, 12, 31))  # still covered
+    assert v.in_attesa(date(2027, 2, 15)) and v.scaduto(date(2027, 2, 15))
+    assert not v.in_attesa(date(2027, 2, 16))
+
+
+async def test_a_waiting_table_still_refuses_a_figure_about_today(monkeypatch):
+    from fastmcp import Client
+
+    from src.server import mcp
+
+    monkeypatch.setenv("LEGAL_TODAY", "2027-01-15")
+    assert vintage("inps_parametri").in_attesa()
+    async with Client(mcp) as client:
+        r = await client.call_tool("calcolo_naspi", {
+            "retribuzione_media_mensile": 2000, "settimane_contributive": 100, "eta_anni": 40},
+            raise_on_error=False)
+    assert "dati_non_affidabili" in r.content[0].text
 
 
 def test_unverified_table_says_so_instead_of_staying_silent():

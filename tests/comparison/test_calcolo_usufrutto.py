@@ -25,7 +25,7 @@ def _tool(valore, eta):
     from src.tools.proprieta_successioni import calcolo_usufrutto
 
     fn = getattr(calcolo_usufrutto, "fn", calcolo_usufrutto)
-    return fn(valore_piena_proprieta=valore, eta_usufruttuario=eta)
+    return fn(valore_piena_proprieta=valore, eta_usufruttuario=eta, data_atto="2026-12-31")
 
 
 def _site(page, valore, eta) -> dict:

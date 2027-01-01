@@ -396,11 +396,17 @@ class TestSollecitoPagemento:
         assert r["calcoli"]["interessi_mora"] == pytest.approx(345.95, abs=0.01)
 
     def test_oltre_fine_tabella_rifiuta(self):
-        # Art. 5 co. 2: the rate for the first half of 2027 is the BCE rate at 01/01/2027, not
-        # yet in the table: the tool refuses instead of silently counting 31 of 62 days.
-        r = self._soll(importo=10000, data_scadenza="2026-11-30", data_sollecito="2027-01-31")
+        # Art. 5 co. 2: the rate of a half-year is the BCE rate at its first day. Past the last one
+        # in the table the tool refuses instead of silently counting only the days covered.
+        from datetime import timedelta
+
+        from src.lib._data import vintage
+
+        fine = vintage("tassi_mora").copre_fino_a
+        r = self._soll(importo=10000, data_scadenza=(fine - timedelta(days=31)).isoformat(),
+                       data_sollecito=(fine + timedelta(days=31)).isoformat())
         assert "errore" in r
-        assert "2026" in r["errore"]
+        assert str(fine.year) in r["errore"]
 
     def test_tasso_convenzionale_divisore_per_anno(self):
         # Agreed rate 8,5% from 30/06/2024 to 30/06/2025 on 10.000, actual/actual by calendar

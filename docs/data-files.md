@@ -185,7 +185,7 @@ Fonte: D.Lgs. 346/1990, mod. L. 383/2001. Imposte ipotecaria (2%) e catastale (1
 
 #### `usufrutto_coefficienti.json`
 
-Coefficienti per la determinazione del valore fiscale dell'usufrutto per età dell'usufruttuario. Aggiornati periodicamente dal MEF. Usati per il calcolo delle imposte su atti con usufrutto (registro, successione, donazione).
+Coefficienti per la determinazione del valore fiscale dell'usufrutto per età dell'usufruttuario. Aggiornati periodicamente dal MEF. Usati per il calcolo delle imposte su atti con usufrutto (registro, successione, donazione). `tasso_legale` e `coefficienti` valgono dalla data `dal`; i prospetti degli anni passati restano in `precedenti`, perché conta la data dell'atto.
 
 ---
 
@@ -364,6 +364,8 @@ Se ≥ 2 criteri sono soddisfatti → DPIA obbligatoria (art. 35 GDPR).
 ---
 
 ## Aggiornamento dei dati
+
+Una tabella scaduta fa fallire i test. Se l'atto con i nuovi valori non è ancora uscito si può dichiarare `_vintage.in_attesa_entro` (al massimo 60 giorni dopo `copre_fino_a`): fino a quel giorno i controlli avvisano soltanto, mentre gli strumenti continuano a rifiutare i calcoli su oggi.
 
 I file statici devono essere aggiornati manualmente a ogni variazione normativa. Checklist per l'aggiornamento annuale (tipicamente dicembre/gennaio):
 

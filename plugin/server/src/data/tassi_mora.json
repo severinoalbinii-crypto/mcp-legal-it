@@ -1,6 +1,6 @@
 {
   "_vintage": {
-    "copre_fino_a": "2026-12-31",
+    "copre_fino_a": "2027-06-30",
     "fonte": "tasso BCE MRO + 8 punti, D.Lgs. 231/2002",
     "verifica": "automatica",
     "nota": "rinfrescata da scripts/refresh_data.py sul Data Portal BCE"
@@ -55,6 +55,7 @@
     {"dal": "2025-01-01", "al": "2025-06-30", "bce": 3.15, "mora": 11.15},
     {"dal": "2025-07-01", "al": "2025-12-31", "bce": 2.15, "mora": 10.15},
     {"dal": "2026-01-01", "al": "2026-06-30", "bce": 2.15, "mora": 10.15},
-    {"dal": "2026-07-01", "al": "2026-12-31", "bce": 2.40, "mora": 10.40}
+    {"dal": "2026-07-01", "al": "2026-12-31", "bce": 2.40, "mora": 10.40},
+    {"dal": "2027-01-01", "al": "2027-06-30", "bce": 2.90, "mora": 10.90}
   ]
 }

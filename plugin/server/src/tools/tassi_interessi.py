@@ -223,7 +223,7 @@ def interessi_mora(
         art. 3 c.1 D.Lgs. 192/2012. Parametro contratto_ante_2013: se omesso, la maggiorazione di sette punti si applica quando
         data_inizio e' anteriore o uguale al 31/12/2012 (la scadenza precede il 2013, quindi il contratto e' anteriore); per un contratto
         anteriore al 2013 con scadenza successiva passare contratto_ante_2013=true. Maggiorazione agroalimentare (art. 4 c.2 D.Lgs. 198/2021) non applicata.
-    Precisione: ESATTO per tassi storici pubblicati dalla BCE; INDICATIVO per periodi futuri (oltre il 31/12/2026 il tasso non e' ancora noto: nessun interesse calcolato e avvertenza).
+    Precisione: ESATTO per tassi storici pubblicati dalla BCE; INDICATIVO per periodi futuri (oltre l'ultimo semestre in tabella il tasso non e' ancora noto: nessun interesse calcolato e avvertenza).
     Chaining: → rivalutazione_monetaria() → decreto_ingiuntivo() → parcella_avvocato_civile()
 
     Args:
