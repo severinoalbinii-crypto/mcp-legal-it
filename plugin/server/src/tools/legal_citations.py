@@ -647,7 +647,7 @@ async def _cite_law_impl(reference: str, include_annotations: bool = False, form
                 act_info["tipo_atto"], article, act_info.get("numero_atto", ""), act_info.get("data", "")
             )
             if not brocardi.error:
-                brocardi_md = "\n\n---\n" + brocardi.to_markdown()
+                brocardi_md = "\n\n---\n" + brocardi.to_markdown(max_massime=_MAX_MASSIME)
             else:
                 brocardi_md = f"\n\n**Annotazioni Brocardi**: {brocardi.error}"
         except Exception as e:
@@ -670,11 +670,25 @@ async def _fetch_law_article_impl(act_type: str, article: str, date: str = "", a
     return _format_result(await _fetch(nv, vig))
 
 
-async def _fetch_law_annotations_impl(act_type: str, article: str, date: str = "", act_number: str = "") -> str:
+# Massime per answer. Some articles have hundreds (art. 2043 c.c.: 500, over 500,000 characters,
+# read on 2027-01-01): more than a chat can hold, so the whole answer was lost.
+_MAX_MASSIME = 20
+
+
+def _invalid_massima(da_massima: int) -> str | None:
+    if not isinstance(da_massima, int) or isinstance(da_massima, bool) or da_massima < 1:
+        return f"**Errore**: da_massima deve essere un intero maggiore o uguale a 1 (ricevuto: {da_massima!r})"
+    return None
+
+
+async def _fetch_law_annotations_impl(act_type: str, article: str, date: str = "", act_number: str = "",
+                                      da_massima: int = 1) -> str:
     """Implementation of fetch_law_annotations (testable without MCP wrapper)."""
+    if (error := _invalid_massima(da_massima)) is not None:
+        return error
     try:
         result = await fetch_brocardi(act_type, article, act_number, date)
-        return result.to_markdown()
+        return result.to_markdown(da_massima, _MAX_MASSIME)
     except Exception as e:
         return f"**Errore Brocardi**: {e}"
 
@@ -720,7 +734,7 @@ async def cite_law(
                    "art. 6 D.Lgs. 231/2001", "art. 117 Costituzione",
                    "considerando 42 GDPR", "art. 4 n. 11 GDPR"
         include_annotations: Includi anche le annotazioni Brocardi (ratio legis, spiegazione,
-                             massime giurisprudenziali). Default False.
+                             prime 20 massime giurisprudenziali). Default False.
         formato: "markdown" (default) oppure "json": oggetto con riferimento, articolo,
                  atto{tipo_atto, data, numero_atto, descrizione}, url, urn, fonte, allegato,
                  testo, errore, data_consultazione. "allegato" è il nome dell'allegato da cui
@@ -780,25 +794,30 @@ async def fetch_law_article(act_type: str, article: str, date: str = "", act_num
 
 
 @mcp.tool(tags={"normativa"})
-async def fetch_law_annotations(act_type: str, article: str, date: str = "", act_number: str = "") -> str:
+async def fetch_law_annotations(act_type: str, article: str, date: str = "", act_number: str = "",
+                                da_massima: int = 1) -> str:
     """Recupera le annotazioni Brocardi per un articolo: ratio legis, spiegazione dottrinale,
     massime giurisprudenziali. Da usare per approfondire la norma già recuperata con cite_law().
     Restituisce: rubrica e testo dell'articolo come li riporta Brocardi (con i rinvii tra parentesi
     quadre; il testo ufficiale resta quello di cite_law), ratio legis, spiegazione dottrinale,
-    massime giurisprudenziali. Le massime non sono troncate: per articoli molto annotati
-    (art. 2043 c.c.: circa 500) la risposta supera i 500.000 caratteri.
+    massime giurisprudenziali, 20 per risposta: gli articoli molto annotati ne hanno centinaia
+    (art. 2043 c.c.: 500) e la nota finale indica come leggere le successive.
 
     Args:
         act_type: Tipo di atto normativo, es. "codice civile", "codice penale", "costituzione"
         article: Numero dell'articolo, es. "2043", "575", "13"
         date: Anno o data (opzionale per i codici)
         act_number: Numero dell'atto (opzionale per i codici)
+        da_massima: Massima da cui partire (1 = risposta completa, default). Con un valore
+            maggiore restituisce solo le 20 massime che partono da quella
     """
-    return await _fetch_law_annotations_impl(act_type, article, date, act_number)
+    return await _fetch_law_annotations_impl(act_type, article, date, act_number, da_massima)
 
 
-async def _cerca_brocardi_impl(reference: str) -> str:
+async def _cerca_brocardi_impl(reference: str, da_massima: int = 1) -> str:
     """Implementation of cerca_brocardi (testable without MCP wrapper)."""
+    if (error := _invalid_massima(da_massima)) is not None:
+        return error
     article, act_name = _parse_reference(reference)
     if not article:
         return "**Errore**: specificare un articolo. Formato: 'art. <numero> <atto>' (es. 'art. 2043 c.c.')"
@@ -823,12 +842,12 @@ async def _cerca_brocardi_impl(reference: str) -> str:
     if result.error:
         return f"**Errore Brocardi**: {result.error}"
 
-    parts = [result.to_markdown()]
+    parts = [result.to_markdown(da_massima, _MAX_MASSIME)]
 
     # Append Cassazione references for Italgiure cross-linking. Italgiure indexes only a moving
     # window of recent years: older decisions are listed apart, because leggi_sentenza cannot
     # find them (answering "non trovata" for a decision that does exist).
-    cass_refs = parse_massime_references(result.massime)
+    cass_refs = parse_massime_references(result.massime_window(da_massima, _MAX_MASSIME))
     if cass_refs:
         first_year, first_date = 0, ""
         if any(ref["anno"] <= _italgiure_window_year() for ref in cass_refs):
@@ -853,7 +872,7 @@ async def _cerca_brocardi_impl(reference: str) -> str:
 
 
 @mcp.tool(tags={"normativa"})
-async def cerca_brocardi(reference: str) -> str:
+async def cerca_brocardi(reference: str, da_massima: int = 1) -> str:
     """Cerca annotazioni Brocardi per un articolo di legge: ratio legis, spiegazione dottrinale,
     massime giurisprudenziali con riferimenti strutturati alla Cassazione, relazioni storiche,
     note a piè di pagina e riferimenti incrociati.
@@ -865,12 +884,16 @@ async def cerca_brocardi(reference: str) -> str:
     a parte come "Fuori archivio Italgiure", perché leggi_sentenza non le trova.
     Dopo questo tool: leggi_sentenza() per il testo completo delle sentenze citate nelle massime.
     Restituisce: ratio legis, spiegazione, massime con numeri sentenza strutturati, relazioni storiche.
+    Le massime sono 20 per risposta, nell'ordine di Brocardi: se ce ne sono altre la nota indica il
+    da_massima con cui ripetere la chiamata, e i riferimenti alla Cassazione sono quelli delle massime mostrate.
 
     Args:
         reference: Riferimento normativo, es. "art. 2043 c.c.", "art. 13 Costituzione",
                    "art. 575 c.p.", "art. 6 D.Lgs. 231/2001"
+        da_massima: Massima da cui partire (1 = risposta completa, default). Con un valore
+            maggiore restituisce solo le 20 massime che partono da quella, con i loro riferimenti
     """
-    return await _cerca_brocardi_impl(reference)
+    return await _cerca_brocardi_impl(reference, da_massima)
 
 
 # ---------------------------------------------------------------------------

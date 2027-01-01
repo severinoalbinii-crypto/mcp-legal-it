@@ -722,3 +722,85 @@ class TestNonDeliberaImpl:
         with self._patched(_SEARCH_HTML):
             result = await _cerca_delibere_consob_impl("abusi di mercato")
         assert result.startswith("**Trovate 2 delibere CONSOB per**")
+
+
+# ---------------------------------------------------------------------------
+# Site that refuses the server, unknown pages, slugs without the dot
+# ---------------------------------------------------------------------------
+
+def _routes(pages: dict[str, tuple[int, str]]):
+    """httpx client answering by path; any other path is a 404."""
+    def handler(request: httpx.Request) -> httpx.Response:
+        status, html = pages.get(request.url.path, (404, "<html><body>Non trovata</body></html>"))
+        return httpx.Response(status, html=html)
+
+    real = httpx.AsyncClient
+    return patch(
+        "src.lib.consob.client.httpx.AsyncClient",
+        lambda **kwargs: real(transport=httpx.MockTransport(handler), **kwargs),
+    )
+
+
+_SEARCH = "/web/area-pubblica/bollettino/ricerca"
+_DOTTED = "/web/area-pubblica/-/delibera-n.-"
+_UNDOTTED = "/web/area-pubblica/-/delibera-n-"
+_CAPTCHA = (
+    "<html><body><p>We apologize for the inconvenience...</p><p>...but your activity and behavior on "
+    "this site made us think that you are a bot.</p><p>Please solve this CAPTCHA</p></body></html>"
+)
+
+
+class TestSiteRefusesTheServer:
+    """On 2027-01-01 the published server got a CAPTCHA page with HTTP 200: the searches said
+    "Nessuna delibera" (the site lists 86 for "crowdfunding") and the page was read out as the
+    text of the delibera."""
+
+    @pytest.mark.asyncio
+    async def test_search_and_latest_report_the_block(self):
+        with _routes({_SEARCH: (200, _CAPTCHA)}):
+            answers = [await _cerca_delibere_consob_impl("crowdfunding"), await _ultime_delibere_consob_impl()]
+        for answer in answers:
+            assert answer.startswith("Errore")
+            assert "CAPTCHA" in answer and "non equivale a zero risultati" in answer
+            assert "Nessuna" not in answer
+            assert "https://www.consob.it/web/area-pubblica/bollettino/ricerca" in answer
+        assert "keywords=crowdfunding" in answers[0]
+
+    @pytest.mark.asyncio
+    async def test_reading_never_returns_the_captcha_page_as_text(self):
+        with _routes({_DOTTED + "24041": (200, _CAPTCHA)}):
+            answer = await _leggi_delibera_consob_impl("24041")
+        assert answer.startswith("Errore nel recupero della delibera CONSOB n. 24041")
+        assert "apologize" not in answer
+        assert "keywords=24041" in answer
+
+    @pytest.mark.asyncio
+    async def test_unknown_page_is_not_zero_results(self):
+        with _routes({_SEARCH: (200, "<html><body>Sito in manutenzione</body></html>")}):
+            answer = await _cerca_delibere_consob_impl("x")
+        assert answer.startswith("Errore") and "non equivale a zero risultati" in answer
+
+
+class TestSlugWithoutDot:
+    """/-/delibera-n-23895 exists, /-/delibera-n.-23895 answers 404 (read on 2027-01-01)."""
+
+    @pytest.mark.asyncio
+    async def test_read_by_number_with_the_link_that_works(self):
+        html = _DOC_HTML.replace("23257", "23895")
+        with _routes({_UNDOTTED + "23895": (200, html)}):
+            answer = await _leggi_delibera_consob_impl("23895")
+        assert "Volterrani" in answer
+        assert "https://www.consob.it" + _UNDOTTED + "23895)" in answer
+        assert "delibera-n.-23895" not in answer
+
+    @pytest.mark.asyncio
+    async def test_number_that_does_not_exist(self):
+        with _routes({}):
+            answer = await _leggi_delibera_consob_impl("99999")
+        assert answer.startswith("Errore") and "nessuna pagina del Bollettino con questo numero" in answer
+
+    def test_search_result_is_a_delibera(self):
+        doc = _parse_results(_page(_article(
+            "Delibera n. 23799-1", "delibera-n-23799-1", "Modifiche al regolamento", "17/12/2025", "18/12/2025",
+        )))[0]
+        assert (doc.tipo, doc.numero) == ("Delibera", "23799-1")

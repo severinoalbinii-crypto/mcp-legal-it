@@ -598,3 +598,54 @@ class TestBrocardiLive:
         result = await _cerca_brocardi_impl("art. 2043 c.c.")
         assert "Errore" not in result
         assert "brocardi.it" in result.lower()
+
+
+class TestMassimeWindow:
+    """Art. 2043 c.c. has 500 massime: the answer was over 500,000 characters and no chat could
+    hold it (2027-01-01). Twenty are listed, and the note says how to read on."""
+
+    @staticmethod
+    def _result(n: int) -> BrocardiResult:
+        return BrocardiResult(
+            url="https://www.brocardi.it/x", ratio="la ratio",
+            massime=[Massima(autorita="Cass. civ.", numero=str(i), anno="2026", testo=f"testo{i:03d}")
+                     for i in range(1, n + 1)],
+        )
+
+    @pytest.mark.asyncio
+    async def test_first_answer_and_following_ones(self):
+        with patch("src.tools.legal_citations.fetch_brocardi", AsyncMock(return_value=self._result(45))):
+            first = await _cerca_brocardi_impl("art. 2043 c.c.")
+            second = await _cerca_brocardi_impl("art. 2043 c.c.", 21)
+            last = await _cerca_brocardi_impl("art. 2043 c.c.", 41)
+            beyond = await _cerca_brocardi_impl("art. 2043 c.c.", 46)
+        assert "la ratio" in first and "testo020" in first and "testo021" not in first
+        assert "Massime 1-20 su 45" in first and "da_massima=21]" in first
+        # the Cassazione references are those of the massime shown
+        assert "n. 20/2026" in first.split("Riferimenti Cassazione")[1]
+        assert "n. 21/2026" not in first
+        assert "la ratio" not in second and "testo021" in second and "da_massima=41]" in second
+        assert "testo045" in last and "fine delle massime" in last
+        assert "oltre l'ultima massima (45 in tutto)" in beyond
+
+    @pytest.mark.asyncio
+    async def test_short_list_has_no_note(self):
+        with patch("src.tools.legal_citations.fetch_brocardi", AsyncMock(return_value=self._result(20))):
+            out = await _cerca_brocardi_impl("art. 2043 c.c.")
+        assert "testo020" in out and "da_massima" not in out
+
+    @pytest.mark.asyncio
+    async def test_fetch_law_annotations_pages_too(self):
+        from src.tools.legal_citations import _fetch_law_annotations_impl
+        with patch("src.tools.legal_citations.fetch_brocardi", AsyncMock(return_value=self._result(45))):
+            first = await _fetch_law_annotations_impl("codice civile", "2043")
+            second = await _fetch_law_annotations_impl("codice civile", "2043", da_massima=21)
+        assert "testo021" not in first and "testo021" in second
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("bad", [0, -1, "2", True])
+    async def test_invalid_start_errors_without_network(self, bad):
+        with patch("src.tools.legal_citations.fetch_brocardi", AsyncMock()) as fetch:
+            out = await _cerca_brocardi_impl("art. 2043 c.c.", bad)
+        assert "da_massima deve essere un intero" in out
+        fetch.assert_not_called()

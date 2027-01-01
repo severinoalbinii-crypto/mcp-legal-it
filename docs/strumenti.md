@@ -1847,7 +1847,7 @@ _Recupero a basso livello con parametri espliciti (tipo atto, anno, numero) — 
 ### `fetch_law_annotations`
 _Recupera le annotazioni Brocardi per un articolo (ratio legis, spiegazione dottrinale, massime) con parametri espliciti._
 
-**Parametri**: `act_type` (str, obbligatorio); `article` (str, obbligatorio); `date` (str, opzionale); `act_number` (str, opzionale).
+**Parametri**: `act_type` (str, obbligatorio); `article` (str, obbligatorio); `date` (str, opzionale); `act_number` (str, opzionale); `da_massima` (int, opzionale, default 1) — le massime sono 20 per risposta, la nota finale indica il valore per leggere le successive.
 
 **Quando usare**: approfondire la dottrina su un articolo già recuperato con `cite_law` o `fetch_law_article`.
 
@@ -1858,7 +1858,7 @@ _Recupera le annotazioni Brocardi per un articolo (ratio legis, spiegazione dott
 ### `cerca_brocardi`
 _Cerca annotazioni Brocardi da un riferimento in linguaggio naturale, restituendo anche i riferimenti strutturati alle sentenze della Cassazione utilizzabili con `leggi_sentenza`._
 
-**Parametri**: `reference` (str, obbligatorio) — es. `"art. 2043 c.c."`, `"art. 575 c.p."`, `"art. 13 Costituzione"`.
+**Parametri**: `reference` (str, obbligatorio) — es. `"art. 2043 c.c."`, `"art. 575 c.p."`, `"art. 13 Costituzione"`; `da_massima` (int, opzionale, default 1) — le massime sono 20 per risposta, la nota finale indica il valore per leggere le successive.
 
 **Quando usare**: preferire a `fetch_law_annotations` quando si vuole anche il collegamento diretto alle sentenze della Cassazione citate nelle massime (workflow Brocardi → Italgiure).
 

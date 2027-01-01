@@ -5,6 +5,8 @@ rinvio pregiudiziale, diritto UE, direttive europee interpretate, regolamenti UE
 conclusioni avvocato generale, ECLI europeo.
 """
 
+from src.lib import _clock
+from src.lib._http import describe_error
 from src.lib._paging import invalid_start
 from src.lib._result import SearchResult
 from src.server import mcp
@@ -19,6 +21,20 @@ from src.lib.cgue.client import (
     normalize_riferimento,
     search_giurisprudenza,
 )
+
+
+def _freshness_note(anno_a: str = "") -> str:
+    """Notice for the lists that reach the present, or "" for a closed past interval.
+
+    CELLAR answers from copies that are not aligned: on 2027-01-01 the same query repeated
+    seven times listed C-36/25 (10/12/2026) in four answers and missed it in three.
+    """
+    if anno_a.isdigit() and int(anno_a) < _clock.today().year - 1:
+        return ""
+    return (
+        "*Nota: l'archivio CELLAR risponde da copie non sempre allineate. Una decisione degli ultimi mesi "
+        "puo' mancare in una risposta e comparire nella successiva: se serve la piu' recente, ripetere la ricerca.*"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -48,7 +64,7 @@ async def _cerca_giurisprudenza_cgue_impl(
             limit=max_risultati,
         )
     except Exception as exc:
-        return SearchResult(success=False, source="cgue", error_type="source_down", error_message=str(exc))
+        return SearchResult(success=False, source="cgue", error_type="source_down", error_message=describe_error(exc))
 
     if not docs:
         q_desc = query or materia or "recenti"
@@ -56,13 +72,15 @@ async def _cerca_giurisprudenza_cgue_impl(
             success=False,
             source="cgue",
             error_type="no_results",
-            results_text=f"Nessuna sentenza CGUE trovata per: _{q_desc}_",
+            results_text=f"Nessuna sentenza CGUE trovata per: _{q_desc}_\n\n{_freshness_note(anno_a)}".rstrip(),
         )
 
     lines = [f"**Trovate {len(docs)} sentenze CGUE**\n"]
     for doc in docs:
         lines.append(format_result(doc))
         lines.append("")
+    if note := _freshness_note(anno_a):
+        lines.append(note)
     return SearchResult(success=True, source="cgue", num_found=len(docs), results_text="\n".join(lines))
 
 
@@ -145,20 +163,21 @@ async def _giurisprudenza_cgue_su_norma_impl(
             limit=max_risultati,
         )
     except Exception as exc:
-        return SearchResult(success=False, source="cgue", error_type="source_down", error_message=str(exc))
+        return SearchResult(success=False, source="cgue", error_type="source_down", error_message=describe_error(exc))
 
     if not docs:
         return SearchResult(
             success=False,
             source="cgue",
             error_type="no_results",
-            results_text=f"Nessuna sentenza CGUE trovata per la norma: _{riferimento}_",
+            results_text=f"Nessuna sentenza CGUE trovata per la norma: _{riferimento}_\n\n{_freshness_note()}",
         )
 
     lines = [f"**Sentenze CGUE che citano**: _{riferimento}_\n"]
     for doc in docs:
         lines.append(format_result(doc))
         lines.append("")
+    lines.append(_freshness_note())
     return SearchResult(success=True, source="cgue", num_found=len(docs), results_text="\n".join(lines))
 
 
@@ -179,7 +198,7 @@ async def _ultime_sentenze_cgue_impl(
             limit=max_risultati,
         )
     except Exception as exc:
-        return SearchResult(success=False, source="cgue", error_type="source_down", error_message=str(exc))
+        return SearchResult(success=False, source="cgue", error_type="source_down", error_message=describe_error(exc))
 
     if not docs:
         return SearchResult(
@@ -193,6 +212,7 @@ async def _ultime_sentenze_cgue_impl(
     for doc in docs:
         lines.append(format_result(doc))
         lines.append("")
+    lines.append(_freshness_note())
     return SearchResult(success=True, source="cgue", num_found=len(docs), results_text="\n".join(lines))
 
 

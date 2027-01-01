@@ -4,7 +4,7 @@ Endpoint: https://www.consob.it/web/area-pubblica/bollettino/ricerca
 
 Il sito usa Liferay Portal — nessuna API pubblica JSON. Scraping HTML via BeautifulSoup.
 Le delibere sono identificate dal numero (es. "23257", "23256-1") e hanno la pagina
-/-/delibera-n.-<numero>. Gli altri documenti del Bollettino (comunicazioni, richiami di
+/-/delibera-n.-<numero> oppure, per alcune recenti, /-/delibera-n-<numero>. Gli altri documenti del Bollettino (comunicazioni, richiami di
 attenzione, avvisi, orientamenti, sentenze in appendice) hanno pagine con slug propri e
 numerazioni diverse ("13/25", "0117520", nessun numero): per loro fa fede l'href del risultato.
 """
@@ -22,6 +22,11 @@ from bs4 import BeautifulSoup
 _BASE = "https://www.consob.it"
 _SEARCH_PATH = "/web/area-pubblica/bollettino/ricerca"
 _DOC_PATH = "/web/area-pubblica/-/delibera-n."
+# Some recent delibere are published without the dot: /-/delibera-n-23895 exists and
+# /-/delibera-n.-23895 answers 404 (read on 2027-01-01).
+_DOC_PATH_NO_DOT = "/web/area-pubblica/-/delibera-n"
+# Wrapper of the search portlet: present also when a search finds nothing.
+_SEARCH_MARKER = "ricercaBollettino"
 _PORTLET = "it_consob_BollettinoRicercaPortlet"
 
 _HEADERS = {
@@ -86,7 +91,7 @@ _TIPO_NUMERO_RE = re.compile(
 _DESIGNAZIONE_DATA_RE = re.compile(
     r"^(?P<d>.{3,80}?\bdel(?:l['’])?\s*\d{1,2}°?\s+[a-zà-ù]+\s+\d{4})", re.I
 )
-_DELIBERA_HREF_RE = re.compile(r"/delibera-n\.-(\d+(?:-\d+)?)(?:$|[/?#])")
+_DELIBERA_HREF_RE = re.compile(r"/delibera-n\.?-(\d+(?:-\d+)?)(?:$|[/?#])")
 
 
 def _asset_title_is_clean(asset_title: str) -> bool:
@@ -114,6 +119,14 @@ def _identify(title: str, asset_title: str, href: str) -> tuple[str, str, str]:
     if clean_asset:
         return "", "", asset_title.strip()
     return "", "", title.strip()[:100]
+
+
+def search_page_url(keywords: str = "") -> str:
+    """Official search page of the Bollettino, to open in the browser."""
+    url = _BASE + _SEARCH_PATH
+    if not keywords:
+        return url
+    return str(httpx.URL(url, params=_build_search_params(keywords=keywords)))
 
 
 def _build_search_params(
@@ -191,6 +204,15 @@ def _parse_results(html: str) -> list[DocResult]:
     return results
 
 
+def _find_article(soup: BeautifulSoup):
+    """The content article of a document page (not the footer), or None."""
+    for article in soup.find_all("div", class_="journal-content-article"):
+        asset_title = article.get("data-analytics-asset-title", "")
+        if asset_title and "footer" not in asset_title.lower():
+            return article
+    return None
+
+
 def _parse_doc(html: str, numero: str) -> tuple[str, str]:
     """Parse document detail page HTML. Returns (title, body_text)."""
     soup = BeautifulSoup(html, "lxml")
@@ -198,16 +220,7 @@ def _parse_doc(html: str, numero: str) -> tuple[str, str]:
     for tag in soup(["script", "style", "nav"]):
         tag.decompose()
 
-    # Find the content article (not the footer)
-    content = None
-    for article in soup.find_all("div", class_="journal-content-article"):
-        asset_title = article.get("data-analytics-asset-title", "")
-        if asset_title and "footer" not in asset_title.lower():
-            content = article
-            break
-
-    if not content:
-        content = soup.find("body") or soup
+    content = _find_article(soup) or soup.find("body") or soup
 
     title_attr = content.get("data-analytics-asset-title", "") if content else ""
     title = title_attr or f"Delibera n. {numero}"
@@ -246,13 +259,13 @@ def format_result(doc: DocResult) -> str:
     return "\n".join(lines)
 
 
-def format_full(title: str, text: str, numero: str, da_carattere: int = 1) -> str:
+def format_full(title: str, text: str, numero: str, da_carattere: int = 1, url: str = "") -> str:
     """Format full document as markdown.
 
     Positions in the notes count `text`, the body of the page. `da_carattere` > 1 renders
-    the window of `text` that starts there.
+    the window of `text` that starts there. `url` is the page the text was read from.
     """
-    url = f"{_BASE}{_DOC_PATH}-{numero}"
+    url = url or f"{_BASE}{_DOC_PATH}-{numero}"
     lines = [f"# {title}", f"**Link**: [Delibera n. {numero}]({url})", ""]
     if da_carattere > 1:
         body, note = page(text, da_carattere, _MAX_TEXT_LENGTH)
@@ -300,6 +313,11 @@ async def search_delibere(
             resp = await retry_request(client, "GET", _BASE + _SEARCH_PATH, dataset="consob", params=params)
 
             page_results = _parse_results(resp.text)
+            if not page_results and _SEARCH_MARKER not in resp.text:
+                raise ValueError(
+                    "il sito ha risposto con una pagina diversa da quella di ricerca "
+                    "(non equivale a zero risultati)"
+                )
             if not page_results:
                 break
 
@@ -320,11 +338,25 @@ async def search_delibere(
     return results[:rows]
 
 
-async def fetch_delibera(numero: str) -> tuple[str, str]:
-    """Fetch full delibera text. Returns (title, text)."""
+async def fetch_delibera(numero: str) -> tuple[str, str, str]:
+    """Fetch full delibera text. Returns (title, text, url of the page read)."""
     url = f"{_BASE}{_DOC_PATH}-{numero}"
     async with httpx.AsyncClient(
         timeout=_TIMEOUT, headers=_HEADERS, follow_redirects=True
     ) as client:
-        resp = await retry_request(client, "GET", url, dataset="consob")
-        return _parse_doc(resp.text, numero)
+        try:
+            resp = await retry_request(client, "GET", url, dataset="consob")
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code != 404:
+                raise
+            url = f"{_BASE}{_DOC_PATH_NO_DOT}-{numero}"
+            try:
+                resp = await retry_request(client, "GET", url, dataset="consob")
+            except httpx.HTTPStatusError as second:
+                if second.response.status_code != 404:
+                    raise
+                raise ValueError("nessuna pagina del Bollettino con questo numero (HTTP 404)") from None
+    if _find_article(BeautifulSoup(resp.text, "lxml")) is None:
+        raise ValueError("la pagina ricevuta non contiene il testo di una delibera")
+    title, text = _parse_doc(resp.text, numero)
+    return title, text, url

@@ -65,16 +65,18 @@ async def _cerca_pronuncia_costituzionale_impl(
 
     if not docs:
         q_desc = query or tipo or "recenti"
-        scope = "" if (anno_da or anno_a) else f" (anno {current_year}; specificare anno_da/anno_a per cercare in altri anni)"
+        scope = "" if (anno_da or anno_a) else (
+            f" (anni {current_year - 1}-{current_year}; specificare anno_da/anno_a per cercare in altri anni)"
+        )
         return SearchResult(
             success=False, source=_SOURCE, error_type="no_results",
             results_text=f"Nessuna pronuncia costituzionale trovata per: _{q_desc}_{scope}",
         )
 
-    # Without years only the current year was searched: say so also when something is found,
+    # Without years only the last two years were searched: say so also when something is found,
     # or "Trovate N pronunce" reads as a count over the whole archive.
     scope = "" if (anno_da or anno_a) else (
-        f" (solo anno {current_year}; specificare anno_da/anno_a per cercare in altri anni)"
+        f" (solo anni {current_year - 1}-{current_year}; specificare anno_da/anno_a per cercare in altri anni)"
     )
     lines = [f"**Trovate {len(docs)} pronunce della Corte Costituzionale{scope}**\n"]
     for doc in docs:
@@ -178,10 +180,13 @@ async def _ultime_pronunce_cost_impl(
     if not docs:
         return SearchResult(
             success=False, source=_SOURCE, error_type="no_results",
-            results_text=f"Nessuna pronuncia costituzionale depositata trovata per l'anno {current_year}.",
+            results_text=(
+                f"Nessuna pronuncia costituzionale depositata trovata per gli anni {current_year - 1}-{current_year}."
+            ),
         )
 
-    lines = [f"**Ultime pronunce della Corte Costituzionale ({current_year})**\n"]
+    anni = sorted({doc.anno_pronuncia for doc in docs})
+    lines = [f"**Ultime pronunce della Corte Costituzionale ({'-'.join(anni)})**\n"]
     for doc in docs:
         lines.append(format_result(doc))
         lines.append("")
@@ -208,7 +213,7 @@ async def cerca_pronuncia_costituzionale(
     leggi_pronuncia_costituzionale(numero, anno) per il testo completo.
     Restituisce: lista pronunce con numero, anno, ECLI, date e oggetto.
 
-    Nota: senza anno_da/anno_a la ricerca copre solo l'anno corrente (i dati
+    Nota: senza anno_da/anno_a la ricerca copre l'anno corrente e il precedente (i dati
     sono organizzati per anno). Indicare un intervallo per cercare nello storico.
 
     Args:
@@ -292,7 +297,7 @@ async def pronunce_cost_su_norma(
 
 @mcp.tool(tags={"giurisprudenza", "costituzionale"})
 async def ultime_pronunce_cost(tipo: str = "", max_risultati: int = 10) -> str:
-    """Ultime pronunce depositate dalla Corte Costituzionale (anno corrente).
+    """Ultime pronunce depositate dalla Corte Costituzionale (anno corrente e precedente).
 
     Restituisce le decisioni più recenti per data di deposito. Dopo questo tool
     usare leggi_pronuncia_costituzionale(numero, anno) per il testo completo.

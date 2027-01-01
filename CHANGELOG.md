@@ -91,6 +91,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed (coefficienti del regime forfettario)
 - `ricerca_codici_ateco` dava un coefficiente di redditività errato per 7 codici. Valori corretti secondo l'allegato 4 della L. 190/2014, come sostituito dall'allegato 2 della L. 145/2018: 01.11.10 67% (era 40), 25.11.00 67% (era 86), 45.20.10 40% (era 67), 68.20.02 86% (era 40), 77.11.00 67% (era 40), 79.11.00 67% (era 40), 88.91.00 78% (era 67). **I calcoli fatti con quei valori vanno ripetuti.** Un test confronta ora tutta la tabella con l'allegato.
 
+### Fixed (fonti che non rispondono e risposte troppo lunghe)
+- CONSOB: ai server online il sito può rispondere con una verifica CAPTCHA. Le ricerche dicevano «Nessuna delibera» e `leggi_delibera_consob` presentava la pagina di blocco come testo della delibera. Ora la risposta è un errore che dichiara il blocco, con il link da aprire nel browser. Il blocco non viene aggirato. Lo stesso riconoscimento vale per le altre fonti.
+- CONSOB: lette anche le delibere pubblicate senza il punto nell'indirizzo (`/-/delibera-n-23895`), che davano 404; il link riportato è quello della pagina letta.
+- `ultime_pronunce_cost` e `cerca_pronuncia_costituzionale` senza anni: dal 1° gennaio alla prima decisione dell'anno non trovavano nulla. Ora coprono anche l'anno precedente, e lo dicono.
+- CGUE senza anni: la ricerca legge prima gli ultimi tre anni e passa ai precedenti solo se non bastano («appalti pubblici»: da 29 a 4 secondi, stessi risultati). Una fonte lenta non viene interrogata di nuovo e l'attesa finisce prima dei 60 secondi del client, con un errore che dice che cosa fare. Il limite vale anche per il recepimento delle direttive.
+- CGUE: le copie dell'archivio CELLAR non sono sempre allineate e una decisione recente può mancare in una risposta: le ricerche che arrivano a oggi lo segnalano.
+- `cerca_brocardi`, `fetch_law_annotations`: 20 massime per risposta e nuovo parametro `da_massima` per leggere le successive (l'art. 2043 c.c. ne ha 500, oltre 500.000 caratteri in una sola risposta). `cite_law` con annotazioni riporta le prime 20.
+- Server online senza sessioni in memoria: dopo un riavvio o una pubblicazione i client collegati ricevevano 404 fino alla riconnessione.
+
 ### Fixed (accesso GitHub perso a ogni riavvio)
 - Su un server con disco non persistente (piano gratuito di Render) ogni riavvio cancellava gli accessi e il connettore chiedeva di ricollegarsi. Con la nuova variabile facoltativa `MCP_OAUTH_STORAGE_URL` gli accessi sono conservati, cifrati, in un Redis esterno. Senza la variabile non cambia nulla. Istruzioni in `docs/deployment.md`, sezione 5.
 

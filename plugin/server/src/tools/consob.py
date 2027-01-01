@@ -5,6 +5,7 @@ finanziari, abusi di mercato, intermediari, emittenti, OPA, crowdfunding, cripto
 """
 
 from src.server import mcp
+from src.lib._http import describe_error
 from src.lib._paging import invalid_start
 from src.lib.consob.client import (
     ARGOMENTI,
@@ -14,6 +15,7 @@ from src.lib.consob.client import (
     format_result,
     is_delibera,
     search_delibere,
+    search_page_url,
 )
 
 
@@ -29,6 +31,14 @@ def _resolve_consob_filters(
     tipologia_val = TIPOLOGIE.get(tipologia.lower(), tipologia) if tipologia else ""
     argomento_id = ARGOMENTI.get(argomento.lower().replace(" ", "_"), argomento) if argomento else ""
     return tipologia_val, argomento_id
+
+
+def _failure(what: str, exc: Exception, keywords: str = "") -> str:
+    """Error answer with the official page to open: the site may refuse only this server."""
+    return (
+        f"Errore {what}: {describe_error(exc)}.\n"
+        f"Si puo' consultare dal browser: [Bollettino CONSOB]({search_page_url(keywords)})"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -57,7 +67,7 @@ async def _cerca_delibere_consob_impl(
             rows=max_risultati,
         )
     except Exception as exc:
-        return f"Errore nella ricerca CONSOB: {exc}"
+        return _failure("nella ricerca CONSOB", exc, query)
 
     if not docs:
         return f"Nessuna delibera CONSOB trovata per: _{query}_"
@@ -78,10 +88,10 @@ async def _leggi_delibera_consob_impl(numero: str, da_carattere: int = 1) -> str
     if (error := invalid_start(da_carattere)) is not None:
         return f"Errore nel recupero della delibera CONSOB n. {numero}: {error}"
     try:
-        title, text = await fetch_delibera(numero)
-        return format_full(title, text, numero, da_carattere)
+        title, text, url = await fetch_delibera(numero)
+        return format_full(title, text, numero, da_carattere, url=url)
     except Exception as exc:
-        return f"Errore nel recupero della delibera CONSOB n. {numero}: {exc}"
+        return _failure(f"nel recupero della delibera CONSOB n. {numero}", exc, numero)
 
 
 async def _ultime_delibere_consob_impl(
@@ -100,7 +110,7 @@ async def _ultime_delibere_consob_impl(
             rows=max_risultati,
         )
     except Exception as exc:
-        return f"Errore nel recupero delle ultime delibere CONSOB: {exc}"
+        return _failure("nel recupero delle ultime delibere CONSOB", exc)
 
     if not docs:
         return "Nessuna delibera CONSOB recente trovata."
@@ -133,6 +143,8 @@ async def cerca_delibere_consob(
     USARE quando si parla di: delibere CONSOB, sanzioni mercati finanziari, abusi di mercato,
     intermediari, emittenti, OPA, crowdfunding, cripto-attivita, regolamenti CONSOB.
     Dopo aver trovato una delibera, usare leggi_delibera_consob() per il testo completo.
+    Il sito CONSOB puo' rifiutare i server online (verifica CAPTCHA): la risposta e' allora un errore
+    con il link da aprire nel browser, e non significa che non esistano delibere.
     Restituisce: lista di documenti del Bollettino con tipo effettivo (Delibera, Comunicazione,
     Richiamo di attenzione, Avviso...), numero completo (es. "13/25"), titolo, data e link
     alla pagina reale del documento. Solo le delibere si leggono con leggi_delibera_consob():

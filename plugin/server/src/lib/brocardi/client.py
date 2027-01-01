@@ -148,13 +148,45 @@ class BrocardiResult:
         """Return only massime from Corte di Cassazione (linkable to Italgiure)."""
         return [m for m in self.massime if m.is_cassazione]
 
-    def to_markdown(self) -> str:
-        """Format the full result as markdown."""
+    def massime_window(self, da_massima: int = 1, limit: int | None = None) -> list[Massima]:
+        """The massime from number `da_massima` (1-based, in Brocardi's order), at most `limit`."""
+        start = da_massima - 1
+        return self.massime[start:] if limit is None else self.massime[start:start + limit]
+
+    def _massime_markdown(self, da_massima: int, limit: int | None) -> list[str]:
+        shown = self.massime_window(da_massima, limit)
+        total = len(self.massime)
+        if not shown:
+            return [f"*[da_massima={da_massima} oltre l'ultima massima ({total} in tutto)]*\n"]
+        parts = ["## Massime giurisprudenziali"]
+        for m in shown:
+            header = m.estremi or "—"
+            parts.append(f"- **{header}**: {m.testo}")
+        last = da_massima - 1 + len(shown)
+        if last < total:
+            parts.append(
+                f"\n*[Massime {da_massima}-{last} su {total}, nell'ordine di Brocardi: per le successive "
+                f"usare cerca_brocardi con da_massima={last + 1}]*"
+            )
+        elif da_massima > 1:
+            parts.append(f"\n*[Massime {da_massima}-{last} su {total}: fine delle massime]*")
+        parts.append("")
+        return parts
+
+    def to_markdown(self, da_massima: int = 1, max_massime: int | None = None) -> str:
+        """Format the result as markdown.
+
+        `max_massime` caps the massime listed (None = all of them). With `da_massima` > 1 only
+        the massime that start there are returned: the rest is in the first answer.
+        """
         if self.error:
             return f"**Errore Brocardi**: {self.error}"
 
         parts: list[str] = []
         parts.append(f"**Fonte**: Brocardi — {self.url}\n")
+
+        if da_massima > 1:
+            return "\n".join(parts + self._massime_markdown(da_massima, max_massime))
 
         if self.position:
             parts.append(f"**Posizione**: {self.position}\n")
@@ -178,11 +210,7 @@ class BrocardiResult:
             parts.append("")
 
         if self.massime:
-            parts.append("## Massime giurisprudenziali")
-            for m in self.massime:
-                header = m.estremi or "—"
-                parts.append(f"- **{header}**: {m.testo}")
-            parts.append("")
+            parts.extend(self._massime_markdown(1, max_massime))
 
         if self.relazioni:
             parts.append("## Relazioni storiche")

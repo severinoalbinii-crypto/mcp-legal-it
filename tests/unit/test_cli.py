@@ -34,7 +34,25 @@ def test_main_http_reads_env(monkeypatch):
     monkeypatch.setenv("MCP_PATH", "/mcp")
     with patch("src.cli.mcp.run") as run:
         cli.main([])
-    run.assert_called_once_with(transport="http", host="127.0.0.1", port=8123, path="/mcp")
+    run.assert_called_once_with(transport="http", host="127.0.0.1", port=8123, path="/mcp", stateless_http=True)
+
+
+def test_http_answers_a_client_that_outlived_a_restart():
+    # A session kept in memory dies with the process: on Render every deploy and every wake-up
+    # answered 404 to the connected clients (logs of 2027-01-01). Without sessions a request
+    # carrying the old identifier, and no initialize, is served.
+    from starlette.testclient import TestClient
+    from src.server import mcp
+    with TestClient(mcp.http_app(path="/mcp", stateless_http=True)) as client:
+        response = client.post(
+            "/mcp",
+            headers={"Accept": "application/json, text/event-stream", "Mcp-Session-Id": "di-prima-del-riavvio"},
+            json={"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                  "params": {"name": "scorporo_iva", "arguments": {"importo_ivato": 122}}},
+        )
+    assert response.status_code == 200
+    assert "mcp-session-id" not in response.headers
+    assert '"isError":false' in response.text
 
 
 def test_server_declares_version():

@@ -35,7 +35,9 @@ def main(argv: list[str] | None = None) -> None:
     port = int(os.environ.get("MCP_PORT", "8000"))
     path = os.environ.get("MCP_PATH", "/mcp")
     if transport == "http":
-        mcp.run(transport="http", host=host, port=port, path=path)
+        # Stateless: no tool keeps anything between calls, and a session held in memory is lost
+        # at every restart or deploy, after which clients get 404 until they reconnect.
+        mcp.run(transport="http", host=host, port=port, path=path, stateless_http=True)
     elif transport == "sse":
         mcp.run(transport="sse", host=host, port=port)
     else:

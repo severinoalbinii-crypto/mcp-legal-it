@@ -48,10 +48,11 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from src.lib._http import retry_request
+from src.lib._http import CONNECTION_DROPPED, describe_error, retry_request
 
 _SPARQL_URL = "https://publications.europa.eu/webapi/rdf/sparql"
 _TIMEOUT = httpx.Timeout(45.0, connect=15.0)
+_QUERY_BUDGET = 52.0
 
 _LANG_ITA = "http://publications.europa.eu/resource/authority/language/ITA"
 _COUNTRY_BASE = "http://publications.europa.eu/resource/authority/country/"
@@ -414,7 +415,11 @@ LIMIT 5"""
 
 async def _execute_sparql(query: str) -> list[dict]:
     async with httpx.AsyncClient(timeout=_TIMEOUT, headers=_HEADERS_SPARQL) as client:
-        resp = await retry_request(client, "POST", _SPARQL_URL, dataset="eur_lex", data={"query": query})
+        # No second try for a slow answer, and an end before the client's own 60 seconds.
+        resp = await retry_request(
+            client, "POST", _SPARQL_URL, dataset="eur_lex", data={"query": query},
+            retry_on=CONNECTION_DROPPED, total_timeout=_QUERY_BUDGET,
+        )
         data = resp.json()
         return data["results"]["bindings"]
 
@@ -603,7 +608,7 @@ async def get_italian_implementation(directive_ref: str, country: str = "ITA", l
     except Exception as exc:
         return MappingResult(
             success=False, direction="eu_to_it", error_type="source_down",
-            query_ref=directive_ref, celex=celex, error_message=str(exc),
+            query_ref=directive_ref, celex=celex, error_message=describe_error(exc),
         )
 
     impls = parse_implementations(bindings, celex, country=country)
@@ -627,7 +632,7 @@ async def get_eu_basis(act_ref: str, country: str = "ITA", limit: int = 30) -> M
         except Exception as exc:
             return MappingResult(
                 success=False, direction="it_to_eu", error_type="source_down",
-                query_ref=act_ref, celex=mne_celex, error_message=str(exc),
+                query_ref=act_ref, celex=mne_celex, error_message=describe_error(exc),
             )
         bases = parse_bases(bindings)
         if not bases:
@@ -657,7 +662,7 @@ async def get_eu_basis(act_ref: str, country: str = "ITA", limit: int = 30) -> M
     except Exception as exc:
         return MappingResult(
             success=False, direction="it_to_eu", error_type="source_down",
-            query_ref=act_ref, error_message=str(exc),
+            query_ref=act_ref, error_message=describe_error(exc),
         )
     bases = parse_bases(bindings)
     if not bases:

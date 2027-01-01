@@ -1357,3 +1357,76 @@ async def test_redirect_away_from_cellar_is_not_followed():
         with pytest.raises(Exception):
             await cgue_client.fetch_sentenza_text("http://publications.europa.eu/resource/cellar/x.0006")
     assert seen == ["http://publications.europa.eu/resource/cellar/x.0006"]
+
+
+class TestRecentYearsFirst:
+    """Without years the whole archive took 29 s for "appalti pubblici" and the client gives up
+    at 60; the last three years take 3 s and hold the same newest results (2027-01-01)."""
+
+    @staticmethod
+    def _row(n: int, date: str) -> dict:
+        return _binding(f"62024CJ{n:04d}", f"http://x/{n}", year="2024", case_num=str(n), ecli=f"E{n}", date=date)
+
+    @pytest.mark.asyncio
+    async def test_one_query_when_the_recent_years_fill_the_list(self, monkeypatch):
+        monkeypatch.setenv("LEGAL_TODAY", "2027-01-01")
+        run = AsyncMock(return_value=[self._row(1, "2026-12-03"), self._row(2, "2026-10-22")])
+        with patch("src.lib.cgue.client._execute_sparql", run):
+            docs = await search_giurisprudenza(keywords=["appalti"], limit=2)
+        assert len(docs) == 2
+        assert run.await_count == 1
+        assert '?date >= "2025-01-01"' in run.await_args.args[0]
+
+    @pytest.mark.asyncio
+    async def test_older_years_complete_a_short_list(self, monkeypatch):
+        monkeypatch.setenv("LEGAL_TODAY", "2027-01-01")
+        run = AsyncMock(side_effect=[[self._row(1, "2026-12-03")], [self._row(3, "2019-05-02")]])
+        with patch("src.lib.cgue.client._execute_sparql", run):
+            docs = await search_giurisprudenza(keywords=["raro"], limit=5)
+        assert [d.date for d in docs] == ["2026-12-03", "2019-05-02"]
+        second = run.await_args_list[1].args[0]
+        assert '?date <= "2024-12-31"' in second and "?date >=" not in second
+
+    @pytest.mark.asyncio
+    async def test_years_given_by_the_user_are_used_as_they_are(self):
+        run = AsyncMock(return_value=[])
+        with patch("src.lib.cgue.client._execute_sparql", run):
+            await search_giurisprudenza(keywords=["x"], year_to="2010")
+        assert run.await_count == 1
+        assert '?date <= "2010-12-31"' in run.await_args.args[0]
+
+    @pytest.mark.asyncio
+    async def test_slow_archive_is_an_error_that_says_what_to_do(self, monkeypatch):
+        monkeypatch.setenv("LEGAL_TODAY", "2027-01-01")
+        run = AsyncMock(side_effect=[[self._row(1, "2026-12-03")], httpx.ReadTimeout("")])
+        with patch("src.lib.cgue.client._execute_sparql", run):
+            result = await _cerca_giurisprudenza_cgue_impl("raro")
+        assert result.error_type == "source_down"
+        assert "dal 2025 risulta una decisione" in result.to_str() and "anno_da" in result.to_str()
+
+    @pytest.mark.asyncio
+    async def test_slow_answer_is_not_asked_again(self):
+        from src.lib.cgue.client import _execute_sparql
+        client = _make_sparql_mock(_SPARQL_RESPONSE_EMPTY)
+        client.post = AsyncMock(side_effect=httpx.ReadTimeout(""))
+        with patch("src.lib.cgue.client.httpx.AsyncClient", return_value=client), pytest.raises(httpx.ReadTimeout):
+            await _execute_sparql("SELECT")
+        assert client.post.await_count == 1
+
+
+class TestFreshnessNote:
+    """CELLAR copies are not aligned: the newest decision came and went between equal queries."""
+
+    @pytest.mark.asyncio
+    async def test_on_lists_that_reach_the_present_only(self, monkeypatch):
+        monkeypatch.setenv("LEGAL_TODAY", "2027-01-01")
+        client = _make_sparql_mock(_SPARQL_RESPONSE)
+        with patch("src.lib.cgue.client.httpx.AsyncClient", return_value=client):
+            present = [
+                await _cerca_giurisprudenza_cgue_impl("IVA"),
+                await _ultime_sentenze_cgue_impl(),
+                await _giurisprudenza_cgue_su_norma_impl("art. 101 TFUE"),
+            ]
+            past = await _cerca_giurisprudenza_cgue_impl("IVA", anno_a="2015")
+        assert all("copie non sempre allineate" in r.results_text for r in present)
+        assert "copie non sempre allineate" not in past.results_text

@@ -13,18 +13,27 @@ CELEX format for case law: 6{year}{court_code}{case_number_padded}
 """
 
 import re
+import time
 import warnings
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 import httpx
 
-from src.lib._http import retry_request
+from src.lib import _clock
+from src.lib._http import CONNECTION_DROPPED, retry_request
 from src.lib._paging import page, resume_hint
 from bs4 import BeautifulSoup, XMLParsedAsHTMLWarning
 
 _SPARQL_URL = "https://publications.europa.eu/webapi/rdf/sparql"
 _TIMEOUT = httpx.Timeout(45.0, connect=15.0)
+# One search may take two queries: together they must end before the 60 seconds after which
+# the MCP client drops the call. A slow answer is not asked again (it would only double).
+_SEARCH_BUDGET = 52.0
+# A search without years reads the last years first: results are newest first, so when these
+# fill the list the rest of the archive cannot change it. Measured on 2027-01-01 for
+# "appalti pubblici": 29 s on the whole archive, 2.4 s from 2025.
+_RECENT_YEARS = 3
 _MAX_TEXT_LENGTH = 25000
 # Longest operative part kept when a judgment is cut ("Per questi motivi ..." to the end).
 _MAX_TAIL_LENGTH = 8000
@@ -284,9 +293,12 @@ LIMIT {limit}"""
     return query
 
 
-async def _execute_sparql(query: str) -> list[dict]:
+async def _execute_sparql(query: str, budget: float = _SEARCH_BUDGET) -> list[dict]:
     async with httpx.AsyncClient(timeout=_TIMEOUT, headers=_HEADERS_SPARQL) as client:
-        resp = await retry_request(client, "POST", _SPARQL_URL, dataset="cgue", data={"query": query})
+        resp = await retry_request(
+            client, "POST", _SPARQL_URL, dataset="cgue", data={"query": query},
+            retry_on=CONNECTION_DROPPED, total_timeout=budget,
+        )
         data = resp.json()
         return data["results"]["bindings"]
 
@@ -546,6 +558,9 @@ async def search_giurisprudenza(
     `keywords` are alternatives (OR). `materia` and every entry of `required_terms`
     narrow the search (AND): the title must also contain one keyword of the materia
     and every required term. One row per decision is returned, newest first.
+
+    Without years the last `_RECENT_YEARS` are read first, and the older ones only when
+    these do not fill `limit`: the result is the same, sooner.
     """
     required_groups: list[list[str]] = []
     if materia and materia in MATERIE_KEYWORDS:
@@ -555,17 +570,39 @@ async def search_giurisprudenza(
     court_code = CORTI.get(court, "")
     doc_type_code = TIPI_DOCUMENTO.get(doc_type, doc_type)
 
-    query = _build_search_query(
-        keywords=list(keywords),
-        court_code=court_code,
-        doc_type=doc_type_code,
-        year_from=year_from,
-        year_to=year_to,
-        limit=limit * _OVERFETCH,
-        required_groups=required_groups,
-    )
-    bindings = await _execute_sparql(query)
-    return _parse_results(bindings)[:limit]
+    async def run(start: str, end: str, budget: float) -> list[dict]:
+        return await _execute_sparql(
+            _build_search_query(
+                keywords=list(keywords),
+                court_code=court_code,
+                doc_type=doc_type_code,
+                year_from=start,
+                year_to=end,
+                limit=limit * _OVERFETCH,
+                required_groups=required_groups,
+            ),
+            budget,
+        )
+
+    if year_from or year_to:
+        return _parse_results(await run(year_from, year_to, _SEARCH_BUDGET))[:limit]
+
+    first_recent = _clock.today().year - _RECENT_YEARS + 1
+    started = time.monotonic()
+    bindings = await run(str(first_recent), "", _SEARCH_BUDGET)
+    docs = _parse_results(bindings)
+    if len(docs) >= limit:
+        return docs[:limit]
+    left = max(1.0, _SEARCH_BUDGET - (time.monotonic() - started))
+    try:
+        older = await run("", str(first_recent - 1), left)
+    except httpx.TimeoutException:
+        raise httpx.ReadTimeout(
+            f"la ricerca sull'intero archivio non e' terminata in tempo: dal {first_recent} "
+            f"{'risulta una decisione' if len(docs) == 1 else f'risultano {len(docs)} decisioni'}. "
+            f"Ripetere indicando anno_da (es. {first_recent - 5})"
+        ) from None
+    return _parse_results(bindings + older)[:limit]
 
 
 #: The only host a caller-supplied CELLAR URI may point at.

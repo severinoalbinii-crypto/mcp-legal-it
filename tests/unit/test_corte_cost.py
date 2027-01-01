@@ -797,15 +797,15 @@ class TestCercaImpl:
         assert "solo anno" not in result.results_text
 
     @pytest.mark.asyncio
-    async def test_results_without_years_declare_the_current_year(self, monkeypatch):
-        # Without anno_da/anno_a only the current year is searched: "Trovate N pronunce" alone
-        # reads as the whole archive, so the header says which year it covered.
+    async def test_results_without_years_declare_the_years_searched(self, monkeypatch):
+        # Without anno_da/anno_a only the last two years are searched: "Trovate N pronunce" alone
+        # reads as the whole archive, so the header says which years it covered.
         monkeypatch.setenv("LEGAL_TODAY", "1956-12-31")
         with patch("src.lib.corte_cost.client._download", AsyncMock(side_effect=_download_router)):
             result = await _cerca_pronuncia_costituzionale_impl("illegittimità")
         assert result.success
         header = result.results_text.split("\n### ", 1)[0]
-        assert "solo anno 1956" in header
+        assert "solo anni 1955-1956" in header
         assert "anno_da/anno_a" in header
 
     @pytest.mark.asyncio
@@ -963,6 +963,42 @@ class TestUltimeImpl:
             result = await _ultime_pronunce_cost_impl()
         assert not result.success
         assert result.error_type == "source_down"
+
+
+class TestStartOfTheYear:
+    """Between 1 January and the first deposit of the year the current year is empty.
+
+    On 2027-01-01 both tools answered "Nessuna pronuncia" while the newest decision,
+    sentenza n. 232/2026, had been deposited on 29/12/2026.
+    """
+
+    @pytest.mark.asyncio
+    async def test_latest_come_from_the_previous_year(self, monkeypatch):
+        monkeypatch.setenv("LEGAL_TODAY", "1957-01-01")
+        with patch("src.lib.corte_cost.client._download", AsyncMock(side_effect=_download_router)):
+            result = await _ultime_pronunce_cost_impl()
+        assert result.success
+        assert "**Ultime pronunce della Corte Costituzionale (1956)**" in result.results_text
+        assert result.num_found == 2
+
+    @pytest.mark.asyncio
+    async def test_search_covers_the_previous_year_and_says_so(self, monkeypatch):
+        monkeypatch.setenv("LEGAL_TODAY", "1957-01-01")
+        with patch("src.lib.corte_cost.client._download", AsyncMock(side_effect=_download_router)):
+            found = await _cerca_pronuncia_costituzionale_impl("illegittimità")
+            missing = await _cerca_pronuncia_costituzionale_impl("inesistente_xyz")
+        assert found.success and "1/1956" in found.results_text
+        assert "anni 1956-1957" in found.results_text
+        assert "anni 1956-1957" in missing.results_text
+
+    @pytest.mark.asyncio
+    async def test_previous_year_is_not_read_when_the_current_one_fills_the_list(self):
+        with patch("src.lib.corte_cost.client.load_pronunce_year", AsyncMock(return_value=[
+            PronunciaCost(numero_pronuncia="1", anno_pronuncia="2027", data_deposito="15/01/2027")
+        ])) as load:
+            docs = await ultime_pronunce(tipo_code="", current_year=2027, limit=1)
+        assert len(docs) == 1
+        load.assert_awaited_once_with(2027)
 
 
 # ---------------------------------------------------------------------------

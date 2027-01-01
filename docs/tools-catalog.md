@@ -57,8 +57,8 @@ descrizione di ogni tool.
 |------|-------|-------------|
 | `cite_law` | `cite_law(reference: str, include_annotations: bool = False, formato: str = "markdown")` | Testo ufficiale di una norma da Normattiva/EUR-Lex. Entry point principale per citazioni; formato="json" per output strutturato; anche allegati ("art. 30 dell'allegato I.7 al D.Lgs. 36/2023", "Allegato III AI Act"). |
 | `fetch_law_article` | `fetch_law_article(act_type: str, article: str, date: str = "", act_number: str = "")` | Recupero a basso livello del testo di un articolo con parametri espliciti; `article` accetta anche "allegato I.7 art. 30" o "Allegato III". |
-| `fetch_law_annotations` | `fetch_law_annotations(act_type: str, article: str, date: str = "", act_number: str = "")` | Solo annotazioni Brocardi per un articolo specifico. |
-| `cerca_brocardi` | `cerca_brocardi(reference: str)` | Annotazioni complete Brocardi: ratio, spiegazione, massime strutturate con riferimenti Cassazione. |
+| `fetch_law_annotations` | `fetch_law_annotations(act_type: str, article: str, date: str = "", act_number: str = "", da_massima: int = 1)` | Solo annotazioni Brocardi per un articolo specifico. |
+| `cerca_brocardi` | `cerca_brocardi(reference: str, da_massima: int = 1)` | Annotazioni complete Brocardi: ratio, spiegazione, massime strutturate con riferimenti Cassazione. |
 | `fetch_act_index` | `fetch_act_index(reference: str)` | Indice degli articoli di un atto normativo. |
 | `fetch_full_act` | `fetch_full_act(reference: str)` | Testo integrale di un atto normativo. |
 | `download_law_pdf` | `download_law_pdf(reference: str)` | PDF ufficiale (EUR-Lex) o generato (Normattiva) della norma. |
@@ -431,7 +431,7 @@ descrizione di ogni tool.
 | `cerca_pronuncia_costituzionale` | `cerca_pronuncia_costituzionale(query: str, tipo: str = '', anno_da: int = 0, anno_a: int = 0, max_risultati: int = 10)` | Cerca sentenze e ordinanze della Corte Costituzionale per parole chiave. |
 | `leggi_pronuncia_costituzionale` | `leggi_pronuncia_costituzionale(numero: int, anno: int, da_carattere: int = 1)` | Legge il testo completo di una pronuncia della Corte Costituzionale. |
 | `pronunce_cost_su_norma` | `pronunce_cost_su_norma(riferimento: str, anno_da: int = 0, anno_a: int = 0, max_risultati: int = 10)` | Cerca pronunce costituzionali che invocano una norma come parametro. |
-| `ultime_pronunce_cost` | `ultime_pronunce_cost(tipo: str = '', max_risultati: int = 10)` | Ultime pronunce depositate dalla Corte Costituzionale (anno corrente). |
+| `ultime_pronunce_cost` | `ultime_pronunce_cost(tipo: str = '', max_risultati: int = 10)` | Ultime pronunce depositate dalla Corte Costituzionale (anno corrente e precedente). |
 
 ---
 

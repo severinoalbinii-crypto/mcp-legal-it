@@ -487,11 +487,11 @@ async def search_pronunce(
 ) -> list[PronunciaCost]:
     """Full-text search across cached pronunce in a year range.
 
-    When no range is given, only the current year is scanned (cheap default).
+    When no range is given, the current and the previous year are scanned (cheap default):
+    with the current year alone every search is empty from 1 January to the first deposit.
     """
     if year_from <= 0 and year_to <= 0:
-        yr = current_year or 0
-        years = [yr] if yr else []
+        years = [current_year - 1, current_year] if current_year else []
     else:
         lo = year_from or year_to
         hi = year_to or year_from
@@ -664,9 +664,12 @@ async def ultime_pronunce(
     current_year: int,
     limit: int = 10,
 ) -> list[PronunciaCost]:
-    """Latest pronunce by deposit date from the current year's decade."""
-    pronunce = await load_pronunce_year(current_year)
-    filtered = [p for p in pronunce if _matches_tipo(p, tipo_code)]
+    """Latest pronunce by deposit date: the current year, completed with the previous one."""
+    filtered: list[PronunciaCost] = []
+    for year in (current_year, current_year - 1):
+        filtered.extend(p for p in await load_pronunce_year(year) if _matches_tipo(p, tipo_code))
+        if len(filtered) >= limit:
+            break
     filtered.sort(key=_dep_sort_key, reverse=True)
     return filtered[:limit]
 
