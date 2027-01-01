@@ -664,12 +664,13 @@ async def pronunce_su_norma(
             num = str(entry.get("numero_pronuncia", "")).strip()
             anno = str(entry.get("anno_pronuncia", "")).strip()
             for raw_m in (entry.get("massime") or []):
-                massima = _parse_massima(raw_m)
+                # The norm first: cleaning the text of all 46,000 headnotes, nearly all of
+                # them discarded, was more than half of the time of a whole-archive search.
                 if any(
-                    _parametro_matches(p, articolo, atto, fonte)
-                    for p in massima.parametri
+                    _parametro_matches(_parse_parametro(p), articolo, atto, fonte)
+                    for p in (raw_m.get("parametri") or [])
                 ):
-                    hits.append((num, anno, massima))
+                    hits.append((num, anno, _parse_massima(raw_m)))
                     if len(hits) >= limit:
                         return hits
     return hits

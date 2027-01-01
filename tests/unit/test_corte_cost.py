@@ -852,6 +852,13 @@ class TestFetchPronuncia:
 
 class TestPronunceSuNorma:
     @pytest.mark.asyncio
+    async def test_discarded_headnotes_are_not_cleaned(self):
+        """Cleaning all 46,000 headnotes took most of a whole-archive search."""
+        with patch("src.lib.corte_cost.client._download", AsyncMock(side_effect=_download_router)), \
+             patch.object(client, "_parse_massima", side_effect=AssertionError("non serve")):
+            assert await pronunce_su_norma("art. 9999 c.c.", year_from=1956, year_to=1956) == []
+
+    @pytest.mark.asyncio
     async def test_matches_invoked_norm(self):
         with patch("src.lib.corte_cost.client._download", AsyncMock(side_effect=_download_router)):
             hits = await pronunce_su_norma("art. 23 legge 87/1953", year_from=1956, year_to=1956)

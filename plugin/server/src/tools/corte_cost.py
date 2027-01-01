@@ -220,7 +220,8 @@ async def cerca_pronuncia_costituzionale(
         query: Parole chiave da cercare nel testo (virgola-separate per più
             termini in AND, es. "pensioni, perequazione" o "ne bis in idem")
         tipo: Filtra per tipo ("sentenza" o "ordinanza") — default entrambi
-        anno_da: Anno di inizio (es. 2020) — 0 = solo anno corrente
+        anno_da: Anno di inizio (es. 2020) — 0 = come anno_a; se mancano entrambi, anno corrente
+            e precedente
         anno_a: Anno di fine (es. 2024) — 0 = come anno_da
         max_risultati: Numero massimo di risultati (default 10, max 50)
     """
