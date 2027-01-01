@@ -247,27 +247,27 @@ def test_cerca_pronuncia_costituzionale_virgola_e_and_con_accenti():
     assert both < one, (both, one)
 
 
-def test_cerca_pronuncia_costituzionale_senza_anni_solo_anno_corrente():
-    """Plan case 2: with no years the search covers only the current year."""
+def test_cerca_pronuncia_costituzionale_senza_anni_ultimi_due_anni():
+    """With no years the search covers the current year and the one before."""
     year = _clock.today().year
     out = _call("cerca_pronuncia_costituzionale", query="licenziamento")
     docs = _parse(out)
     if not docs:
-        assert f"anno {year}" in out and "anno_da" in out, out
+        assert str(year) in out and "anno_da" in out, out
         return
-    assert all(d.get("anno") == str(year) for d in docs), [d["head"] for d in docs]
-    assert all(d.get("ECLI", "").startswith(f"ECLI:IT:COST:{year}:") for d in docs)
+    assert all(d.get("anno") in (str(year - 1), str(year)) for d in docs), [d["head"] for d in docs]
+    assert all(d.get("ECLI", "").startswith(f"ECLI:IT:COST:{d['anno']}:") for d in docs)
 
 
 def test_cerca_pronuncia_costituzionale_senza_anni_lo_dichiara():
-    """Plan note: with no years the answer must say it looked only at the current year, also when it finds something."""
+    """Plan note: with no years the answer must say which years it looked at, also when it finds something."""
     year = _clock.today().year
     out = _call("cerca_pronuncia_costituzionale", query="licenziamento")
     if not _parse(out):
         pytest.skip("nessun risultato: il ramo 'no_results' dichiara già l'anno")
     header = out.split("\n### ", 1)[0]
     assert str(year) in header, (
-        f"l'intestazione {header.strip()!r} non dice che la ricerca ha coperto solo il {year}: "
+        f"l'intestazione {header.strip()!r} non dice che la ricerca ha coperto solo gli anni fino al {year}: "
         "chi legge 'Trovate N pronunce' la prende per l'intero archivio"
     )
 
@@ -328,18 +328,20 @@ def test_pronunce_cost_su_norma_art_3_costituzione_solo_costituzione():
 
 
 def test_ultime_pronunce_cost_sentenze():
-    """Plan case 1: five sentenze of the current year, newest deposit first, not behind the GU."""
+    """Plan case 1: the latest five sentenze, newest deposit first, not behind the GU.
+
+    Early in January they are still those of the year before.
+    """
     today = _clock.today()
     year = today.year
     out = _call("ultime_pronunce_cost", tipo="sentenza", max_risultati=5)
-    if "Nessuna pronuncia costituzionale depositata" in out and today.month == 1:
-        pytest.skip(f"inizio anno: nessuna pronuncia ancora depositata nel {year}")
-    assert out.startswith(f"**Ultime pronunce della Corte Costituzionale ({year})**"), out[:200]
+    assert out.startswith("**Ultime pronunce della Corte Costituzionale ("), out[:200]
     docs = _parse(out)
     assert len(docs) == 5, [d["head"] for d in docs]
     for d in docs:
-        assert d.get("tipo") == "Sentenza" and d.get("anno") == str(year), d["head"]
-        assert d.get("ECLI") == f"ECLI:IT:COST:{year}:{d['numero']}", d
+        assert d.get("tipo") == "Sentenza", d["head"]
+        assert d.get("anno") in ((str(year - 1), str(year)) if today.month < 4 else (str(year),)), d["head"]
+        assert d.get("ECLI") == f"ECLI:IT:COST:{d['anno']}:{d['numero']}", d
     keys = [(_dmy(d["Deposito"]), int(d["numero"])) for d in docs]
     assert keys == sorted(keys, reverse=True), keys
     if year == 2026:

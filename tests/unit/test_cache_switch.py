@@ -10,8 +10,10 @@ and that no cache writer forgets the switch -- lives in
 `test_tool_annotations.py` (see `test_the_cache_audit_is_clean`).
 """
 
+import asyncio
 import pathlib
 import sys
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -23,6 +25,7 @@ from src.lib.visualex import akn_fetch
 REPO = pathlib.Path(__file__).resolve().parents[2]
 
 KEY = ("C1", "20240101", "20240101")
+EMPTY_ZIP = b"PK\x05\x06" + bytes(18)
 
 
 @pytest.fixture()
@@ -39,8 +42,14 @@ def cache_dir(tmp_path, monkeypatch):
 
 
 def _write_every_cache() -> None:
+    async def download_to(url, path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(EMPTY_ZIP)
+
+    with patch.object(corte_cost, "_download_to", download_to), \
+         patch.object(corte_cost, "_download", AsyncMock(return_value=EMPTY_ZIP)):
+        asyncio.run(corte_cost.load_massime_year(2024))
     brocardi._save_url_cache({"article": "https://www.brocardi.it/example"})
-    corte_cost._write_cache(corte_cost._cache_path("massime", 2024), [{"x": 1}])
     akn_fetch._set_url_params("https://www.normattiva.it/x", "C1", "20240101")
     akn_fetch._bump_hits(KEY)
     akn_fetch._disk_store(
@@ -72,7 +81,7 @@ def test_enabled_caches_still_write(cache_dir, monkeypatch):
     _write_every_cache()
 
     assert (cache_dir / "brocardi_urls.json").exists()
-    assert (cache_dir / "corte_cost" / "massime" / "2024.json").exists()
+    assert (cache_dir / "corte_cost" / "massime" / "CC_M_2001_2015_json.zip").exists()
     assert (cache_dir / "akn_acts" / "akn_hits.json").exists()
     assert akn_fetch._disk_path(KEY).exists()
 

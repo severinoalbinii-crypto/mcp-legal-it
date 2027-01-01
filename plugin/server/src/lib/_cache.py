@@ -6,7 +6,7 @@ Three clients persist state under `${MCP_CACHE_DIR:-~/.cache/mcp-legal-it}`:
     akn_acts/akn_hits.json                            fetch_full_act, ...)
     akn_acts/akn_url_params.json                      URL -> export params index
     brocardi_urls.json                                article URL map
-    corte_cost/{kind}/{year}.json                     Consulta massime, 7-day TTL
+    corte_cost/{kind}/{bundle}.zip                    Consulta pronunce and massime, 7-day TTL
 
 Everything else the server keeps between calls is in memory only (the LRU in
 `visualex.akn_fetch`, the URL dictionaries, `lru_cache` over the bundled JSON

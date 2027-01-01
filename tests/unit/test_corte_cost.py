@@ -11,15 +11,19 @@ A small @pytest.mark.live test (skipped by default) hits the real source for
 optional E2E verification.
 """
 
+import asyncio
 import io
 import json
 import os
+import time
 import zipfile
 from unittest.mock import AsyncMock, patch
 
+import httpx
 import pytest
 
 from src.lib._result import SearchResult
+from src.lib.corte_cost import client
 from src.lib.corte_cost.client import (
     TIPOLOGIE,
     MassimaCost,
@@ -179,6 +183,20 @@ def _isolate_cache(tmp_path, monkeypatch):
     """Point the cache at a temp dir so tests never read/write the user cache."""
     monkeypatch.setenv("MCP_CACHE_DIR", str(tmp_path))
     yield
+
+
+_REAL_DOWNLOAD_TO = client._download_to
+
+
+@pytest.fixture(autouse=True)
+def _download_to_from_download(monkeypatch):
+    """The disk path takes its bytes from `_download`, which every test fakes."""
+    async def fake(url, path):
+        data = await client._download(url)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+
+    monkeypatch.setattr(client, "_download_to", fake)
 
 
 def _download_router(url: str) -> bytes:
@@ -595,14 +613,124 @@ class TestCacheBehavior:
         assert mock.call_count == 1
 
     @pytest.mark.asyncio
-    async def test_cache_file_written(self, tmp_path):
+    async def test_bundle_written_as_it_is(self, tmp_path):
         mock = AsyncMock(side_effect=_download_router)
         with patch("src.lib.corte_cost.client._download", mock):
             await search_pronunce(terms=[], year_from=1956, year_to=1956, limit=10)
-        cached = tmp_path / "corte_cost" / "pronunce" / "1956.json"
-        assert cached.exists()
-        data = json.loads(cached.read_text(encoding="utf-8"))
-        assert len(data) == 2
+        cached = tmp_path / "corte_cost" / "pronunce" / "P_json1956_1980.zip"
+        assert cached.read_bytes() == _PRONUNCE_BUNDLE
+
+    @pytest.mark.asyncio
+    async def test_only_the_year_asked_for_is_unpacked(self):
+        """Unpacking all 26 years took 410 MB on a server with 512 MB."""
+        other = _make_bundle(1957, _PRONUNCE_1956, _PRONUNCE_YEAR_ZIP, _PRONUNCE_YEAR_JSON)
+        buf = io.BytesIO(_PRONUNCE_BUNDLE)
+        with zipfile.ZipFile(buf, "a") as out, zipfile.ZipFile(io.BytesIO(other)) as src:
+            for name in src.namelist():
+                out.writestr(name, src.read(name))
+        loads = []
+        real = json.loads
+        with patch.object(client, "_download", AsyncMock(return_value=buf.getvalue())), \
+             patch.object(client.json, "loads", lambda raw: loads.append(1) or real(raw)):
+            assert len(await client.load_pronunce_year(1957)) == 2
+        assert len(loads) == 1
+
+    @pytest.mark.asyncio
+    async def test_concurrent_searches_share_the_download(self):
+        mock = AsyncMock(side_effect=_download_router)
+        with patch.object(client, "_download", mock):
+            await asyncio.gather(*(client.load_pronunce_year(y) for y in (1956, 1957, 1958)))
+        assert mock.call_count == 1
+
+    @pytest.mark.asyncio
+    async def test_year_missing_from_the_bundle_does_not_download_again(self):
+        mock = AsyncMock(side_effect=_download_router)
+        with patch.object(client, "_download", mock):
+            assert await client.load_pronunce_year(1970) == []
+            assert await client.load_pronunce_year(1970) == []
+        assert mock.call_count == 1
+
+    @pytest.mark.asyncio
+    async def test_expired_bundle_is_downloaded_again(self, tmp_path):
+        mock = AsyncMock(side_effect=_download_router)
+        with patch.object(client, "_download", mock):
+            await client.load_pronunce_year(1956)
+            old = time.time() - client._CACHE_TTL_SECONDS - 1
+            os.utime(tmp_path / "corte_cost" / "pronunce" / "P_json1956_1980.zip", (old, old))
+            await client.load_pronunce_year(1956)
+        assert mock.call_count == 2
+
+    @pytest.mark.asyncio
+    async def test_bundle_damaged_on_disk_is_downloaded_again(self, tmp_path):
+        folder = tmp_path / "corte_cost" / "pronunce"
+        folder.mkdir(parents=True)
+        (folder / "P_json1956_1980.zip").write_bytes(b"non uno zip")
+        mock = AsyncMock(side_effect=_download_router)
+        with patch.object(client, "_download", mock):
+            assert len(await client.load_pronunce_year(1956)) == 2
+        assert mock.call_count == 1
+
+    @pytest.mark.asyncio
+    async def test_files_of_the_previous_cache_are_removed(self, tmp_path):
+        folder = tmp_path / "corte_cost" / "pronunce"
+        folder.mkdir(parents=True)
+        (folder / "1956.json").write_text("[]", encoding="utf-8")
+        with patch.object(client, "_download", AsyncMock(side_effect=_download_router)):
+            assert len(await client.load_pronunce_year(1956)) == 2
+        assert [f.name for f in folder.iterdir()] == ["P_json1956_1980.zip"]
+
+
+class TestDownloadTo:
+    """The download streamed to disk, against a fake site."""
+
+    @pytest.fixture()
+    def site(self, monkeypatch):
+        answers, seen = [], []
+
+        def handler(request):
+            seen.append(str(request.url))
+            answer = answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+        real = httpx.AsyncClient
+        monkeypatch.setattr(
+            client.httpx, "AsyncClient",
+            lambda **kw: real(transport=httpx.MockTransport(handler), **kw),
+        )
+        monkeypatch.setattr(client.asyncio, "sleep", AsyncMock())
+        return answers, seen
+
+    @pytest.mark.asyncio
+    async def test_retries_then_writes_and_declares_the_source(self, site, tmp_path):
+        from src.lib import _sources
+
+        answers, seen = site
+        answers += [httpx.ConnectError("giu"), httpx.Response(503), httpx.Response(200, content=_PRONUNCE_BUNDLE)]
+        target = tmp_path / "x" / "b.zip"
+        with _sources.recording() as sources:
+            await _REAL_DOWNLOAD_TO("https://example.org/b.zip", target)
+        assert target.read_bytes() == _PRONUNCE_BUNDLE
+        assert len(seen) == 3
+        assert ("corte_cost", "https://example.org/b.zip") in sources
+        assert [f.name for f in target.parent.iterdir()] == ["b.zip"]
+
+    @pytest.mark.parametrize("bad, error, calls", [
+        ([httpx.Response(404)], httpx.HTTPStatusError, 1),
+        ([httpx.Response(500)] * 3, httpx.HTTPStatusError, 3),
+        ([httpx.Response(200, text="<html>manutenzione</html>")], ValueError, 1),
+        ([httpx.Response(200, content=_PRONUNCE_BUNDLE[:-40])], ValueError, 1),
+    ])
+    @pytest.mark.asyncio
+    async def test_a_failure_leaves_nothing_behind(self, site, tmp_path, bad, error, calls):
+        answers, seen = site
+        answers += bad
+        target = tmp_path / "x" / "b.zip"
+        with pytest.raises(error):
+            await _REAL_DOWNLOAD_TO("https://example.org/b.zip", target)
+        assert len(seen) == calls
+        assert list(target.parent.iterdir()) == []
 
 
 class TestCacheOff:

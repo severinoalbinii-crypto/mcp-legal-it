@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed (Corte costituzionale: caricamento più leggero)
+- L'archivio della Corte passa direttamente dalla rete al disco e si apre solo l'anno richiesto. Prima si spacchettavano insieme tutti gli anni dal 2001: 410 MB di memoria e 3,6 secondi di calcolo, su un server con 512 MB. Ora circa 100 MB e 0,6 secondi. I risultati sono identici; il sito non permette di scaricare un solo anno, quindi il primo scaricamento (57 MB) resta.
+- Più ricerche contemporanee condividono un solo scaricamento, e la lettura dell'archivio non ferma le altre richieste. Uno scaricamento interrotto o una pagina di errore non lasciano file; un archivio danneggiato si riscarica da solo.
+- La cache contiene gli archivi della Corte (`corte_cost/{tipo}/*.zip`) al posto di un file per anno; i vecchi file vengono rimossi.
+
 ### Changed (cedolare secca, valori INPS e testi non aggiornati: novità 2027)
 - `cedolare_secca`: contratti stipulati nel 2027 (art. 360-quinquies D.Lgs. 117/2026, aggiunto da L. 242/2026 art. 1 co. 23). Concordato al 5%, all'1% con conduttore sotto i 36 anni, per i canoni dal 2027 al 2031; negozi C/1 fino a 200 mq al 21%, al 10% nei capoluoghi di città metropolitana. Senza `anno_contratto` il concordato resta al 10%, con un avviso. Locazioni brevi: 21% per la sola unità scelta in dichiarazione.
 - Nuova tabella `inps_pensioni` (circolare INPS n. 134 del 30/12/2026, valori 2027 provvisori): `pignoramento_stipendio` usa l'assegno sociale dell'anno in corso (2027: 563,72 €), `pensione_reversibilita` il trattamento minimo (2027: 8.208,59 €). Gli importi non sono più scritti nel codice: a fine 2027 la tabella scade e il controllo lo segnala.

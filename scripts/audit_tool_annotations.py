@@ -181,7 +181,7 @@ CACHE_LOCATIONS = (
         "module": "src/lib/corte_cost/client.py",
         "label": "corte_cost",
         "dir": "${MCP_CACHE_DIR:-~/.cache/mcp-legal-it}/corte_cost",
-        "files": ["{kind}/{year}.json -- Consulta pronunce and massime"],
+        "files": ["{kind}/{bundle}.zip -- Consulta pronunce and massime"],
         "retention": "7 days (_CACHE_TTL_SECONDS)",
         "markers": ("corte_cost",),
         "switch": "cache_enabled()",
@@ -235,7 +235,7 @@ so hosts that gate on destructiveness can still treat them as safe.
 The 12 cache writers are also in `CACHE_WRITES`: their only write goes under
 `${MCP_CACHE_DIR:-~/.cache/mcp-legal-it}` (`akn_acts/` for parsed acts, the hit
 counter and the URL-params index, `brocardi_urls.json` for article URLs,
-`corte_cost/{kind}/{year}.json` for the Consulta massime, 7-day TTL). The
+`corte_cost/{kind}/{bundle}.zip` for the Consulta massime, 7-day TTL). The
 writes are best-effort -- with an unwritable cache directory `cite_law()` still
 answers -- and `LEGAL_CACHE=off` keeps the server off the disk entirely: the
 directory is then never read nor created (`src/lib/_cache.py` is the one module
