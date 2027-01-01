@@ -729,7 +729,8 @@ class TestImpostaRegistroLocazioni:
         assert r["imposta_prima_annualita"] == pytest.approx(84.0)
         assert r["totale_durata_contratto"] == pytest.approx(252.0)
 
-    def test_pagamento_intera_durata_sconto(self):
+    def test_pagamento_intera_durata_sconto(self, monkeypatch):
+        monkeypatch.setenv("LEGAL_TODAY", "2026-12-31")
         # Nota art. 5 Tariffa Parte I DPR 131/1986: reduction = half the legal rate x number of years.
         # 2026 legal rate 1,6% -> 0,8% x 4 = 3,2%; 12000 x 2% x 4 = 960; 960 - 30,72 = 929,28
         r = _call("imposta_registro_locazioni", canone_annuo=12000, durata_anni=4, tipo_contratto="libero")
@@ -737,7 +738,8 @@ class TestImpostaRegistroLocazioni:
         assert r["sconto_intera_durata"] == pytest.approx(30.72)
         assert r["opzione_intera_durata"] == pytest.approx(929.28)
 
-    def test_pagamento_intera_durata_no_minimo_when_total_above(self):
+    def test_pagamento_intera_durata_no_minimo_when_total_above(self, monkeypatch):
+        monkeypatch.setenv("LEGAL_TODAY", "2026-12-31")
         # 3000 x 2% = 60 per year; total 240 (> 67, the minimum does not add to later years);
         # 240 - 7,68 (3,2%) = 232,32
         r = _call("imposta_registro_locazioni", canone_annuo=3000, durata_anni=4, tipo_contratto="libero")

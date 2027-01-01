@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed (IRPEF e forfettario 2027: legge di bilancio, L. 242/2026)
+- `calcolo_irpef`: per il solo 2027 il secondo scaglione (33%) arriva a 55.000 € (art. 1 co. 29). Dal 2028 torna a 50.000 €, a legislazione vigente. Il 2026 non cambia.
+- `regime_forfettario`: dal 2027 il limite di ricavi è 100.000 € per le imposte sui redditi e resta 85.000 € per l'IVA (art. 1 co. 30); gli avvisi segnalano quando scatta l'IVA ordinaria e il limite di 35.000 € di redditi di lavoro dipendente per il 2027 (co. 31). Nuovo parametro `anno_fiscale`, per calcolare il 2026 nel 2027.
+- La tabella IRPEF copre il 2027: gli strumenti che la usano non rifiutano più il calcolo dal 1° gennaio.
+
+### Fixed (leggi non ancora in vigore in `cite_law`)
+- Di un articolo pubblicato ma non ancora in vigore (art. 1 L. 240/2026) la lettura di riserva restituiva «NON ANCORA ESISTENTE O VIGENTE»: ora dà il testo, con la nota che non è ancora in vigore.
+
 ### Fixed (articoli dati per inesistenti da `cite_law`)
 - Se la connessione a Normattiva cadeva durante la lettura strutturata, un articolo dei testi unici approvati con decreto ("art. 13 D.Lgs. 117/2026") poteva risultare «non esiste»: la pagina di riserva mostra l'art. 1 del decreto. Ora la lettura si ripete una volta; se fallisce ancora, l'articolo si legge direttamente dal testo annesso, e se nemmeno questo riesce la risposta è «verifica non disponibile».
 - La stessa pagina di riserva poteva mostrare una versione non ancora in vigore (l'art. 13 TUIR come «abrogato» già nel 2026): ora si chiede il testo vigente oggi. Vale anche per `fetch_law_article` e `verifica_citazioni`.

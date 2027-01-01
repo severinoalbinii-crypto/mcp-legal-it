@@ -1,5 +1,5 @@
-"""Calcoli fiscali per la dichiarazione dei redditi: IRPEF 2026 (L. 199/2025), regime forfettario
-(L. 190/2014), TFR, ravvedimento operoso (D.Lgs. 87/2024), Assegno Unico Universale 2026,
+"""Calcoli fiscali per la dichiarazione dei redditi: IRPEF 2024-2027 (L. 199/2025, L. 242/2026), regime
+forfettario (L. 190/2014), TFR, ravvedimento operoso (D.Lgs. 87/2024), Assegno Unico Universale 2026,
 detrazioni familiari, lavoro dipendente, pensione, locazione e rateizzazione imposte.
 
 Dal 1/1/2027 le norme citate confluiscono nei testi unici fiscali (redditi D.Lgs. 117/2026, versamenti e
@@ -105,7 +105,8 @@ def calcolo_irpef(
 ) -> dict:
     """Calcola l'IRPEF con scaglioni, detrazioni da lavoro e addizionali regionali e comunali.
     Vigenza: scaglioni IRPEF storicizzati per anno (art. 11 TUIR: 2024-2025: 23-35-43%,
-    2026+: 23-33-43%, L. 199/2025); detrazioni dell'art. 13 TUIR nel testo vigente al 2026-09-29
+    2026+: 23-33-43%, L. 199/2025; secondo scaglione fino a 50.000 €, per il solo 2027 fino a 55.000 €,
+    art. 11 co. 5-bis D.Lgs. 117/2026, aggiunto dall'art. 1 co. 29 L. 242/2026); detrazioni dell'art. 13 TUIR nel testo vigente al 2026-09-29
     (commi 1, 1.1, 3, 3-bis, 5, 5-ter, 6, 6-bis), calcolate sul reddito complessivo con i rapporti
     troncati alla quarta cifra decimale; anni anteriori al 2024 non supportati. Dal 1/1/2027 artt. 10, 11
     e 13 (commi 1, 2, 3, 4, 5, 7, 8, 9) D.Lgs. 117/2026, con gli stessi importi.
@@ -120,7 +121,8 @@ def calcolo_irpef(
         tipo_reddito: Tipo di reddito prevalente: 'dipendente', 'pensionato' o 'autonomo'
         deduzioni: Oneri deducibili in euro (€) — riducono il reddito imponibile prima del calcolo
         detrazioni_extra: Detrazioni aggiuntive in euro (€) — riducono l'imposta lorda calcolata
-        anno_fiscale: Anno fiscale di riferimento (default: anno corrente). 2024-2025: aliquota 35%; 2026+: aliquota 33%.
+        anno_fiscale: Anno fiscale di riferimento (default: anno corrente). 2024-2025: aliquota 35%; 2026+: aliquota 33%
+                      (nel 2027 fino a 55.000 €). Dal 2028: legislazione vigente al 1/1/2027.
     """
     if reddito_complessivo <= 0:
         return {"errore": "Il reddito complessivo deve essere positivo"}
@@ -175,8 +177,59 @@ def calcolo_irpef(
         "reddito_netto": reddito_netto,
         "aliquota_effettiva_pct": round(totale_imposte / reddito_complessivo * 100, 2),
         "anno_fiscale": anno or _clock.today().year,
-        "riferimento_normativo": "TUIR — D.P.R. 917/1986, art. 11-13; dal 1/1/2027 artt. 11-13 D.Lgs. 117/2026",
+        "riferimento_normativo": (
+            "Artt. 11 (scaglioni 2027: co. 5-bis, aggiunto dall'art. 1 co. 29 L. 242/2026) e 13 D.Lgs. 117/2026"
+            if (anno or _clock.today().year) == 2027 else
+            "Artt. 11 e 13 D.Lgs. 117/2026" if (anno or _clock.today().year) > 2027 else
+            "TUIR — D.P.R. 917/1986, art. 11-13; dal 1/1/2027 artt. 11-13 D.Lgs. 117/2026"
+        ),
     }
+
+
+def _limiti_forfettario(anno: int) -> dict:
+    """Revenue limits of the flat-rate regime for the tax year (the last entry begun by then)."""
+    return [v for v in _IRPEF["forfettario"]["limiti_ricavi"] if v["dal_anno"] <= anno][-1]
+
+
+def _uscita_forfettario(ricavi: float, anno: int, limiti: dict) -> str:
+    """When someone already in the regime leaves it with these revenues.
+
+    The following year is settled by its own access limits, not by this year's: 95.000 € in
+    2026 exceed the limit of 2026, yet fit the one that opens 2027 for income taxes.
+    """
+    if ricavi > limiti["cessazione_redditi"]:
+        return f"Chi è già nel regime ne esce dallo stesso {anno}: ricavi oltre {numero_it(limiti['cessazione_redditi'])} €"
+    successivi = _limiti_forfettario(anno + 1)
+    if ricavi > successivi["accesso_redditi"]:
+        nota = f"Chi è già nel regime lo applica ancora per il {anno} e ne esce dal {anno + 1}"
+        if ricavi > limiti["cessazione_iva"]:
+            nota += f"; l'IVA si applica nei modi ordinari dallo stesso {anno}"
+        return nota
+    return (
+        f"Chi è già nel regime lo applica ancora per il {anno} e, per le imposte sui redditi, anche per il "
+        f"{anno + 1} (limite {numero_it(successivi['accesso_redditi'])} €), con l'IVA nei modi ordinari dal {anno + 1}"
+    )
+
+
+def _avvertenze_forfettario(ricavi: float, anno: int, limiti: dict) -> list[str]:
+    """What the revenue alone does not settle from 2027, when income tax and VAT limits part ways."""
+    if limiti["accesso_redditi"] == limiti["accesso_iva"]:
+        return []
+    redditi, iva = numero_it(limiti["accesso_redditi"]), numero_it(limiti["accesso_iva"])
+    dipendente = _IRPEF["forfettario"]["limite_redditi_dipendente"]
+    avvertenze = [
+        f"I limiti di accesso si verificano sui ricavi dell'anno precedente ({anno - 1}): {redditi} € per le "
+        f"imposte sui redditi, {iva} € per l'IVA (art. 232 co. 1 e 1-bis D.Lgs. 117/2026)",
+        f"Redditi di lavoro dipendente e assimilati dell'anno precedente non oltre "
+        f"{numero_it(dipendente.get(str(anno), dipendente['dal_2028']))} €, salvo rapporto cessato "
+        "(art. 233 co. 1 lett. f D.Lgs. 117/2026" + ("; art. 1 co. 31 L. 242/2026)" if anno == 2027 else ")"),
+    ]
+    if ricavi > limiti["accesso_iva"]:
+        avvertenze.append(
+            f"Con ricavi {anno} oltre {iva} € l'IVA si applica nei modi ordinari dal {anno + 1}; già nel {anno} "
+            f"se lo stesso limite era superato nel {anno - 1}. Il reddito netto calcolato non ne tiene conto"
+        )
+    return avvertenze
 
 
 @mcp.tool(tags={"fiscale"})
@@ -186,23 +239,32 @@ def regime_forfettario(
     coefficiente_redditivita: float = 78,
     anni_attivita: int = 1,
     contributi_inps: float = 0,
+    anno_fiscale: int = 0,
 ) -> dict:
     """Simula il regime forfettario: imposta sostitutiva e confronto con l'IRPEF ordinaria.
     Vigenza: art. 1, commi 54-89, L. 190/2014 (mod. L. 208/2015 e L. 145/2018);
-    limite ricavi 85.000€; aliquota ordinaria 15%, startup 5% (primi 5 anni). Dal 1/1/2027 artt. 232-243
-    e allegato D del D.Lgs. 117/2026 (requisiti art. 232, coefficienti e imposta art. 235).
+    limite ricavi 85.000€ (fino al 2026); aliquota ordinaria 15%, startup 5% (primi 5 anni). Dal 1/1/2027
+    artt. 232-243 e allegato D del D.Lgs. 117/2026 (requisiti art. 232, coefficienti e imposta art. 235):
+    limite 100.000€ per le imposte sui redditi e 85.000€ per l'IVA, uscita in corso d'anno oltre 115.000€
+    e 100.000€ (art. 1 co. 30 L. 242/2026).
     Precisione: ESATTO per l'imposta sostitutiva; INDICATIVO per il confronto con l'IRPEF ordinaria
-    (usa medie addizionali e non considera detrazioni da lavoro autonomo).
+    (usa medie addizionali e non considera detrazioni da lavoro autonomo). Confronta col limite di accesso
+    i ricavi indicati, mentre la legge guarda quelli dell'anno precedente; non verifica le altre condizioni.
 
     Args:
-        ricavi: Ricavi o compensi annui lordi in euro (€) — deve essere ≤85.000€
+        ricavi: Ricavi o compensi annui lordi in euro (€) — ≤100.000€ dal 2027, ≤85.000€ fino al 2026
         coefficiente_redditivita: Coefficiente di redditivita in percentuale per categoria
                                   ATECO (es. 78 per professionisti, 67 per commercio)
         anni_attivita: Anni di attività dall'inizio — 1-5 = aliquota startup 5%, oltre 5 = 15%
         contributi_inps: Contributi INPS versati nell'anno in euro (€), deducibili dal reddito imponibile
+        anno_fiscale: Anno fiscale di riferimento, dal 2024 (default: anno corrente)
     """
+    if 0 < anno_fiscale < 2024:
+        return {"errore": f"anno_fiscale {anno_fiscale} non in tabella: gli anni disponibili partono dal 2024"}
+    anno = anno_fiscale if anno_fiscale > 0 else _clock.today().year
     forfettario = _IRPEF["forfettario"]
-    limite = forfettario["limite_ricavi"]
+    limiti = _limiti_forfettario(anno)
+    limite = limiti["accesso_redditi"]
 
     if ricavi <= 0:
         return {"errore": "I ricavi devono essere positivi"}
@@ -213,8 +275,9 @@ def regime_forfettario(
 
     if ricavi > limite:
         return {
-            "errore": f"Ricavi {numero_it(ricavi)}€ superano il limite di {numero_it(limite)}€ per il regime forfettario",
+            "errore": f"Ricavi {numero_it(ricavi)}€ superano il limite di {numero_it(limite)}€ per il regime forfettario nel {anno}",
             "limite_ricavi": limite,
+            "nota": _uscita_forfettario(ricavi, anno, limiti),
         }
 
     reddito_lordo = round(ricavi * coefficiente_redditivita / 100, 2)
@@ -225,7 +288,7 @@ def regime_forfettario(
     reddito_netto = round(ricavi - contributi_inps - imposta, 2)
 
     # Confronto con ordinario (stima IRPEF)
-    irpef_lorda, _ = _calcola_imposta_lorda(imponibile)
+    irpef_lorda, _ = _calcola_imposta_lorda(imponibile, anno)
     add_pct = _IRPEF["addizionale_regionale_media"] + _IRPEF["addizionale_comunale_media"]
     stima_ordinario = round(irpef_lorda + imponibile * add_pct / 100, 2)
     risparmio = round(stima_ordinario - imposta, 2)
@@ -244,7 +307,11 @@ def regime_forfettario(
             "stima_irpef_addizionali": stima_ordinario,
             "risparmio_forfettario": risparmio,
         },
+        "anno_fiscale": anno,
+        "limite_ricavi": limite,
+        "avvertenze": _avvertenze_forfettario(ricavi, anno, limiti),
         "riferimento_normativo": (
+            "Artt. 232-243 D.Lgs. 117/2026 (limiti di ricavi: art. 1 co. 30 L. 242/2026)" if anno >= 2027 else
             "Art. 1, commi 54-89, L. 190/2014 (mod. L. 208/2015, L. 145/2018); "
             "dal 1/1/2027 artt. 232-243 D.Lgs. 117/2026"
         ),

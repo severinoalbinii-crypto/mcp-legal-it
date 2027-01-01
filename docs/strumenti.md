@@ -1531,7 +1531,7 @@ _Calcola IRPEF lorda/netta con scaglioni 2026, detrazioni da lavoro e addizional
 ### `regime_forfettario`
 _Simula l'imposta sostitutiva forfettaria e la confronta con l'IRPEF ordinaria (art. 1, commi 54-89, L. 190/2014; dal 1/1/2027 artt. 232-243 D.Lgs. 117/2026)._
 
-**Parametri**: `ricavi` (float, obbligatorio) — ricavi annui ≤85.000€; `coefficiente_redditivita` (float, opzionale, default `78`) — da Allegato L. 190/2014 per categoria ATECO; `anni_attivita` (int, opzionale, default `1`) — 1-5 = aliquota startup 5%, >5 = 15%; `contributi_inps` (float, opzionale, default `0`) — contributi INPS deducibili.
+**Parametri**: `ricavi` (float, obbligatorio) — ricavi annui ≤100.000€ dal 2027 (85.000€ ai fini IVA), ≤85.000€ fino al 2026; `coefficiente_redditivita` (float, opzionale, default `78`) — da Allegato L. 190/2014 per categoria ATECO; `anni_attivita` (int, opzionale, default `1`) — 1-5 = aliquota startup 5%, >5 = 15%; `contributi_inps` (float, opzionale, default `0`) — contributi INPS deducibili; `anno_fiscale` (int, opzionale, default anno corrente) — dal 2024.
 
 **Quando usare**: verificare la convenienza del forfettario rispetto all'IRPEF ordinaria per un professionista o piccolo commerciante.
 

@@ -163,7 +163,7 @@ Fonte: L. 260/1949 e successive modifiche.
 
 #### `irpef_scaglioni.json`
 
-Scaglioni IRPEF, aliquote e detrazioni per anno fiscale. Struttura per anno, con sotto-chiavi per scaglioni, detrazioni lavoro dipendente, detrazioni pensione, no tax area. Riflette la riforma fiscale D.Lgs. 216/2023 (3 aliquote dal 2024: 23%, 35%, 43%).
+Scaglioni IRPEF, aliquote e detrazioni per anno fiscale. Struttura per anno, con sotto-chiavi per scaglioni, detrazioni lavoro dipendente, detrazioni pensione, no tax area. Riflette la riforma fiscale D.Lgs. 216/2023 (3 aliquote dal 2024: 23%, 35%, 43%), la riduzione al 33% dal 2026 (L. 199/2025) e, per il solo 2027, il secondo scaglione fino a 55.000 € (art. 1 co. 29 L. 242/2026). Contiene anche i limiti di ricavi del regime forfettario per anno (`limiti_ricavi`).
 
 ---
 

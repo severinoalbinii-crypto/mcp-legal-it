@@ -371,7 +371,10 @@ Esempio: reddito € {_soglia(esempio_reddito)}
 )
 def irpef_detrazioni() -> str:
     return _render_irpef_scaglioni() + """
-Nota: nel 2024-2025 l'aliquota del secondo scaglione era il 35% (max € 7.700).
+Nota: il secondo scaglione arriva a € 55.000 per il solo 2027 (art. 11 co. 5-bis D.Lgs. 117/2026,
+aggiunto dall'art. 1 co. 29 L. 242/2026); nel 2026, e di nuovo dal 2028 a legislazione vigente, si ferma
+a € 50.000 (max € 7.260). Le detrazioni restano calcolate sul limite di € 50.000.
+Nel 2024-2025 l'aliquota del secondo scaglione era il 35% (max € 7.700).
 La riduzione al 33% dal 2026 (L. 199/2025, art. 1, c. 3) è neutralizzata per i
 redditi complessivi oltre € 200.000 tramite una corrispondente riduzione delle detrazioni.
 

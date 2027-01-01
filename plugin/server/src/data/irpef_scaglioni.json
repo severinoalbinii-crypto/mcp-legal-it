@@ -1,10 +1,12 @@
 {
   "_vintage": {
-    "copre_fino_a": "2026-12-31",
-    "fonte": "TUIR art. 11, scaglioni per anno d'imposta (dal 1/1/2027 art. 11 D.Lgs. 117/2026)",
-    "verifica": "manuale"
+    "copre_fino_a": "2027-12-31",
+    "fonte": "TUIR art. 11, scaglioni per anno d'imposta (dal 1/1/2027 art. 11 D.Lgs. 117/2026; per il solo 2027 co. 5-bis, art. 1 co. 29 L. 242/2026)",
+    "verifica": "manuale",
+    "aggiornato_al": "2027-01-01",
+    "nota": "2027 letto sul PDF della L. 242/2026 (GU n. 302 del 30-12-2026, S.O. n. 48/L): art. 1 co. 29 (scaglioni), 30 (limiti del forfettario), 31 (redditi di lavoro dipendente); detrazioni art. 13 D.Lgs. 117/2026 invariate"
   },
-  "_description": "Scaglioni IRPEF storicizzati per anno fiscale. Default: anno corrente.",
+  "_description": "Scaglioni IRPEF storicizzati per anno fiscale. Default: anno corrente. `scaglioni` vale per gli anni non elencati: l'art. 11 co. 1 D.Lgs. 117/2026, che torna ad applicarsi dal 2028.",
   "scaglioni_per_anno": {
     "2024": [
       {"fino_a": 28000, "aliquota": 23},
@@ -19,6 +21,11 @@
     "2026": [
       {"fino_a": 28000, "aliquota": 23},
       {"fino_a": 50000, "aliquota": 33},
+      {"oltre": true, "aliquota": 43}
+    ],
+    "2027": [
+      {"fino_a": 28000, "aliquota": 23},
+      {"fino_a": 55000, "aliquota": 33},
       {"oltre": true, "aliquota": 43}
     ]
   },
@@ -57,7 +64,11 @@
     },
     "aliquota_startup": 5,
     "aliquota_ordinaria": 15,
-    "limite_ricavi": 85000,
+    "limiti_ricavi": [
+      {"dal_anno": 2024, "accesso_redditi": 85000, "accesso_iva": 85000, "cessazione_redditi": 100000, "cessazione_iva": 100000},
+      {"dal_anno": 2027, "accesso_redditi": 100000, "accesso_iva": 85000, "cessazione_redditi": 115000, "cessazione_iva": 100000}
+    ],
+    "limite_redditi_dipendente": {"2027": 35000, "dal_2028": 30000},
     "contributi_inps_artigiani": 24.48,
     "contributi_inps_commercianti": 24.48,
     "contributi_gestione_separata": 26.07

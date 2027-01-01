@@ -348,7 +348,7 @@ descrizione di ogni tool.
 | Tool | Firma | Descrizione |
 |------|-------|-------------|
 | `calcolo_irpef` | `calcolo_irpef(reddito_complessivo: float, tipo_reddito: str = "dipendente", deduzioni: float = 0, detrazioni_extra: float = 0)` | IRPEF con scaglioni 2026, detrazioni da lavoro e addizionali medie. |
-| `regime_forfettario` | `regime_forfettario(ricavi: float, coefficiente_redditivita: float = 78, anni_attivita: int = 1, contributi_inps: float = 0)` | Imposta sostitutiva forfettaria 15% (5% startup) con confronto IRPEF ordinaria. |
+| `regime_forfettario` | `regime_forfettario(ricavi: float, coefficiente_redditivita: float = 78, anni_attivita: int = 1, contributi_inps: float = 0, anno_fiscale: int = 0)` | Imposta sostitutiva forfettaria 15% (5% startup) con confronto IRPEF ordinaria. |
 | `calcolo_tfr` | `calcolo_tfr(retribuzione_annua_lorda: float, anni_servizio: int, rivalutazione_media_pct: float = 2.0)` | TFR lordo e netto con tassazione separata (art. 2120 c.c., artt. 17-19 TUIR). |
 | `ravvedimento_operoso` | `ravvedimento_operoso(imposta_dovuta: float, giorni_ritardo: int, tipo: str = "omesso_versamento")` | Sanzioni ridotte e interessi per ravvedimento (D.Lgs. 87/2024 — sanzione base 25%). |
 | `assegno_unico` | `assegno_unico(isee: float, n_figli: int, eta_figli: list[int] \| None = None, genitore_solo: bool = False)` | Assegno Unico Universale 2026 con maggiorazioni per età e genitore solo. |

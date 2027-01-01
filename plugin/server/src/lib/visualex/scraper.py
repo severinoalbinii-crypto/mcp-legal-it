@@ -458,7 +458,7 @@ async def _con_periodo(result: dict, nv: NormaVisitata, data_vigenza: "str | Non
     result = dict(result)
     if corrente.versione is not None:
         result["periodo_vigenza"] = corrente.versione.periodo()
-    elif corrente.non_trovato:
+    elif corrente.non_trovato and not result.get("nota_vigenza"):
         result["nota_vigenza"] = (f"l'API OpenData di Normattiva non trova l'articolo in vigore al "
                                   f"{giorno}, mentre il testo è stato ottenuto da altra fonte "
                                   "Normattiva: verifica la versione sul sito")
@@ -557,8 +557,8 @@ async def _fetch_article_oggi(nv: NormaVisitata) -> dict:
                         result["allegato"] = act.main_part
                     return result
 
-        html, text, served = await _pagina_vigente(nv, url)
-        result = {"text": text, "url": url, "source": source, "data_atto": nv.norma.data}
+        html, text, served, note = await _pagina_vigente(nv, url)
+        result = {"text": text, "url": url, "source": source, "data_atto": nv.norma.data, **note}
         if not nv.numero_articolo:
             return result
         if act is None:
@@ -597,21 +597,33 @@ async def _leggi_pagina(url: str) -> "tuple[str, str, str | None]":
     return (html, *_normattiva_article_page(html))
 
 
-async def _pagina_vigente(nv: NormaVisitata, url: str, *, solo_oggi: bool = False) -> "tuple[str, str, str | None]":
-    """The page of the article as in force today.
+#: What today's page shows, under the article's own number, for one published but not in force yet.
+_NON_ANCORA_VIGENTE_RE = re.compile(r"NON ANCORA ESISTENTE O VIGENTE", re.IGNORECASE)
+
+
+async def _pagina_vigente(nv: NormaVisitata, url: str, *, solo_oggi: bool = False
+                          ) -> "tuple[str, str, str | None, dict]":
+    """The page of the article as in force today: ``(html, text, article named, notes)``.
 
     The undated page shows the last version published, even one not in force yet (on
     2026-12-31 art. 13 TUIR read "PROVVEDIMENTO ABROGATO", true from 2027-01-01). It is read
-    only when today's page does not have the article, e.g. one introduced at a later date;
-    never with ``solo_oggi``, for a caller that has the article from elsewhere.
+    only when today's page does not have the article, or says it is not in force yet (an act
+    published and still in its vacatio legis): the text is then served with a note to add to
+    the result. ``solo_oggi`` is for a caller that has the article from elsewhere: a page that
+    names another article is enough.
     """
     if not nv.numero_articolo:
-        return await _leggi_pagina(url)
-    oggi = await _leggi_pagina(vigenza_url(url, _clock.today().isoformat()))
-    if solo_oggi or oggi[2] is not None and _article_identity(oggi[2]) == _article_identity(
-            normalize_article_key(nv.numero_articolo)):
-        return oggi
-    return await _leggi_pagina(url)
+        return (*await _leggi_pagina(url), {})
+    giorno = _clock.today().isoformat()
+    oggi = await _leggi_pagina(vigenza_url(url, giorno))
+    richiesto = oggi[2] is not None and _article_identity(oggi[2]) == _article_identity(
+        normalize_article_key(nv.numero_articolo))
+    futuro = richiesto and bool(_NON_ANCORA_VIGENTE_RE.search(oggi[1][:300]))
+    if not futuro and (richiesto or solo_oggi):
+        return (*oggi, {})
+    note = {"nota_vigenza": f"l'articolo è pubblicato ma non ancora in vigore al {giorno}: "
+                            "il testo riportato è quello che entrerà in vigore"} if futuro else {}
+    return (*await _leggi_pagina(url), note)
 
 
 def _testo_annesso(html: str) -> "tuple[int, str, set] | None":
@@ -666,13 +678,13 @@ async def _articolo_dal_testo_annesso(nv: NormaVisitata, url: str, html: str, se
         return None
     k, nome, _ = annesso
     try:
-        _, text, letto = await _pagina_vigente(nv, url.replace("~art", f":{k}~art", 1))
+        _, text, letto, note = await _pagina_vigente(nv, url.replace("~art", f":{k}~art", 1))
     except httpx.HTTPError as exc:
-        text, letto = type(exc).__name__, None
+        text, letto, note = type(exc).__name__, None, {}
     if letto is None or _article_identity(letto) != requested:
         return _unavailable({**result, "text": ""}, nv, f"l'articolo è nell'indice di «{nome}», annesso all'atto, "
                                                         "ma Normattiva non ne ha restituito il testo. Riprova")
-    return {**result, "text": text, "allegato": nome}
+    return {**result, "text": text, "allegato": nome, **note}
 
 
 async def _articolo_del_decreto(nv: NormaVisitata, url: str, act) -> dict:
@@ -685,8 +697,8 @@ async def _articolo_del_decreto(nv: NormaVisitata, url: str, act) -> dict:
     (:func:`_checked_html_article`).
     """
     annesso = _akn_article(act, nv.numero_articolo, None)
-    _, text, served = await _pagina_vigente(nv, url, solo_oggi=bool(annesso))
-    result = {"text": text, "url": url, "source": "normattiva", "data_atto": nv.norma.data}
+    _, text, served, note = await _pagina_vigente(nv, url, solo_oggi=bool(annesso))
+    result = {"text": text, "url": url, "source": "normattiva", "data_atto": nv.norma.data, **note}
     requested = _article_identity(normalize_article_key(nv.numero_articolo))
     got = _article_identity(served) if served is not None else None
     if requested is not None and got is not None and got[0] != requested[0]:

@@ -34,6 +34,8 @@ first 20 articles.
 | `dlgs117_2026_testo_unico_art13.html` | `decreto.legislativo:2026-06-19;117:1~art13!vig=2026-12-31` | art. 13 of the testo unico ("ART. 13" head, in capitals) |
 | `tuir_art13_vigente_2026_12_31.html` | `...;917~art13!vig=2026-12-31` | art. 13 TUIR as in force that day |
 | `tuir_art13_senza_data.html` | `...;917~art13` | the last version published, in force from 2027-01-01: "PROVVEDIMENTO ABROGATO" |
+| `l240_2026_art1_non_ancora_vigente.html` | `legge:2026-12-28;240~art1!vig=2027-01-01` | captured 2027-01-01: a law in force from 2027-01-14, "NON ANCORA ESISTENTE O VIGENTE" under the article's own number |
+| `l240_2026_art1_senza_data.html` | `legge:2026-12-28;240~art1` | the text that will be in force |
 
 ## Act pages (identity only)
 

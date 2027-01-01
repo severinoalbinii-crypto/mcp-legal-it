@@ -220,7 +220,7 @@ def test_oltre_limite_85000_01(page):
     (dallo stesso anno solo oltre 100.000): il tool non distingue, il sito nemmeno.
     Confronto: entrambi rifiutano il calcolo e indicano lo stesso limite.
     """
-    tool = _tool(ricavi=85000.01, coefficiente_redditivita=78, anni_attivita=6)
+    tool = _tool(ricavi=85000.01, coefficiente_redditivita=78, anni_attivita=6, anno_fiscale=2026)
     site = _site(page, SETTORE[78], 85000.01, 0, False)
     assert "errore" in tool, tool
     assert not site["testo"], f"il sito ha calcolato oltre il limite: {site['testo']!r}"

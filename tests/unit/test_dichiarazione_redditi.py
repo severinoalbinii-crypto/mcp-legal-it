@@ -172,7 +172,7 @@ class TestRegimeForfettario:
         assert "risparmio_forfettario" in r["confronto_ordinario"]
 
     def test_ricavi_exceed_limit_error(self):
-        r = _call("regime_forfettario", ricavi=90000)
+        r = _call("regime_forfettario", ricavi=90000, anno_fiscale=2026)
         assert "errore" in r
         assert "85.000" in r["errore"] or "85000" in str(r["errore"])
 
@@ -187,6 +187,74 @@ class TestRegimeForfettario:
         for key in ("ricavi", "reddito_imponibile", "aliquota_pct", "imposta_sostitutiva",
                     "reddito_netto", "confronto_ordinario"):
             assert key in r
+
+
+class TestBilancio2027:
+    """L. 30/12/2026 n. 242, art. 1 co. 29-31 (GU n. 302 del 30-12-2026, S.O. n. 48/L).
+
+    Gross tax by hand, 60.000 €: 28.000 x 23% = 6.440; 2026 and 2028: 22.000 x 33% + 10.000 x 43%
+    = 11.560 (18.000); 2027: 27.000 x 33% + 5.000 x 43% = 11.060 (17.500).
+    """
+
+    @pytest.mark.parametrize("anno, attese", [
+        (2026, (13700, 15850, 18000)), (2027, (13700, 15350, 17500)), (2028, (13700, 15850, 18000)),
+    ])
+    def test_scaglioni_per_anno(self, anno, attese):
+        for reddito, imposta in zip((50000, 55000, 60000), attese):
+            r = _call("calcolo_irpef", reddito_complessivo=reddito, tipo_reddito="autonomo", anno_fiscale=anno)
+            assert r["imposta_lorda"] == imposta, (anno, reddito)
+            assert ("242/2026" in r["riferimento_normativo"]) == (anno == 2027)
+
+    @pytest.mark.parametrize("oggi, imposta", [("2026-12-31", 18000), ("2027-01-01", 17500)])
+    def test_senza_anno_vale_l_anno_in_corso(self, monkeypatch, oggi, imposta):
+        monkeypatch.setenv("LEGAL_TODAY", oggi)
+        r = _call("calcolo_irpef", reddito_complessivo=60000, tipo_reddito="autonomo")
+        assert r["imposta_lorda"] == imposta
+
+    def test_forfettario_senza_anno(self, monkeypatch):
+        monkeypatch.setenv("LEGAL_TODAY", "2026-12-31")
+        assert _call("regime_forfettario", ricavi=95000)["limite_ricavi"] == 85000
+        monkeypatch.setenv("LEGAL_TODAY", "2027-01-01")
+        r = _call("regime_forfettario", ricavi=95000, anni_attivita=6)
+        # 95.000 x 78% = 74.100; x 15% = 11.115
+        assert (r["limite_ricavi"], r["anno_fiscale"], r["imposta_sostitutiva"]) == (100000, 2027, 11115)
+
+    @pytest.mark.parametrize("anno, ricavi, entro", [
+        (2026, 85000, True), (2026, 85000.01, False), (2027, 100000, True), (2027, 100000.01, False),
+    ])
+    def test_limite_ricavi_per_anno(self, anno, ricavi, entro):
+        r = _call("regime_forfettario", ricavi=ricavi, anno_fiscale=anno)
+        assert ("errore" not in r) == entro, r
+
+    def test_confronto_con_gli_scaglioni_dell_anno(self):
+        # 85.000 x 78% = 66.300: the ordinary tax of 2027 is 500 € lower, same local surcharges
+        prima, dopo = (_call("regime_forfettario", ricavi=85000, anno_fiscale=a)["confronto_ordinario"]
+                       ["stima_irpef_addizionali"] for a in (2026, 2027))
+        assert prima - dopo == pytest.approx(500)
+
+    def test_avvertenza_iva_solo_oltre_85000(self):
+        def iva(ricavi, anno):
+            r = _call("regime_forfettario", ricavi=ricavi, anno_fiscale=anno)
+            return any("modi ordinari dal 2028" in a for a in r["avvertenze"])
+        assert iva(85000.01, 2027) and not iva(85000, 2027) and not iva(85000, 2026)
+
+    @pytest.mark.parametrize("anno, limite", [(2027, "35.000"), (2028, "30.000")])
+    def test_redditi_di_lavoro_dipendente(self, anno, limite):
+        r = _call("regime_forfettario", ricavi=40000, anno_fiscale=anno)
+        assert any("lavoro dipendente" in a and limite in a for a in r["avvertenze"])
+
+    @pytest.mark.parametrize("anno, ricavi, attesa", [
+        (2025, 90000, "ne esce dal 2026"),  # 2026 still opens at 85.000
+        (2026, 95000, "anche per il 2027"),  # 2027 opens at 100.000 for income taxes
+        (2026, 100000.01, "ne esce dallo stesso 2026"),
+        (2027, 110000, "ne esce dal 2028; l'IVA si applica nei modi ordinari dallo stesso 2027"),
+        (2027, 115000.01, "ne esce dallo stesso 2027"),
+    ])
+    def test_quando_si_esce(self, anno, ricavi, attesa):
+        assert attesa in _call("regime_forfettario", ricavi=ricavi, anno_fiscale=anno)["nota"]
+
+    def test_anno_prima_del_2024(self):
+        assert "errore" in _call("regime_forfettario", ricavi=40000, anno_fiscale=2023)
 
 
 # ---------------------------------------------------------------------------

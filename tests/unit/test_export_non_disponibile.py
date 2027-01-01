@@ -173,6 +173,27 @@ class TestVersioneInVigoreOggi:
         r = await fetch_article(_art("legge", "1990-08-07", "241", "3"))
         assert "Motivazione del provvedimento" in r["text"], r
 
+    L240 = "legge:2026-12-28;240~art1"
+
+    def _l240(self, monkeypatch, senza_data):
+        monkeypatch.setenv("LEGAL_TODAY", "2027-01-01")
+        _senza_export(monkeypatch)
+        _rete(monkeypatch, {f"{self.L240}!vig=2027-01-01": _pagina("l240_2026_art1_non_ancora_vigente.html"),
+                            self.L240: senza_data})
+
+    async def test_legge_pubblicata_non_ancora_in_vigore(self, monkeypatch):
+        """Today's page has the article's number and no text: the text is served, with a note."""
+        self._l240(monkeypatch, _pagina("l240_2026_art1_senza_data.html"))
+        out = await lc._cite_law_impl("art. 1 L. 28 dicembre 2026, n. 240")
+        assert "Registro nazionale degli orfani" in out and "NON ANCORA ESISTENTE" not in out, out[:600]
+        assert "non ancora in vigore al 2027-01-01" in out
+
+    async def test_articolo_in_vigore_senza_la_nota(self, monkeypatch):
+        _senza_export(monkeypatch)
+        _rete(monkeypatch, {f"{L241}~art3!vig={OGGI}": _pagina("l241_n2ls_art3.html")})
+        r = await fetch_article(_art("legge", "1990-08-07", "241", "3"))
+        assert "Motivazione" in r["text"] and "nota_vigenza" not in r, r
+
 
 @pytest.mark.parametrize("testa, numero", [
     ("ART. 13 Altre detrazioni", "13"),
