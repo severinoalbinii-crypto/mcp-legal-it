@@ -52,15 +52,16 @@ def _quattro_decimali(rapporto: Decimal) -> Decimal:
     return rapporto.quantize(Decimal("0.0001"), rounding=ROUND_DOWN)
 
 
-def _parametri_inps() -> tuple[int, dict]:
-    """INPS yearly parameters of the running year (the latest year listed when it is missing).
+def _anno_in_corso(anni: dict) -> tuple[int, dict]:
+    """INPS yearly values of the running year (the latest year listed when it is missing).
 
-    Read through `_data.load` so the call is observed by the table ledger. When the running
-    year is not in the table the latest one is used and the expired vintage tells the caller
-    (and, for a figure about today, the precision policy refuses): a stale value is never
+    ``anni`` comes from ``inps_parametri`` (NASpI, published in January) or ``inps_pensioni``
+    (contribution bands, published in December): two tables because they expire apart.
+
+    When the running year is not in the table the latest one is used and the expired vintage
+    tells the caller (and, for a figure about today, the precision policy refuses): a stale value is never
     applied without a signal.
     """
-    anni = _data.load("inps_parametri")["anni"]
     anno = str(_clock.today().year)
     chiave = anno if anno in anni else max(anni, key=int)
     return int(chiave), anni[chiave]
@@ -314,7 +315,7 @@ def calcolo_naspi(
     if settimane_contributive <= 0:
         raise ValueError("settimane_contributive deve essere > 0")
 
-    anno, parametri = _parametri_inps()
+    anno, parametri = _anno_in_corso(_data.load("inps_parametri")["anni"])
     soglia = parametri["naspi"]["retribuzione_riferimento_mensile"]
     massimale = parametri["naspi"]["importo_massimo_mensile"]
     base_output = {
@@ -517,7 +518,7 @@ def scadenze_licenziamento(
 
 
 @mcp.tool(tags={"lavoro"})
-@sourced("irpef_scaglioni", "inps_parametri")
+@sourced("irpef_scaglioni", "inps_pensioni")
 def costo_lavoro(
     retribuzione_lorda_annua: float,
     tipo_contratto: str = "dipendente",
@@ -527,12 +528,12 @@ def costo_lavoro(
     Calcolo semplificato per un rapporto a tempo indeterminato a tempo pieno per l'intero anno, con
     aliquote medie del datore di lavoro (variano per settore INAIL, dimensione aziendale, anzianità e
     agevolazioni). Quota del lavoratore: IVS 9,19% (5,84% per l'apprendista, circ. INPS n. 128/2012) più
-    l'1% sulla retribuzione eccedente la prima fascia pensionabile (art. 3-ter D.L. 384/1992, circ. INPS
-    n. 6/2026). IRPEF con le detrazioni dell'art. 13 TUIR (compreso il +65 euro del co. 1.1) e le misure
+    l'1% sulla retribuzione eccedente la prima fascia pensionabile (art. 3-ter D.L. 384/1992: 56.224 euro
+    nel 2026, circ. INPS n. 6/2026; 58.023 nel 2027, valore provvisorio, circ. n. 134/2026). IRPEF con le detrazioni dell'art. 13 TUIR (compreso il +65 euro del co. 1.1) e le misure
     della L. 207/2024 (somma non imponibile fino a 20.000 euro di reddito, ulteriore detrazione oltre).
     IRAP sul personale a tempo indeterminato pari a zero (costo interamente deducibile). TFR: quota annua
     al netto dello 0,50% dell'art. 3 L. 297/1982.
-    Vigenza: art. 2120 c.c.; artt. 11 e 13 TUIR; art. 1 co. 4-6 L. 207/2024 (dal 2025); art. 11 co. 4-octies D.Lgs. 446/1997; art. 3-ter D.L. 384/1992; art. 1 co. 773 L. 296/2006 (apprendistato); art. 42 L. 289/2002 (dirigenti iscritti al FPLD INPS dal 2003); circ. INPS n. 128/2012 e n. 6/2026; testo vigente al 2026-09-29. Dal 1/1/2027 artt. 11 e 13 (co. 1, 2, 8 e, per l'ulteriore detrazione dell'art. 1 co. 6 L. 207/2024, co. 10) D.Lgs. 117/2026, stessi importi.
+    Vigenza: art. 2120 c.c.; artt. 11 e 13 TUIR; art. 1 co. 4-6 L. 207/2024 (dal 2025); art. 11 co. 4-octies D.Lgs. 446/1997; art. 3-ter D.L. 384/1992; art. 1 co. 773 L. 296/2006 (apprendistato); art. 42 L. 289/2002 (dirigenti iscritti al FPLD INPS dal 2003); circ. INPS n. 128/2012, n. 6/2026 e n. 134/2026; testo vigente al 2026-09-29. Dal 1/1/2027 artt. 11 e 13 (co. 1, 2, 8 e, per l'ulteriore detrazione dell'art. 1 co. 6 L. 207/2024, co. 10) D.Lgs. 117/2026, stessi importi.
     Precisione: INDICATIVO (aliquota del datore al 30% media non verificabile su fonte ufficiale; nessun massimale contributivo per gli iscritti dal 1996; rapporto a tempo pieno e indeterminato, senza addizionali locali, trattamento integrativo né detrazioni per carichi di famiglia; verificare le aliquote del CCNL e dell'INPS applicabili)
     Chaining: → calcolo_naspi() per la stima NASpI in caso di licenziamento.
 
@@ -548,9 +549,9 @@ def costo_lavoro(
     from src.tools.dichiarazione_redditi import _detrazione_art13
 
     lordo = retribuzione_lorda_annua
-    anno, parametri = _parametri_inps()
-    prima_fascia = parametri["contributi"]["prima_fascia_pensionabile"]
-    massimale = parametri["contributi"]["massimale_base_contributiva"]
+    anno, parametri = _anno_in_corso(_data.load("inps_pensioni")["anni"])
+    prima_fascia = parametri["prima_fascia_pensionabile"]
+    massimale = parametri["massimale_base_contributiva"]
 
     # Employee INPS contributions
     if tipo_contratto == "dirigente":
@@ -636,7 +637,7 @@ def costo_lavoro(
         "nota": nota_contrib,
         "avvertenze": avvertenze,
         "avvertimento": "INDICATIVO — le aliquote variano per settore INAIL, dimensione, regione e agevolazioni. Verificare con consulente del lavoro. IRAP sul personale a tempo indeterminato: costo deducibile (art. 11 co. 4-octies D.Lgs. 446/1997), non sommata.",
-        "riferimento_normativo": "D.P.R. 917/1986 artt. 11 e 13 (IRPEF; dal 1/1/2027 artt. 11 e 13 D.Lgs. 117/2026) — L. 207/2024 art. 1 co. 4-6 — D.L. 384/1992 art. 3-ter e circ. INPS 128/2012 e 6/2026 (contributi) — D.Lgs. 446/1997 art. 11 co. 4-octies (IRAP) — Art. 2120 c.c. e art. 3 L. 297/1982 (TFR)",
+        "riferimento_normativo": "D.P.R. 917/1986 artt. 11 e 13 (IRPEF; dal 1/1/2027 artt. 11 e 13 D.Lgs. 117/2026) — L. 207/2024 art. 1 co. 4-6 — D.L. 384/1992 art. 3-ter e circ. INPS 128/2012, 6/2026 e 134/2026 (contributi) — D.Lgs. 446/1997 art. 11 co. 4-octies (IRAP) — Art. 2120 c.c. e art. 3 L. 297/1982 (TFR)",
     }
 
 

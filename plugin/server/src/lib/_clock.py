@@ -121,3 +121,13 @@ def now_unrecorded() -> datetime:
     """
     pinned = _parse(os.environ.get(NOW_ENV, ""))
     return pinned if pinned is not None else datetime.now()
+
+
+def today_unrecorded() -> date:
+    """`today()` WITHOUT registering a consult, for a date the answer does not rest on.
+
+    A figure quoted in a side note (the running year's assegno sociale next to a wage
+    garnishment) must not turn an expired table into a refusal of the figure asked for.
+    """
+    override = _parse(os.environ.get(TODAY_ENV, ""))
+    return override.date() if override is not None else now_unrecorded().date()

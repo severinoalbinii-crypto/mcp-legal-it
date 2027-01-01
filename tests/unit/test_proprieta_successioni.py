@@ -476,6 +476,21 @@ class TestPensioneReversibilita:
         assert r["riduzione_cumulo"]["trattamento_minimo"] == pytest.approx(7954.05)
         assert r["pensione_netta_annua"] == pytest.approx(12000.0)
 
+    def test_trattamento_minimo_2027(self, monkeypatch):
+        # INPS circ. 134/2026: 8.208,59 (provisional); 3x = 24.625,77, so 24.000 is not reduced in 2027
+        # while in 2026 it is: 12.000 + 23.862,15 - 24.000 = 11.862,15.
+        monkeypatch.setenv("LEGAL_TODAY", "2027-01-01")
+        caso = {"pensione_de_cuius": 20000, "beneficiari": {"coniuge": True}, "reddito_beneficiario": 24000}
+        r = _call("pensione_reversibilita", **caso)
+        assert r["riduzione_cumulo"]["trattamento_minimo"] == 8208.59 and r["pensione_netta_annua"] == 12000.0
+        assert "provvisorio" in r["avvertenze"][0]
+        r = _call("pensione_reversibilita", **caso, anno=2026)
+        assert r["pensione_netta_annua"] == pytest.approx(11862.15) and r["avvertenze"] == []
+
+    def test_anno_fuori_tabella_dichiarato(self):
+        r = _call("pensione_reversibilita", pensione_de_cuius=20000, beneficiari={"coniuge": True}, anno=2020)
+        assert "2020 non in tabella" in r["avvertenze"][0]
+
     def test_nucleo_con_figli_minori_nessuna_riduzione(self):
         # Art. 1 co. 41 L. 335/1995: the cumulation limits do not apply to a beneficiary in a household
         # with minor, student or disabled children: 80% x 20000 = 16000 even with income 50000.
@@ -744,6 +759,41 @@ class TestCedolareSecca:
     def test_risparmio_concordato_massimo(self):
         r = _call("cedolare_secca", canone_annuo=10000, tipo_contratto="concordato", irpef_marginale=43)
         assert r["risparmio_cedolare"] > r["cedolare_secca"]["imposta"] * 0.5
+
+    # Art. 360-quinquies D.Lgs. 117/2026 (L. 242/2026 art. 1 co. 23).
+    @pytest.mark.parametrize("extra, aliquota", [
+        ({"anno_contratto": 2026}, 10.0),
+        ({"anno_contratto": 2026, "conduttore_under_36": True}, 10.0),
+        ({"anno_contratto": 2027}, 5.0),
+        ({"anno_contratto": 2027, "conduttore_under_36": True}, 1.0),
+        ({"anno_contratto": 2027, "conduttore_under_36": True, "contratto_escluso": True}, 10.0),
+        ({"anno_contratto": 2028}, 10.0),
+    ])
+    def test_concordato_per_anno_di_stipula(self, extra, aliquota):
+        r = _call("cedolare_secca", canone_annuo=12000, tipo_contratto="concordato", **extra)
+        assert r["cedolare_secca"] == {"aliquota_pct": aliquota, "imposta": 12000 * aliquota / 100}
+        assert r["irpef_ordinaria"]["base_imponibile_95_pct"] == pytest.approx(7980.0)
+        assert ("360-quinquies" in r["riferimento_normativo"]) is (aliquota < 10)
+
+    def test_concordato_senza_anno_avvisa(self):
+        r = _call("cedolare_secca", canone_annuo=12000, tipo_contratto="concordato")
+        assert r["cedolare_secca"]["aliquota_pct"] == 10.0 and "anno_contratto" in r["avvertenze"][0]
+
+    def test_negozio_2027(self):
+        base = {"canone_annuo": 12000, "tipo_contratto": "negozio"}
+        r = _call("cedolare_secca", **base, anno_contratto=2027, superficie_mq=200)
+        assert r["cedolare_secca"] == {"aliquota_pct": 21.0, "imposta": 2520.0}
+        assert r["irpef_ordinaria"]["base_imponibile_95_pct"] == pytest.approx(11400.0)
+        r = _call("cedolare_secca", **base, anno_contratto=2027, capoluogo_citta_metropolitana=True)
+        assert r["cedolare_secca"]["aliquota_pct"] == 10.0 and any("200 mq" in a for a in r["avvertenze"])
+        for vietato in ({}, {"anno_contratto": 2026}, {"anno_contratto": 2027, "contratto_escluso": True},
+                        {"anno_contratto": 2027, "superficie_mq": 200.5}):
+            assert "errore" in _call("cedolare_secca", **base, **vietato)
+
+    def test_brevi_unita_scelta_in_dichiarazione(self):
+        # Art. 207 co. 2 D.Lgs. 117/2026
+        r = _call("cedolare_secca", canone_annuo=10000, tipo_contratto="brevi", unita_scelta_in_dichiarazione=True)
+        assert r["cedolare_secca"]["imposta"] == 2100.0
 
 
 # ---------------------------------------------------------------------------

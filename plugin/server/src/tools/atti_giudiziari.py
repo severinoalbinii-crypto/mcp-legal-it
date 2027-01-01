@@ -13,6 +13,7 @@ from pathlib import Path
 
 from src.lib._numeri import numero_it
 from src.server import mcp
+from src.lib import _clock, _data
 from src.lib._data import sourced
 
 _DATA = Path(__file__).resolve().parent.parent / "data"
@@ -366,17 +367,18 @@ def diritti_copia(
     return result
 
 
-#: Assegno sociale mensile usato per il minimo impignorabile delle pensioni (art. 545 co. 7
-#: c.p.c.: il doppio dell'assegno sociale, con un minimo di 1.000 euro). L'importo e' quello
-#: del 2026 (546,24 euro, circolare INPS n. 153 del 19/12/2025: 7.101,12 / 13 mensilita') e va
-#: aggiornato ogni anno sulla circolare INPS: il chiamante puo' passare il valore corrente con
-#: `assegno_sociale_mensile`.
-_ASSEGNO_SOCIALE_MENSILE = 546.24
-_ASSEGNO_SOCIALE_ANNO = 2026
 _MINIMO_IMPIGNORABILE_PENSIONI = 1000.0
 
 
+def _assegno_sociale(oggi: date) -> tuple[int, dict]:
+    """Year and INPS values to take the assegno sociale from: the running year, or the latest listed."""
+    anni = {int(a): v for a, v in _data.load("inps_pensioni")["anni"].items() if "assegno_sociale_mensile" in v}
+    anno = oggi.year if oggi.year in anni else max(anni)
+    return anno, anni[anno]
+
+
 @mcp.tool(tags={"giudiziario", "credito"})
+@sourced("inps_pensioni", alternativa="assegno_sociale_mensile")
 def pignoramento_stipendio(
     stipendio_netto_mensile: float,
     tipo_credito: str = "ordinario",
@@ -390,7 +392,7 @@ def pignoramento_stipendio(
     i crediti fiscali dell'agente della riscossione (dal 1/1/2027 art. 171 D.Lgs. 33/2025, stesse quote).
     Precisione: ESATTO per le quote di legge (1/5 ordinario, fino a 1/3 alimentare, scaglioni
     fiscali); INDICATIVO per le pensioni, perché il minimo impignorabile dipende dall'assegno
-    sociale dell'anno (incluso: 2026, circolare INPS 153/2025) — passare `assegno_sociale_mensile` aggiornato.
+    sociale dell'anno (inclusi: 2026, 546,24 euro; 2027, 563,72 euro provvisori, circolare INPS 134/2026).
 
     Args:
         stipendio_netto_mensile: Stipendio o pensione netta mensile in euro (€)
@@ -400,15 +402,23 @@ def pignoramento_stipendio(
                       'concorso_crediti' (fino a 1/2 in caso di concorso)
         pensione: True se la somma è una pensione: la quota si calcola solo sulla parte che
                   eccede il minimo impignorabile (doppio dell'assegno sociale, minimo 1.000 euro)
-        assegno_sociale_mensile: Importo mensile dell'assegno sociale dell'anno corrente (facoltativo;
-                  default il valore 2026 incluso nel server)
+        assegno_sociale_mensile: Importo mensile dell'assegno sociale (facoltativo; default il valore
+                  INPS dell'anno in corso; passarlo per un altro anno)
     """
     if stipendio_netto_mensile < 0:
         return {"errore": "stipendio_netto_mensile non può essere negativo"}
     if assegno_sociale_mensile is not None and assegno_sociale_mensile <= 0:
         return {"errore": "assegno_sociale_mensile deve essere positivo"}
 
-    minimo_vitale = assegno_sociale_mensile if assegno_sociale_mensile is not None else _ASSEGNO_SOCIALE_MENSILE
+    if assegno_sociale_mensile is not None:
+        minimo_vitale = assegno_sociale_mensile
+        origine = "indicato dal chiamante"
+    else:
+        # For a salary the amount is only quoted in a note: reading the clock there would make an
+        # expired table refuse a quota that does not depend on it.
+        anno, valori = _assegno_sociale(_clock.today() if pensione else _clock.today_unrecorded())
+        minimo_vitale = valori["assegno_sociale_mensile"]
+        origine = f"INPS {anno}{', valore provvisorio' if valori.get('provvisorio') else ''}"
     impignorabile_pensioni = max(2 * minimo_vitale, _MINIMO_IMPIGNORABILE_PENSIONI)
     # Calcolo in Decimal: la base e' portata ai centesimi, cosi' 15,05 * 1/10 = 1,505 non
     # dipende dall'errore binario (15,0499...) e si arrotonda per eccesso a 1,51.
@@ -463,8 +473,7 @@ def pignoramento_stipendio(
         "nota_pensioni": (
             f"Per le pensioni è impignorabile la parte fino al doppio dell'assegno sociale, con un "
             f"minimo di 1.000 euro (€{numero_it(impignorabile_pensioni)} con l'assegno sociale indicato); la "
-            f"quota si applica solo all'eccedenza (art. 545 co. 7 c.p.c.). Assegno sociale incluso: "
-            f"anno {_ASSEGNO_SOCIALE_ANNO} — aggiornarlo con `assegno_sociale_mensile`."
+            f"quota si applica solo all'eccedenza (art. 545 co. 7 c.p.c.). Assegno sociale: {origine}."
         ),
         "nota_conto_corrente": (
             "Somme accreditate su conto prima del pignoramento: pignorabili solo oltre il triplo "
@@ -475,8 +484,8 @@ def pignoramento_stipendio(
     }
     if pensione and assegno_sociale_mensile is None:
         result["avvertenza"] = (
-            f"Minimo impignorabile calcolato sull'assegno sociale {_ASSEGNO_SOCIALE_ANNO}: "
-            "per l'anno in corso passare `assegno_sociale_mensile` dalla circolare INPS."
+            f"Minimo impignorabile calcolato sull'assegno sociale {origine}: per un altro anno "
+            "passare `assegno_sociale_mensile` dalla circolare INPS."
         )
     return result
 

@@ -214,6 +214,17 @@ class TestDirittiCopia:
 
 class TestPignoramentoStipendio:
 
+    @pytest.fixture(autouse=True)
+    def _anno_2026(self, monkeypatch):
+        monkeypatch.setenv("LEGAL_TODAY", "2026-09-29")
+
+    def test_pensione_2027(self, monkeypatch):
+        # Assegno sociale 2027: 563,72 (INPS circ. 134/2026, all. 2). 1.500 - 1.127,44 = 372,56; 1/5 = 74,51.
+        monkeypatch.setenv("LEGAL_TODAY", "2027-01-01")
+        r = _call("pignoramento_stipendio", stipendio_netto_mensile=1500, pensione=True)
+        assert r["minimo_impignorabile_pensioni"] == 1127.44 and r["importo_pignorabile"] == 74.51
+        assert "2027, valore provvisorio" in r["avvertenza"]
+
     def test_ordinario_un_quinto(self):
         r = _call("pignoramento_stipendio", stipendio_netto_mensile=2000, tipo_credito="ordinario")
         assert r["importo_pignorabile"] == pytest.approx(400.0, abs=0.01)

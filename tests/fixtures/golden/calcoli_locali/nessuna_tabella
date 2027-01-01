@@ -18,7 +18,7 @@
     "isee": 10000.0,
     "n_figli": 2
    },
-   "expected": "{\"isee\":10000.0,\"isee_presentato\":true,\"n_figli\":2,\"importo_base_per_figlio\":203.8,\"dettaglio_figli\":[{\"figlio\":1,\"eta\":10,\"importo_base\":203.8,\"maggiorazioni\":[],\"importo_mensile\":203.8},{\"figlio\":2,\"eta\":10,\"importo_base\":203.8,\"maggiorazioni\":[],\"importo_mensile\":203.8}],\"genitore_solo\":false,\"maggiorazione_genitore_solo\":0,\"nota_genitore_solo\":\"Il D.Lgs. 230/2021 non prevede una maggiorazione per il genitore solo: il parametro non ha effetto\",\"totale_mensile\":407.6,\"totale_annuo\":4891.2,\"riferimento_normativo\":\"D.Lgs. 230/2021 art. 4 - importi 2026 (INPS circ. 7/2026)\"}"
+   "expected": "{\"isee\":10000.0,\"isee_presentato\":true,\"anno_importi\":2026,\"avvertenze\":[],\"n_figli\":2,\"importo_base_per_figlio\":203.8,\"dettaglio_figli\":[{\"figlio\":1,\"eta\":10,\"importo_base\":203.8,\"maggiorazioni\":[],\"importo_mensile\":203.8},{\"figlio\":2,\"eta\":10,\"importo_base\":203.8,\"maggiorazioni\":[],\"importo_mensile\":203.8}],\"genitore_solo\":false,\"maggiorazione_genitore_solo\":0,\"nota_genitore_solo\":\"Il D.Lgs. 230/2021 non prevede una maggiorazione per il genitore solo: il parametro non ha effetto\",\"totale_mensile\":407.6,\"totale_annuo\":4891.2,\"riferimento_normativo\":\"D.Lgs. 230/2021 art. 4 - importi 2026 (INPS circ. 7/2026)\"}"
   },
   "attestazione_conformita": {
    "arguments": {
@@ -125,7 +125,7 @@
    "arguments": {
     "canone_annuo": 10000.0
    },
-   "expected": "{\"canone_annuo\":10000.0,\"tipo_contratto\":\"libero\",\"cedolare_secca\":{\"aliquota_pct\":21.0,\"imposta\":2100.0},\"irpef_ordinaria\":{\"base_imponibile_95_pct\":9500.0,\"aliquota_marginale_pct\":38,\"imposta_irpef\":3610.0,\"addizionali_stimate\":190.0,\"totale\":3800.0},\"risparmio_cedolare\":1700.0,\"opzione_conveniente\":\"cedolare_secca\",\"nota\":\"Con cedolare secca: nessun adeguamento ISTAT, no addizionali, no imposta registro\",\"riferimento_normativo\":\"D.Lgs. 23/2011 art. 3 — Cedolare secca sugli affitti; dal 1/1/2027 artt. 203-206 D.Lgs. 117/2026\"}"
+   "expected": "{\"canone_annuo\":10000.0,\"tipo_contratto\":\"libero\",\"cedolare_secca\":{\"aliquota_pct\":21.0,\"imposta\":2100.0},\"irpef_ordinaria\":{\"base_imponibile_95_pct\":9500.0,\"aliquota_marginale_pct\":38,\"imposta_irpef\":3610.0,\"addizionali_stimate\":190.0,\"totale\":3800.0},\"risparmio_cedolare\":1700.0,\"opzione_conveniente\":\"cedolare_secca\",\"avvertenze\":[],\"nota\":\"Con cedolare secca: nessun adeguamento ISTAT, no addizionali, no imposta registro\",\"riferimento_normativo\":\"D.Lgs. 23/2011 art. 3 — Cedolare secca sugli affitti; dal 1/1/2027 artt. 203-207 D.Lgs. 117/2026\"}"
   },
   "compenso_ctu": {
    "arguments": {
@@ -541,25 +541,6 @@
     "pena_base_mesi": 12.0
    },
    "expected": "{\"pena_base_mesi\":12.0,\"pena_finale_mesi\":5.33,\"pena_finale_formato\":\"5.33 mesi\",\"attenuanti_generiche\":true,\"diminuente_rito\":true,\"patteggiamento_possibile\":true,\"sospendibile\":true,\"nota_sospensione\":\"Pena ≤ 2 anni: sospensione condizionale possibile\",\"dettaglio\":[{\"step\":\"Pena base\",\"mesi\":12.0},{\"step\":\"Attenuanti generiche art. 62-bis c.p. (-1/3)\",\"riduzione_mesi\":4.0,\"mesi\":8.0},{\"step\":\"Diminuente rito art. 444 c.p.p. (-1/3)\",\"riduzione_mesi\":2.67,\"mesi\":5.33}],\"riferimento_normativo\":\"Art. 444 c.p.p. — Art. 62-bis c.p.\"}"
-  },
-  "pensione_reversibilita": {
-   "arguments": {
-    "beneficiari": {
-     "coniuge": true,
-     "figli": 1,
-     "figli_minori": 1,
-     "genitori": 0
-    },
-    "pensione_de_cuius": 18000.0,
-    "reddito_beneficiario": 20000.0
-   },
-   "expected": "{\"pensione_de_cuius\":18000.0,\"beneficiari\":{\"coniuge\":true,\"figli\":1,\"figli_minori\":1,\"genitori\":0},\"descrizione_quota\":\"Coniuge + 1 figlio\",\"quota_pct\":80,\"pensione_lorda_annua\":14400.0,\"pensione_lorda_mensile\":1107.69,\"riduzione_cumulo\":{\"reddito_beneficiario\":20000.0,\"trattamento_minimo\":7954.05,\"riduzione_pct\":0,\"clausola_salvaguardia_applicata\":false,\"anno_trattamento_minimo\":2026,\"esclusa_per_figli_minori\":true},\"pensione_netta_annua\":14400.0,\"pensione_netta_mensile\":1107.69,\"riferimento_normativo\":\"L. 335/1995 art. 1 co. 41; L. 335/1995 Tabella F\"}"
-  },
-  "pignoramento_stipendio": {
-   "arguments": {
-    "stipendio_netto_mensile": 10000.0
-   },
-   "expected": "{\"stipendio_netto_mensile\":10000.0,\"pensione\":false,\"tipo_credito\":\"ordinario\",\"quota_pignorabile\":0.2,\"base_di_calcolo\":10000.0,\"importo_pignorabile\":2000.0,\"importo_non_pignorabile\":8000.0,\"assegno_sociale_mensile\":546.24,\"minimo_impignorabile_pensioni\":1092.48,\"nota_pensioni\":\"Per le pensioni è impignorabile la parte fino al doppio dell'assegno sociale, con un minimo di 1.000 euro (€1.092,48 con l'assegno sociale indicato); la quota si applica solo all'eccedenza (art. 545 co. 7 c.p.c.). Assegno sociale incluso: anno 2026 — aggiornarlo con `assegno_sociale_mensile`.\",\"nota_conto_corrente\":\"Somme accreditate su conto prima del pignoramento: pignorabili solo oltre il triplo dell'assegno sociale (art. 545 co. 8 c.p.c.)\",\"descrizione\":\"1/5 dello stipendio netto (art. 545 co. 4 c.p.c.)\",\"riferimento_normativo\":\"Art. 545 c.p.c. (co. 7 nel testo dell'art. 21-bis DL 115/2022 conv. L. 142/2022); art. 72-ter DPR 602/1973 (dal 1/1/2027 art. 171 D.Lgs. 33/2025)\"}"
   },
   "prescrizione_reato": {
    "arguments": {

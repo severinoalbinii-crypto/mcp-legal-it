@@ -165,3 +165,33 @@ def test_a_real_tool_carries_its_table_vintage():
     )
     assert "dati_applicati" in out, "il tool non espone la provenienza della tabella"
     assert any("tassi legali" in r for r in out["dati_applicati"])
+
+
+async def test_costo_lavoro_2027_does_not_wait_for_naspi(monkeypatch):
+    """Contribution bands come out in December, NASpI in January: one must not block the other."""
+    from fastmcp import Client
+
+    from src.server import mcp
+
+    monkeypatch.setenv("LEGAL_TODAY", "2027-01-15")
+    async with Client(mcp) as client:
+        r = (await client.call_tool("costo_lavoro", {"retribuzione_lorda_annua": 60000})).data
+    # INPS circ. 134/2026 all. 2: 60.000 - 58.023 = 1.977 x 1%; 60.000 x 9,19% = 5.514
+    assert r["contributo_aggiuntivo_1_pct"] == 19.77 and r["contributi_dipendente"] == 5533.77
+
+
+async def test_expired_pension_table_refuses_only_what_depends_on_it(monkeypatch):
+    from fastmcp import Client
+
+    from src.server import mcp
+
+    monkeypatch.setenv("LEGAL_TODAY", "2028-01-02")
+    async with Client(mcp) as client:
+        async def esito(**args):
+            r = await client.call_tool("pignoramento_stipendio", {"stipendio_netto_mensile": 1500, **args},
+                                       raise_on_error=False)
+            return r.content[0].text
+        assert "dati_non_affidabili" in await esito(pensione=True)
+        assert '"importo_pignorabile":300.0' in (await esito()).replace(" ", "")
+        fornito = await esito(pensione=True, assegno_sociale_mensile=580.0)
+        assert '"importo_pignorabile":68.0' in fornito.replace(" ", "")

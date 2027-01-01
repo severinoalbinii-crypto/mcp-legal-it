@@ -70,6 +70,8 @@ I file JSON in `src/data/` contengono le tabelle normative e i dati di riferimen
 | `tribunali_competenti.json` | `atti_giudiziari` | Circoscrizioni tribunali per comune | Ord. giudiziario, D.Lgs. 155/2012 |
 | `codici_ruolo.json` | `atti_giudiziari` | Codici ruolo ministeriali per tipo procedimento | Ministero della Giustizia |
 | `irpef_scaglioni.json` | `dichiarazione_redditi`, `diritto_lavoro` | Scaglioni IRPEF, aliquote e detrazioni per anno | D.Lgs. 216/2023, L. 207/2024 |
+| `inps_pensioni.json` | `proprieta_successioni`, `atti_giudiziari`, `diritto_lavoro` | Trattamento minimo, assegno sociale, prima fascia pensionabile e massimale contributivo per anno | Circolare INPS di fine dicembre (2027: n. 134 del 30/12/2026) |
+| `inps_parametri.json` | `diritto_lavoro` | Retribuzione di riferimento e massimale NASpI per anno | Circolare INPS di fine gennaio |
 | `imposte_successione.json` | `proprieta_successioni` | Aliquote e franchigie imposta di successione | D.Lgs. 346/1990 (dal 1/1/2027 D.Lgs. 123/2025), L. 383/2001 |
 | `usufrutto_coefficienti.json` | `proprieta_successioni` | Coefficienti usufrutto per età (tabella ministeriale) | D.M. MEF (agg. periodica) |
 | `tabella_danno_bio.json` | `risarcimento_danni` | Tabelle art. 139 CdA (micro-permanente ≤9%) | D.Lgs. 209/2005, art. 139 CdA |
@@ -372,6 +374,8 @@ I file statici devono essere aggiornati manualmente a ogni variazione normativa.
 - [ ] `tassi_legali.json` — nuovo D.M. MEF (tasso anno successivo)
 - [ ] `tassi_mora.json` — tasso BCE semestrale (gennaio e luglio)
 - [ ] `irpef_scaglioni.json` — Legge di Bilancio
+- [ ] `inps_pensioni.json` — circolare INPS sul rinnovo delle pensioni (fine dicembre)
+- [ ] `inps_parametri.json` — circolare INPS sugli ammortizzatori (fine gennaio)
 - [ ] `tabella_danno_bio.json` — rivalutazione ISTAT art. 139 CdA
 - [ ] `tabella_milano_roma.json` — aggiornamento Tribunale di Milano (solitamente marzo)
 - [ ] `usufrutto_coefficienti.json` — aggiornamento D.M. MEF (se variato)

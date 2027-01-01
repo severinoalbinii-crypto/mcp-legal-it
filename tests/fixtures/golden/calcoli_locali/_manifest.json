@@ -158,9 +158,18 @@
     "calcolo_naspi"
    ]
   },
-  "inps_parametri+irpef_scaglioni": {
+  "inps_pensioni": {
    "datasets": [
-    "inps_parametri",
+    "inps_pensioni"
+   ],
+   "tools": [
+    "pensione_reversibilita",
+    "pignoramento_stipendio"
+   ]
+  },
+  "inps_pensioni+irpef_scaglioni": {
+   "datasets": [
+    "inps_pensioni",
     "irpef_scaglioni"
    ],
    "tools": [
@@ -264,8 +273,6 @@
     "note_trattazione_scritta",
     "offerta_conciliativa",
     "pena_concordata",
-    "pensione_reversibilita",
-    "pignoramento_stipendio",
     "prescrizione_reato",
     "procura_alle_liti",
     "pronti_termine",
@@ -486,7 +493,7 @@
   "copie_processo_tributario": [],
   "costi_costituzione": [],
   "costo_lavoro": [
-   "inps_parametri",
+   "inps_pensioni",
    "irpef_scaglioni"
   ],
   "danno_biologico_macro": [
@@ -609,8 +616,12 @@
    "parametri_forensi"
   ],
   "pena_concordata": [],
-  "pensione_reversibilita": [],
-  "pignoramento_stipendio": [],
+  "pensione_reversibilita": [
+   "inps_pensioni"
+  ],
+  "pignoramento_stipendio": [
+   "inps_pensioni"
+  ],
   "prescrizione_diritti": [
    "festivita"
   ],

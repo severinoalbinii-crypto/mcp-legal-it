@@ -12,7 +12,7 @@ from pathlib import Path
 from src.lib._numeri import numero_it
 from src.lib import _clock
 from src.server import mcp
-from src.lib import _clock
+from src.lib import _clock, _data
 from src.lib._data import sourced
 from src.lib._data import vintage as _vintage
 
@@ -468,12 +468,8 @@ def imposte_compravendita(
     }
 
 
-# Annual INPS trattamento minimo (monthly minimum x 13): 598.61 (2024), 603.40 (2025, circ. INPS
-# 23/2025), 611.85 (2026, circ. INPS 153/2025). It is the reference of Tabella F L. 335/1995.
-_TRATTAMENTO_MINIMO_ANNUO = {2024: 7781.93, 2025: 7844.20, 2026: 7954.05}
-
-
 @mcp.tool(tags={"proprieta"})
+@sourced("inps_pensioni")
 def pensione_reversibilita(
     pensione_de_cuius: float,
     beneficiari: dict,
@@ -488,14 +484,14 @@ def pensione_reversibilita(
     salvaguardia (il trattamento cumulato non puo' essere inferiore a quello spettante con reddito pari al
     limite della fascia precedente) e senza riduzione se il beneficiario fa parte di un nucleo con figli
     minori, studenti o inabili (art. 1 co. 41 L. 335/1995).
-    Vigenza: L. 335/1995 art. 1 co. 41; Tabella F; trattamento minimo INPS annuo (2024: 7.781,93; 2025: 7.844,20; 2026: 7.954,05). Verificata al 2026-09-29.
+    Vigenza: L. 335/1995 art. 1 co. 41; Tabella F; trattamento minimo INPS annuo (2024: 7.781,93; 2025: 7.844,20; 2026: 7.954,05; 2027: 8.208,59 provvisorio, circ. INPS 134/2026). Verificata al 2027-01-01.
     Precisione: INDICATIVO (il trattamento minimo di riferimento viene aggiornato ogni anno dall'INPS; la riduzione e' applicata all'intera quota, non per singolo beneficiario).
 
     Args:
         pensione_de_cuius: Importo annuo lordo della pensione del defunto in euro (€)
         beneficiari: Composizione dei beneficiari: {'coniuge': bool, 'figli': int, 'figli_minori': int, 'genitori': int}; 'figli_minori' = figli minorenni, studenti o inabili nel nucleo (se > 0 non si applica alcuna riduzione per cumulo)
         reddito_beneficiario: Reddito annuo lordo del beneficiario principale in euro (€, per verifica tetto cumulo)
-        anno: Anno del trattamento minimo di riferimento (2024, 2025, 2026; default: anno corrente, o l'ultimo disponibile)
+        anno: Anno del trattamento minimo di riferimento (dal 2024 al 2027; default: anno corrente; per un anno fuori tabella si usa l'ultimo disponibile, con avvertenza)
     """
     coniuge = beneficiari.get("coniuge", False)
     figli = beneficiari.get("figli", 0)
@@ -529,11 +525,15 @@ def pensione_reversibilita(
     pensione_lorda = round(pensione_de_cuius * quota_pct / 100, 2)
 
     # Riduzione per cumulo redditi (Tabella F L. 335/1995)
-    if anno is None:
-        anno = _clock.today().year
-    anno_tm = anno if anno in _TRATTAMENTO_MINIMO_ANNUO else max(_TRATTAMENTO_MINIMO_ANNUO)
-    trattamento_minimo = _TRATTAMENTO_MINIMO_ANNUO[anno_tm]
     figli_minori = beneficiari.get("figli_minori", 0) or 0
+    conta_reddito = reddito_beneficiario > 0 and figli_minori <= 0
+    if anno is None:
+        # Without a reduction to apply the minimum is only quoted: an expired table must not
+        # refuse a quota that does not depend on it.
+        anno = (_clock.today() if conta_reddito else _clock.today_unrecorded()).year
+    minimi = {int(a): v for a, v in _data.load("inps_pensioni")["anni"].items()}
+    anno_tm = anno if anno in minimi else max(minimi)
+    trattamento_minimo = minimi[anno_tm]["trattamento_minimo_annuo"]
 
     def _riduzione(reddito: float) -> int:
         rapporto = reddito / trattamento_minimo
@@ -548,7 +548,7 @@ def pensione_reversibilita(
     riduzione_pct = 0
     salvaguardia = False
     pensione_netta = pensione_lorda
-    if reddito_beneficiario > 0 and figli_minori <= 0:
+    if conta_reddito:
         riduzione_pct = _riduzione(reddito_beneficiario)
         pensione_netta = round(pensione_lorda * (1 - riduzione_pct / 100), 2)
         if riduzione_pct:
@@ -561,6 +561,12 @@ def pensione_reversibilita(
             if minimo_garantito > pensione_netta:
                 pensione_netta = min(minimo_garantito, pensione_lorda)
                 salvaguardia = True
+
+    avvertenze = []
+    if anno_tm != anno:
+        avvertenze.append(f"Trattamento minimo {anno} non in tabella: applicato quello del {anno_tm}")
+    if minimi[anno_tm].get("provvisorio"):
+        avvertenze.append(f"Trattamento minimo {anno_tm} provvisorio (circ. INPS 134/2026): può essere conguagliato")
 
     return {
         "pensione_de_cuius": pensione_de_cuius,
@@ -579,6 +585,7 @@ def pensione_reversibilita(
         },
         "pensione_netta_annua": pensione_netta,
         "pensione_netta_mensile": round(pensione_netta / 13, 2),
+        "avvertenze": avvertenze,
         "riferimento_normativo": "L. 335/1995 art. 1 co. 41; L. 335/1995 Tabella F",
     }
 
@@ -861,27 +868,79 @@ def cedolare_secca(
     canone_annuo: float,
     tipo_contratto: str = "libero",
     irpef_marginale: float = 38,
+    anno_contratto: int | None = None,
+    conduttore_under_36: bool = False,
+    capoluogo_citta_metropolitana: bool = False,
+    superficie_mq: float | None = None,
+    contratto_escluso: bool = False,
+    unita_scelta_in_dichiarazione: bool = False,
 ) -> dict:
     """Confronta la convenienza tra cedolare secca e IRPEF ordinaria per redditi da locazione.
-    Vigenza: D.Lgs. 23/2011 art. 3 co. 2 — aliquote: 21% (libero), 10% (concordato), 26% (brevi periodi); IRPEF ordinaria: base 95% del canone, 66,5% per il concordato (art. 8 co. 1 L. 431/1998, riduzione ulteriore del 30%). Verificata al 2026-09-29.
-    Dal 1/1/2027 D.Lgs. 117/2026: artt. 203-206 (cedolare secca) e art. 39 co. 5 e 7 (riduzioni del 5% e del 30%).
+    Vigenza: D.Lgs. 23/2011 art. 3 co. 2 — aliquote: 21% (libero), 10% (concordato), 26% (brevi periodi; 21% per una sola unità scelta in dichiarazione); IRPEF ordinaria: base 95% del canone, 66,5% per il concordato (art. 8 co. 1 L. 431/1998, riduzione ulteriore del 30%). Verificata al 2027-01-01.
+    Dal 1/1/2027 D.Lgs. 117/2026: artt. 203-207 (cedolare secca e locazioni brevi) e art. 39 co. 5 e 7 (riduzioni del 5% e del 30%).
+    Contratti stipulati nel 2027 (art. 360-quinquies D.Lgs. 117/2026, aggiunto da L. 242/2026 art. 1 co. 23): concordato 5% sui
+    canoni dal 2027 al 2031, 1% se alla stipula il conduttore ha meno di 36 anni; negozi C/1 fino a 200 mq 21%, 10% nei comuni
+    capoluogo di città metropolitana.
     Precisione: INDICATIVO per IRPEF (le addizionali regionali/comunali stimate al 2% variano per comune).
 
     Args:
         canone_annuo: Canone annuo di locazione in euro (€)
-        tipo_contratto: Tipo di contratto: 'libero' (cedolare 21%), 'concordato' (cedolare 10%), 'brevi' (cedolare 26%)
+        tipo_contratto: Tipo di contratto: 'libero' (cedolare 21%), 'concordato' (cedolare 10%, ridotta per i contratti del 2027),
+                        'brevi' (cedolare 26%), 'negozio' (locale C/1, solo contratti stipulati nel 2027)
         irpef_marginale: Aliquota IRPEF marginale del locatore in percentuale (es. 23, 35, 43)
+        anno_contratto: Anno di stipula del contratto (es. 2027); senza, al concordato si applica il 10%. Obbligatorio per 'negozio'
+        conduttore_under_36: True se alla stipula il conduttore ha meno di 36 anni (solo concordato stipulato nel 2027)
+        capoluogo_citta_metropolitana: True se il negozio è in un comune capoluogo di città metropolitana (solo 'negozio')
+        superficie_mq: Superficie del negozio in mq, escluse le pertinenze (solo 'negozio', massimo 200)
+        contratto_escluso: True se il contratto è prorogato o rinnovato nel 2027, o se sostituisce un contratto in corso al
+                           30/9/2026 chiuso in anticipo (stesse parti e stesso immobile; per il concordato anche con chi vi
+                           abitava o con un familiare del precedente conduttore): niente regole del 2027
+        unita_scelta_in_dichiarazione: True per la sola unità in locazione breve scelta nella dichiarazione dei redditi (21%)
     """
     tipo = tipo_contratto.lower()
-    if tipo not in ("libero", "concordato", "brevi"):
-        return {"errore": "tipo_contratto deve essere 'libero', 'concordato' o 'brevi'"}
+    if tipo not in ("libero", "concordato", "brevi", "negozio"):
+        return {"errore": "tipo_contratto deve essere 'libero', 'concordato', 'brevi' o 'negozio'"}
 
+    avvertenze: list[str] = []
+    regole_2027 = anno_contratto == 2027 and not contratto_escluso
     if tipo == "libero":
         aliquota_cedolare = 21.0
     elif tipo == "concordato":
         aliquota_cedolare = 10.0
-    else:  # brevi
-        aliquota_cedolare = 26.0
+        if regole_2027:
+            aliquota_cedolare = 1.0 if conduttore_under_36 else 5.0
+            avvertenze.append(
+                "Aliquota ridotta solo per i canoni dovuti dal 1/1/2027 al 31/12/2031, anche nel primo rinnovo del "
+                "contratto; dal 2032 torna al 10% (art. 360-quinquies co. 2-4 D.Lgs. 117/2026). Non spetta se sostituisce "
+                "un contratto in corso al 30/9/2026 chiuso in anticipo (co. 5)"
+            )
+        elif anno_contratto is None and not contratto_escluso:
+            avvertenze.append(
+                "Aliquota 10%: se il contratto è stipulato nel 2027 è il 5%, o l'1% con conduttore sotto i 36 anni "
+                "(art. 360-quinquies D.Lgs. 117/2026): indicare `anno_contratto`"
+            )
+    elif tipo == "brevi":
+        aliquota_cedolare = 21.0 if unita_scelta_in_dichiarazione else 26.0
+        avvertenze.append(
+            "Il 21% spetta per una sola unità, scelta nella dichiarazione dei redditi; con più di due appartamenti in "
+            "locazione breve l'attività si presume d'impresa e la cedolare non si applica (art. 207 co. 2 e 4 D.Lgs. 117/2026)"
+        )
+    else:  # negozio
+        if not regole_2027:
+            return {"errore": (
+                "Per i negozi C/1 lo strumento calcola la cedolare solo sui contratti stipulati nel 2027, non prorogati né "
+                "rinnovati e che non sostituiscono un contratto in corso al 30/9/2026 chiuso in anticipo "
+                "(art. 360-quinquies co. 1 e 6 D.Lgs. 117/2026): indicare `anno_contratto=2027`"
+            )}
+        if superficie_mq is not None and superficie_mq > 200:
+            return {"errore": "Cedolare secca esclusa: il negozio C/1 supera 200 mq, pertinenze escluse (art. 360-quinquies co. 1 D.Lgs. 117/2026)"}
+        aliquota_cedolare = 10.0 if capoluogo_citta_metropolitana else 21.0
+        avvertenze.append(
+            "Il conduttore deve usare il locale solo per la propria attività d'impresa, artistica o professionale; non spetta se "
+            "sostituisce un contratto in corso al 30/9/2026 chiuso in anticipo (art. 360-quinquies co. 1 D.Lgs. 117/2026)"
+        )
+        if superficie_mq is None:
+            avvertenze.append("Superficie non indicata: la cedolare spetta solo fino a 200 mq, pertinenze escluse")
     imposta_cedolare = round(canone_annuo * aliquota_cedolare / 100, 2)
 
     # IRPEF ordinaria: base imponibile = 95% del canone (abbattimento forfettario 5%,
@@ -917,9 +976,11 @@ def cedolare_secca(
         },
         "risparmio_cedolare": risparmio,
         "opzione_conveniente": conveniente,
+        "avvertenze": avvertenze,
         "nota": "Con cedolare secca: nessun adeguamento ISTAT, no addizionali, no imposta registro",
         "riferimento_normativo": (
-            "D.Lgs. 23/2011 art. 3 — Cedolare secca sugli affitti; dal 1/1/2027 artt. 203-206 D.Lgs. 117/2026"
+            "D.Lgs. 23/2011 art. 3 — Cedolare secca sugli affitti; dal 1/1/2027 artt. 203-207 D.Lgs. 117/2026"
+            + (" e art. 360-quinquies (L. 242/2026 art. 1 co. 23)" if regole_2027 and tipo in ("concordato", "negozio") else "")
         ),
     }
 

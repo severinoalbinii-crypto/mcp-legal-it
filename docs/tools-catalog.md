@@ -196,7 +196,7 @@ descrizione di ogni tool.
 |------|-------|-------------|
 | `contributo_unificato` | `contributo_unificato(valore_causa: float, tipo_procedimento: str = "cognizione", grado: str = "primo")` | Calcola il contributo unificato per valore e tipo di procedimento. |
 | `diritti_copia` | `diritti_copia(n_pagine: int, tipo: str = "semplice", formato: str = "digitale", urgente: bool = False)` | Diritti di copia atti giudiziari (digitali e cartacei). |
-| `pignoramento_stipendio` | `pignoramento_stipendio(stipendio_netto_mensile: float, tipo_credito: str = "ordinario")` | Calcola la quota pignorabile dello stipendio (art. 545 c.p.c.). |
+| `pignoramento_stipendio` | `pignoramento_stipendio(stipendio_netto_mensile: float, tipo_credito: str = "ordinario", pensione: bool = False, assegno_sociale_mensile: float | None = None)` | Calcola la quota pignorabile dello stipendio (art. 545 c.p.c.). |
 | `sollecito_pagamento` | `sollecito_pagamento(creditore: str, debitore: str, importo: float, data_scadenza: str, data_sollecito: str, tasso_mora: float \| None = None)` | Genera bozza lettera di sollecito con conteggio interessi di mora. |
 | `decreto_ingiuntivo` | `decreto_ingiuntivo(creditore: str, debitore: str, importo: float, tipo_credito: str = "ordinario", provvisoria_esecuzione: bool = False)` | Genera bozza ricorso per decreto ingiuntivo con calcolo contributo unificato. |
 | `calcolo_hash` | `calcolo_hash(testo: str)` | Calcola hash SHA-256 di un testo (per integrità atti telematici PCT). |
@@ -312,11 +312,11 @@ descrizione di ogni tool.
 | `calcolo_usufrutto` | `calcolo_usufrutto(valore_piena_proprieta: float, eta_usufruttuario: int, data_atto: str = "")` | Valore dell'usufrutto e della nuda proprietà per coefficienti AgE. |
 | `calcolo_imu` | `calcolo_imu(rendita_catastale: float, categoria: str, aliquota_comunale: float = 0.86, prima_casa: bool = False)` | IMU annua e semestrale per categoria catastale e aliquota comunale. |
 | `imposte_compravendita` | `imposte_compravendita(prezzo: float, tipo_immobile: str = "abitazione", prima_casa: bool = False, da_costruttore: bool = False, rendita_catastale: float \| None = None)` | Imposte acquisto immobile: registro, ipotecaria, catastale e IVA. |
-| `pensione_reversibilita` | `pensione_reversibilita(pensione_de_cuius: float, beneficiari: dict, reddito_beneficiario: float = 0)` | Pensione di reversibilità INPS con quote e riduzione per cumulo redditi. |
+| `pensione_reversibilita` | `pensione_reversibilita(pensione_de_cuius: float, beneficiari: dict, reddito_beneficiario: float = 0, anno: int | None = None)` | Pensione di reversibilità INPS con quote e riduzione per cumulo redditi. |
 | `grado_parentela` | `grado_parentela(relazione: str)` | Calcola grado di parentela con rilevanza successoria e fiscale. |
 | `calcolo_valore_catastale` | `calcolo_valore_catastale(rendita_catastale: float, categoria: str, tipo: str = "successione")` | Valore catastale rivalutato per successione, compravendita o IMU. |
 | `calcolo_superficie_commerciale` | `calcolo_superficie_commerciale(superficie_calpestabile: float, balconi: float = 0, terrazzi: float = 0, giardino: float = 0, cantina: float = 0, garage: float = 0)` | Superficie commerciale con coefficienti DPR 138/1998. |
-| `cedolare_secca` | `cedolare_secca(canone_annuo: float, tipo_contratto: str = "libero", irpef_marginale: float = 38)` | Confronto convenienza cedolare secca vs. IRPEF ordinaria. |
+| `cedolare_secca` | `cedolare_secca(canone_annuo: float, tipo_contratto: str = "libero", irpef_marginale: float = 38, anno_contratto: int | None = None, conduttore_under_36: bool = False, capoluogo_citta_metropolitana: bool = False, superficie_mq: float | None = None, contratto_escluso: bool = False, unita_scelta_in_dichiarazione: bool = False)` | Confronto convenienza cedolare secca vs. IRPEF ordinaria. |
 | `imposta_registro_locazioni` | `imposta_registro_locazioni(canone_annuo: float, durata_anni: int = 4, tipo_contratto: str = "libero", prima_registrazione: bool = True)` | Imposta di registro per contratti di locazione abitativa. |
 | `spese_condominiali` | `spese_condominiali(importo_totale: float, millesimi_proprietario: float, tipo_spesa: str = "ordinaria", piano: int = 0, immobile_locato: bool = False)` | Quota condominiale per millesimi e ripartizione proprietario/inquilino. |
 
@@ -727,6 +727,8 @@ descrizione di ogni tool.
 | `imposte_successione.json` | `proprieta_successioni` | Aliquote e franchigie D.Lgs. 346/1990 |
 | `usufrutto_coefficienti.json` | `proprieta_successioni` | Coefficienti usufrutto per fascia d'eta (DPR 131/1986) |
 | `irpef_scaglioni.json` | `dichiarazione_redditi, diritto_lavoro` | Scaglioni IRPEF e detrazioni per anno |
+| `inps_pensioni.json` | `proprieta_successioni, atti_giudiziari, diritto_lavoro` | Trattamento minimo, assegno sociale, prima fascia e massimale per anno |
+| `inps_parametri.json` | `diritto_lavoro` | Soglia e massimale NASpI per anno |
 | `codici_tributo.json` | `dichiarazione_redditi` | Codici tributo F24 con descrizione |
 | `comuni.json` | `varie` | Codici catastali dei comuni italiani e stati esteri |
 | `codici_ateco.json` | `varie` | Codici ATECO con coefficienti regime forfettario |

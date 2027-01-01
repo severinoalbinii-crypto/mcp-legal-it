@@ -623,6 +623,10 @@ def ravvedimento_operoso(
     return out
 
 
+#: Year of the amounts written in `assegno_unico` (INPS circ. 7/2026).
+_ANNO_IMPORTI_AUU = 2026
+
+
 @mcp.tool(tags={"fiscale"})
 def assegno_unico(
     isee: float,
@@ -635,7 +639,7 @@ def assegno_unico(
     +1,4%); senza ISEE spettano gli importi minimi (c. 9); +50% per il figlio sotto un anno e per i
     figli di 1-3 anni nei nuclei con tre o più figli (c. 1, solo fino alla soglia ISEE superiore);
     maggiorazione per ciascun figlio successivo al secondo (c. 3); maggiorenni fino a 21 anni (c. 2).
-    Aggiornata al 2026-09-29.
+    Aggiornata al 2026-09-29. Gli importi 2027 non sono ancora inclusi: dal 2027 la risposta lo segnala.
     Precisione: INDICATIVO (importo interpolato in modo lineare tra i valori pieno e minimo, mentre la
     tabella 1 INPS procede a fasce arrotondate al decimo, scarto di circa 0,2-0,4 euro per figlio;
     non modellate le maggiorazioni per disabilità (c. 4), madre under 21 (c. 7), genitori entrambi
@@ -728,9 +732,19 @@ def assegno_unico(
     totale_mensile = round(sum(f["importo_mensile"] for f in dettaglio_figli), 2)
     totale_annuo = round(totale_mensile * 12, 2)
 
+    anno = _clock.today().year
+    avvertenze = []
+    if anno > _ANNO_IMPORTI_AUU:
+        avvertenze.append(
+            f"Importi e soglie ISEE del {_ANNO_IMPORTI_AUU}: nel {anno} sono rivalutati (art. 4 c. 11 D.Lgs. 230/2021) e "
+            "l'assegno effettivo può essere più alto. Verificare la circolare INPS dell'anno"
+        )
+
     return {
         "isee": isee,
         "isee_presentato": not senza_isee,
+        "anno_importi": _ANNO_IMPORTI_AUU,
+        "avvertenze": avvertenze,
         "n_figli": n_figli,
         "importo_base_per_figlio": importo_base,
         "dettaglio_figli": dettaglio_figli,

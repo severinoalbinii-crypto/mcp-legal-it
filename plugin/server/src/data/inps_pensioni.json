@@ -1,0 +1,31 @@
+{
+  "_vintage": {
+    "fonte": "INPS, circolare n. 134 del 30-12-2026 e Allegato 2 (2026 definitivi, 2027 provvisori); circolare n. 6 del 30-01-2026 parr. 5-6 (prima fascia e massimale 2026); circolare n. 23/2025 (trattamento minimo 2025)",
+    "aggiornato_al": "2027-01-01",
+    "copre_fino_a": "2027-12-31",
+    "verifica": "manuale",
+    "nota": "valori 2027 provvisori: l'INPS li conguaglia quando l'indice definitivo dei prezzi del 2026 è accertato"
+  },
+  "_descrizione": "Valori INPS pubblicati ogni dicembre con il rinnovo delle pensioni: trattamento minimo (base della Tabella F L. 335/1995), assegno sociale (minimo impignorabile delle pensioni, art. 545 co. 7 c.p.c.), prima fascia di retribuzione pensionabile (art. 3-ter D.L. 384/1992) e massimale annuo della base contributiva (art. 2 co. 18 L. 335/1995). I parametri NASpI, pubblicati a gennaio, stanno in inps_parametri.",
+  "anni": {
+    "2024": {
+      "trattamento_minimo_annuo": 7781.93
+    },
+    "2025": {
+      "trattamento_minimo_annuo": 7844.20
+    },
+    "2026": {
+      "trattamento_minimo_annuo": 7954.05,
+      "assegno_sociale_mensile": 546.24,
+      "prima_fascia_pensionabile": 56224.00,
+      "massimale_base_contributiva": 122295.00
+    },
+    "2027": {
+      "trattamento_minimo_annuo": 8208.59,
+      "assegno_sociale_mensile": 563.72,
+      "prima_fascia_pensionabile": 58023.00,
+      "massimale_base_contributiva": 126209.00,
+      "provvisorio": true
+    }
+  }
+}

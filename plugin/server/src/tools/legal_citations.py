@@ -25,6 +25,7 @@ from src.lib.visualex import (
     strip_leading_particles,
     known_act_names,
 )
+from src.lib.visualex import modifiche_recenti
 from src.lib.visualex.models import ANNEX_ID, annex_reference, intervallo_articoli, split_annex
 from src.lib.visualex.scraper import (
     ARTICLE_NOT_FOUND,
@@ -383,6 +384,8 @@ def _format_result(article_result: dict, annotations_result: dict | None = None)
 
     if article_result.get("error"):
         parts.append(f"**Errore**: {article_result['error']}")
+        if article_result.get("modifica_non_recepita"):
+            parts.append(f"\n**Attenzione**: {article_result['modifica_non_recepita']}.")
         return "\n".join(parts)
 
     text = article_result.get("text", "")
@@ -406,6 +409,8 @@ def _format_result(article_result: dict, annotations_result: dict | None = None)
                          f"articolo in vigore dal {_it_date(article_result['prossima_versione_dal'])}.\n")
         if article_result.get("nota_vigenza"):
             parts.append(f"**Nota**: {article_result['nota_vigenza']}.\n")
+        if article_result.get("modifica_non_recepita"):
+            parts.append(f"**Attenzione**: {article_result['modifica_non_recepita']}.\n")
         if article_result.get("allegato"):
             parts.append(f"**Testo tratto da: {article_result['allegato']}** dell'atto, non dal suo articolato.\n")
         parts.append(text)
@@ -509,11 +514,24 @@ def _parse_vigenza(raw: str, act_date: str = "") -> tuple[str, str | None]:
 async def _fetch(nv: NormaVisitata, vigenza: str = "") -> dict:
     """fetch_article for today's text, or for the text in force on ``vigenza``."""
     try:
-        if vigenza:
-            return await fetch_article(nv, data_vigenza=vigenza)
-        return await fetch_article(nv)
+        result = await (fetch_article(nv, data_vigenza=vigenza) if vigenza else fetch_article(nv))
     except Exception as e:
         return _failed_fetch(nv, e)
+    return _segnala_modifica(nv, vigenza, result)
+
+
+def _segnala_modifica(nv: NormaVisitata, vigenza: str, result: dict) -> dict:
+    """Say when a law already in force changed the article and Normattiva has not caught up."""
+    trovato = bool(result.get("text"))
+    if vigenza == ORIGINALE or not (trovato or result.get("esito") == ARTICLE_NOT_FOUND):
+        return result
+    nota = modifiche_recenti.avviso(
+        nv.norma.tipo_atto_normalized, nv.norma.numero_atto, result.get("data_atto") or nv.norma.data,
+        nv.numero_articolo, vigenza or _clock.today_unrecorded().isoformat(), trovato=trovato,
+        testo=result.get("text", ""), periodo=result.get("periodo_vigenza"),
+        prossima=result.get("prossima_versione_dal"),
+    )
+    return {**result, "modifica_non_recepita": nota} if nota else result
 
 
 def _urn_without_vigenza(url: str) -> str | None:
@@ -540,6 +558,7 @@ async def _cite_law_lookup(reference: str, vigenza: str = "") -> tuple[dict, str
         "url": "", "urn": None, "fonte": "", "allegato": None, "testo": "", "errore": None,
         "data_consultazione": today, "vigenza": None,
         "periodo_vigenza": None, "prossima_versione_dal": None, "nota_vigenza": None,
+        "modifica_non_recepita": None,
     }
     article, act_name = _parse_reference(reference)
     if not act_name:
@@ -586,6 +605,7 @@ async def _cite_law_lookup(reference: str, vigenza: str = "") -> tuple[dict, str
     base["periodo_vigenza"] = result.get("periodo_vigenza") or None
     base["prossima_versione_dal"] = result.get("prossima_versione_dal") or None
     base["nota_vigenza"] = result.get("nota_vigenza") or None
+    base["modifica_non_recepita"] = result.get("modifica_non_recepita") or None
     if result.get("error"):
         base["errore"] = result["error"]
     elif not base["testo"]:
@@ -717,7 +737,9 @@ async def cite_law(
                  secondo l'API OpenData di Normattiva; null se non disponibile.
                  "prossima_versione_dal" è la data di entrata in vigore di una versione già
                  pubblicata ma non ancora vigente; "nota_vigenza" segnala discordanze tra
-                 le fonti Normattiva.
+                 le fonti Normattiva. "modifica_non_recepita" avverte che una legge già in
+                 vigore ha cambiato l'articolo e Normattiva riporta ancora il testo precedente
+                 (elenco curato a mano, oggi per la L. 242/2026: non esaustivo); null altrimenti.
         vigenza: Data alla quale leggere il testo (multivigenza), es. "2019-01-01" o
                  "01/01/2019". Vuoto (default) = testo vigente oggi. Serve per fatti,
                  annualità d'imposta o procedimenti regolati dalla norma com'era allora.
@@ -1489,6 +1511,8 @@ def _norma_misquote(reference: str, article_text: str) -> bool:
 async def _verifica_norma(reference: str) -> tuple[str, str]:
     """Verify a NORMA reference. Returns (verdetto, nota)."""
     data, esito = await _cite_law_lookup(reference)
+    if esito == ARTICLE_NOT_FOUND and data["modifica_non_recepita"]:
+        return "non verificata", f"Testo non ancora su Normattiva: {data['modifica_non_recepita']}."
     if esito == ARTICLE_NOT_FOUND:
         return "inesistente", f"L'articolo non esiste nell'atto citato: {data['errore']}."
     if esito == CHECK_UNAVAILABLE:
@@ -1500,6 +1524,8 @@ async def _verifica_norma(reference: str) -> tuple[str, str]:
 
     if _norma_misquote(reference, data["testo"]):
         nota = "Comma/lettera citato non riscontrato nel testo dell'articolo."
+        if data["modifica_non_recepita"]:
+            nota += f" Attenzione: {data['modifica_non_recepita']}."
         if fonte:
             nota += f" Fonte: {fonte}"
         return "metadati discordanti", nota

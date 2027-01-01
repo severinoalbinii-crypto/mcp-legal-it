@@ -554,6 +554,13 @@ class TestAssegnoUnico:
         r2 = _call("assegno_unico", isee=15000, n_figli=2)
         assert r2["totale_mensile"] > r1["totale_mensile"]
 
+    def test_importi_2026_dichiarati_dal_2027(self, monkeypatch):
+        monkeypatch.setenv("LEGAL_TODAY", "2026-12-31")
+        assert _call("assegno_unico", isee=10000, n_figli=1)["avvertenze"] == []
+        monkeypatch.setenv("LEGAL_TODAY", "2027-01-01")
+        r = _call("assegno_unico", isee=10000, n_figli=1)
+        assert r["anno_importi"] == 2026 and "rivalutati" in r["avvertenze"][0]
+
     def test_zero_figli_error(self):
         r = _call("assegno_unico", isee=10000, n_figli=0)
         assert "errore" in r

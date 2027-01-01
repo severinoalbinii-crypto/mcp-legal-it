@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed (cedolare secca, valori INPS e testi non aggiornati: novità 2027)
+- `cedolare_secca`: contratti stipulati nel 2027 (art. 360-quinquies D.Lgs. 117/2026, aggiunto da L. 242/2026 art. 1 co. 23). Concordato al 5%, all'1% con conduttore sotto i 36 anni, per i canoni dal 2027 al 2031; negozi C/1 fino a 200 mq al 21%, al 10% nei capoluoghi di città metropolitana. Senza `anno_contratto` il concordato resta al 10%, con un avviso. Locazioni brevi: 21% per la sola unità scelta in dichiarazione.
+- Nuova tabella `inps_pensioni` (circolare INPS n. 134 del 30/12/2026, valori 2027 provvisori): `pignoramento_stipendio` usa l'assegno sociale dell'anno in corso (2027: 563,72 €), `pensione_reversibilita` il trattamento minimo (2027: 8.208,59 €). Gli importi non sono più scritti nel codice: a fine 2027 la tabella scade e il controllo lo segnala.
+- `costo_lavoro` calcola di nuovo: prima fascia (58.023 €) e massimale (126.209 €) 2027 stanno nella stessa circolare. `calcolo_naspi` continua a rifiutare finché l'INPS non pubblica i suoi valori.
+- `pensione_reversibilita`: avviso quando l'anno chiesto non è in tabella (prima usava l'ultimo disponibile senza dirlo).
+- `assegno_unico`: dal 2027 avvisa che gli importi sono quelli del 2026.
+- `cite_law`, `fetch_law_article`: avviso sugli articoli modificati dalla L. 242/2026 quando Normattiva riporta ancora il testo precedente (campo JSON `modifica_non_recepita`). L'avviso sparisce da solo quando la fonte si aggiorna. L'elenco è letto dalla Gazzetta Ufficiale e non è esaustivo. `verifica_citazioni` non dà più per inesistenti gli articoli aggiunti dalla stessa legge.
+
 ### Changed (IRPEF e forfettario 2027: legge di bilancio, L. 242/2026)
 - `calcolo_irpef`: per il solo 2027 il secondo scaglione (33%) arriva a 55.000 € (art. 1 co. 29). Dal 2028 torna a 50.000 €, a legislazione vigente. Il 2026 non cambia.
 - `regime_forfettario`: dal 2027 il limite di ricavi è 100.000 € per le imposte sui redditi e resta 85.000 € per l'IVA (art. 1 co. 30); gli avvisi segnalano quando scatta l'IVA ordinaria e il limite di 35.000 € di redditi di lavoro dipendente per il 2027 (co. 31). Nuovo parametro `anno_fiscale`, per calcolare il 2026 nel 2027.

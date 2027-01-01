@@ -114,7 +114,7 @@ TOOL_TABLES: dict[str, tuple[str, ...]] = {
     "codici_iscrizione_ruolo": ("codici_ruolo",),
     "conta_giorni": ("festivita",),
     "contributo_unificato": ("contributo_unificato",),
-    "costo_lavoro": ("inps_parametri", "irpef_scaglioni"),
+    "costo_lavoro": ("inps_pensioni", "irpef_scaglioni"),
     "danno_biologico_macro": ("tabella_danno_bio",),
     "danno_biologico_micro": ("tabella_danno_bio",),
     "danno_non_patrimoniale": ("tabella_danno_bio",),
@@ -143,6 +143,8 @@ TOOL_TABLES: dict[str, tuple[str, ...]] = {
     "parcella_avvocato_penale": ("parametri_forensi",),
     "parcella_stragiudiziale": ("parametri_forensi",),
     "parcella_volontaria_giurisdizione": ("parametri_forensi",),
+    "pensione_reversibilita": ("inps_pensioni",),
+    "pignoramento_stipendio": ("inps_pensioni",),
     "prescrizione_diritti": ("festivita",),
     "preventivo_civile": ("contributo_unificato", "parametri_forensi"),
     "preventivo_stragiudiziale": ("parametri_forensi",),
@@ -185,4 +187,5 @@ TOOL_ALTERNATIVES: dict[str, str] = {
     "imposte_compravendita": "aliquote_registro",
     "imposte_successione": "aliquote_franchigie",
     "indennita_preavviso": "giorni_preavviso",
+    "pignoramento_stipendio": "assegno_sociale_mensile",
 }

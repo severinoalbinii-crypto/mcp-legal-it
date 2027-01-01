@@ -562,6 +562,8 @@ _Calcola la quota pignorabile dello stipendio o pensione ex art. 545 c.p.c. (1/5
 **Parametri**:
 - `stipendio_netto_mensile` (float, obbligatorio) — stipendio o pensione netta mensile in euro.
 - `tipo_credito` (str, opzionale, default `"ordinario"`) — `'ordinario'` (1/5), `'alimentare'` (1/3), `'fiscale'` (scaglioni), `'concorso_crediti'` (1/2).
+- `pensione` (bool, opzionale, default `False`) — applica il minimo impignorabile delle pensioni (doppio dell'assegno sociale).
+- `assegno_sociale_mensile` (float, opzionale) — default: valore INPS dell'anno in corso (2027: 563,72 €, provvisorio).
 
 **Quando usare**: calcolare la quota da trattenere in un pignoramento presso il datore di lavoro o INPS.
 
@@ -1380,7 +1382,7 @@ _Calcola tutte le imposte per l'acquisto di un immobile (registro, ipotecaria, c
 ### `pensione_reversibilita`
 _Calcola la pensione di reversibilità INPS con le quote per tipologia di beneficiari e la riduzione per cumulo con altri redditi._
 
-**Parametri**: `pensione_de_cuius` (float, obbligatorio) — pensione annua lorda del defunto in €. `beneficiari` (dict, obbligatorio) — `{"coniuge": bool, "figli": int, "figli_minori": int, "genitori": int}`. `reddito_beneficiario` (float, opzionale, default `0`) — per calcolare l'eventuale riduzione.
+**Parametri**: `pensione_de_cuius` (float, obbligatorio) — pensione annua lorda del defunto in €. `beneficiari` (dict, obbligatorio) — `{"coniuge": bool, "figli": int, "figli_minori": int, "genitori": int}`. `reddito_beneficiario` (float, opzionale, default `0`) — per calcolare l'eventuale riduzione. `anno` (int, opzionale, default anno in corso) — anno del trattamento minimo (dal 2024 al 2027).
 
 **Quando usare**: per stimare la pensione di reversibilità spettante al coniuge superstite o ai figli, anche verificando se scatta la riduzione per reddito.
 
@@ -1424,7 +1426,7 @@ _Calcola la superficie commerciale dell'immobile applicando i coefficienti DPR 1
 ### `cedolare_secca`
 _Confronta la convenienza tra cedolare secca e IRPEF ordinaria per redditi da locazione, calcolando il risparmio fiscale per ciascuna opzione._
 
-**Parametri**: `canone_annuo` (float, obbligatorio) — canone annuo in €. `tipo_contratto` (str, opzionale, default `"libero"`) — `"libero"` (21%), `"concordato"` (10%), `"brevi"` (26%). `irpef_marginale` (float, opzionale, default `38`) — aliquota marginale IRPEF del locatore.
+**Parametri**: `canone_annuo` (float, obbligatorio) — canone annuo in €. `tipo_contratto` (str, opzionale, default `"libero"`) — `"libero"` (21%), `"concordato"` (10%), `"brevi"` (26%), `"negozio"` (locale C/1, solo contratti del 2027: 21%, 10% nei capoluoghi di città metropolitana). `irpef_marginale` (float, opzionale, default `38`) — aliquota marginale IRPEF del locatore. `anno_contratto` (int, opzionale) — anno di stipula: per il concordato del 2027 l'aliquota è 5%, o 1% con `conduttore_under_36=True`. `capoluogo_citta_metropolitana` (bool) e `superficie_mq` (float) — solo per il negozio. `contratto_escluso` (bool) — proroghe, rinnovi e contratti che ne sostituiscono uno chiuso in anticipo. `unita_scelta_in_dichiarazione` (bool) — locazione breve al 21%.
 
 **Quando usare**: per decidere se optare per la cedolare secca al momento della registrazione del contratto di locazione.
 
