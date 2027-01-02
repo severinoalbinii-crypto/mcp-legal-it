@@ -51,6 +51,12 @@
     {"fino_a": 50000, "detrazione_base": 700, "formula": "700*(50000-reddito)/(50000-28000)"},
     {"oltre": true, "detrazione": 0}
   ],
+  "primo_impiego_under_30": {
+    "anno": 2027,
+    "limite_reddito": 40000,
+    "quota_esente_pct": 30,
+    "fonte": "art. 360-octies D.Lgs. 117/2026, aggiunto da L. 242/2026 art. 1 co. 174 (GU n. 302 del 30-12-2026, S.O. n. 48/L)"
+  },
   "addizionale_regionale_media": 1.73,
   "addizionale_comunale_media": 0.8,
   "forfettario": {

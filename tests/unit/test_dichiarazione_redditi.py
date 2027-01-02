@@ -189,6 +189,73 @@ class TestRegimeForfettario:
             assert key in r
 
 
+class TestPrimoImpiegoUnder30:
+    """Art. 360-octies D.Lgs. 117/2026 (L. 242/2026 art. 1 co. 174): 30% of up to 40.000 € is exempt, 2027 only."""
+
+    def _irpef(self, reddito, primo, **kw):
+        return _call("calcolo_irpef", **{"reddito_complessivo": reddito, "reddito_primo_impiego": primo,
+                                         "anno_fiscale": 2027, **kw})
+
+    @pytest.mark.parametrize("reddito, primo, esente, lorda, risparmio", [
+        # 40.000 - 12.000 = 28.000 x 23% = 6.440, against 6.440 + 12.000 x 33% = 10.400
+        (40000, 40000, 12000, 6440, 3960),
+        # above the limit only 40.000 counts: 38.000 -> 6.440 + 10.000 x 33% = 9.740, against 13.700
+        (50000, 50000, 12000, 9740, 3960),
+        # 21.000 x 23% = 4.830, against 7.100
+        (30000, 30000, 9000, 4830, 2270),
+        # only the income of that contract: 27.000 x 23% = 6.210, against 7.100
+        (30000, 10000, 3000, 6210, 890),
+        # the deduction (1.955) already exceeds 7.000 x 23% = 1.610: the saving stops at 2.300 - 1.955
+        (10000, 10000, 3000, 1610, 345),
+    ])
+    def test_importi(self, reddito, primo, esente, lorda, risparmio):
+        r = self._irpef(reddito, primo)
+        a = r["agevolazione_primo_impiego"]
+        assert (a["quota_esente"], r["imposta_lorda"], a["risparmio_irpef"]) == (esente, lorda, risparmio)
+        ordinaria = self._irpef(reddito, 0)
+        assert a["risparmio_totale"] == pytest.approx(ordinaria["totale_imposte"] - r["totale_imposte"], abs=0.001)
+        assert r["reddito_netto"] == pytest.approx(ordinaria["reddito_netto"] + a["risparmio_totale"], abs=0.001)
+
+    def test_detrazione_sul_reddito_intero(self):
+        # co. 4: the exempt share counts for the deduction, 1.801,19 as on 30.000, not on 21.000
+        r = self._irpef(30000, 30000)
+        assert r["detrazioni"]["lavoro"] == 1801.19
+        assert r["imposta_netta"] == pytest.approx(4830 - 1801.19, abs=0.001)
+
+    def test_con_deduzioni(self):
+        r = self._irpef(40000, 40000, deduzioni=2000)
+        # 26.000 x 23% = 5.980, against 38.000 -> 9.740
+        assert (r["reddito_imponibile"], r["imposta_lorda"]) == (26000, 5980)
+        assert r["agevolazione_primo_impiego"]["risparmio_irpef"] == 3760
+
+    def test_senza_parametro_nulla_cambia(self):
+        r = _call("calcolo_irpef", reddito_complessivo=30000, anno_fiscale=2027)
+        assert "agevolazione_primo_impiego" not in r
+        assert r["imposta_lorda"] == 7100
+
+    @pytest.mark.parametrize("modifica", [
+        {"anno_fiscale": 2026}, {"anno_fiscale": 2028}, {"tipo_reddito": "autonomo"},
+        {"reddito_primo_impiego": 30001}, {"reddito_primo_impiego": -1},
+    ])
+    def test_casi_esclusi(self, modifica):
+        assert "errore" in self._irpef(30000, modifica.pop("reddito_primo_impiego", 30000), **modifica)
+
+    def test_senza_anno_vale_l_anno_in_corso(self, monkeypatch):
+        monkeypatch.setenv("LEGAL_TODAY", "2027-06-30")
+        assert "errore" not in self._irpef(30000, 30000, anno_fiscale=0)
+        monkeypatch.setenv("LEGAL_TODAY", "2028-01-01")
+        r = self._irpef(30000, 30000, anno_fiscale=0, accetta_precisione="INDICATIVO")
+        assert "agevolazione_primo_impiego" not in r
+
+    @pytest.mark.parametrize("reddito, oltre_limite, somma_esente", [
+        (20000, False, True), (20001, False, False), (40000, False, False), (40001, True, False),
+    ])
+    def test_avvertenze(self, reddito, oltre_limite, somma_esente):
+        testo = " ".join(self._irpef(reddito, reddito)["agevolazione_primo_impiego"]["avvertenze"])
+        assert ("soglia di esclusione" in testo) == oltre_limite
+        assert ("L. 207/2024" in testo) == somma_esente
+
+
 class TestBilancio2027:
     """L. 30/12/2026 n. 242, art. 1 co. 29-31 (GU n. 302 del 30-12-2026, S.O. n. 48/L).
 
