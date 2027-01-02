@@ -15,7 +15,7 @@ from src.lib import _clock
 from src.server import mcp
 from src.lib._consegna import file_pronto
 from src.lib._data import sourced
-from src.lib._nomi import con_titolo_avv, senza_titolo_avv
+from src.lib._nomi import Legale, con_titolo_avv
 
 _DATA = Path(__file__).resolve().parent.parent / "data"
 
@@ -260,11 +260,15 @@ def genera_procura_liti_docx(
     )
     par("CONFERISCE PROCURA AD LITEM", bold=True, align=WD_ALIGN_PARAGRAPH.CENTER)
 
+    def al_legale(nome: str) -> str:
+        # «all’avv. Rossi»: lower case inside the sentence, unless another title comes first («al Prof. Avv. Rossi»)
+        return re.sub(r"^(agli )Avv", r"\1avv", re.sub(r"^all'Avv", "all’avv", Legale(nome).con("a")))
+
     elenco = " e ".join(
-        f"all’avv. {senza_titolo_avv(d['nome'])}" + (f" (Cod. Fisc. {d['cf']})" if d.get("cf") else "")
+        al_legale(d["nome"]) + (f" (Cod. Fisc. {d['cf']})" if d.get("cf") else "")
         for d in difensori
     )
-    piu_difensori = len(difensori) > 1
+    piu_difensori = len(difensori) > 1 or Legale(difensori[0]["nome"]).plurale
     congiunzione = "congiuntamente e disgiuntamente tra loro, " if piu_difensori else ""
     a_chi = "loro all’uopo" if piu_difensori else "all’uopo al difensore"
     operato = "loro operato" if piu_difensori else "suo operato"
@@ -607,7 +611,7 @@ def genera_quotazione_docx(
 
     firme = doc.add_table(rows=1, cols=max(2, len(difensori)))
     for indice, nome in enumerate(difensori):
-        firme.cell(0, indice).text = nome
+        firme.cell(0, indice).text = con_titolo_avv(nome)
 
     doc.add_paragraph()
     doc.add_paragraph()

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (titoli dell'avvocato negli atti)
+- Atti e procure: con «Prof. Avv.» la frase era «difesa dall'Prof. Avv.», con «Avv.ssa» usciva «Avv. ssa» e con «Avv.ti» «dall'Avv.ti». Ora articoli e preposizioni seguono il titolo («dal Prof. Avv.», «dagli Avv.ti») e il testo concorda: «La sottoscritta» con un titolo femminile, «I sottoscritti… attestano» con più avvocati. Il genere si ricava solo dal titolo, mai dal nome. Con un titolo semplice il testo non cambia.
+- `genera_quotazione_docx`: le firme portano «Avv.» anche quando il nome è indicato senza titolo.
+
 ### Fixed (TAEG, TFR, titoli di Stato, cedolare secca, anno predefinito, testi)
 - `calcolo_taeg`: `tan_pct` comprendeva le spese (6,88% invece di 5,00% per 10.000 € in 12 rate da 856,07 € con 100 € di spese). Ora è il solo tasso d'interesse; il valore di prima resta in `tasso_nominale_con_spese_pct`. Il TAEG non cambia.
 - `rivalutazione_tfr`: dalla quota si detrae il contributo dello 0,50% (art. 3 L. 297/1982, ultimo comma), come già faceva `calcolo_tfr`. Gli importi scendono: 135 € l'anno su 27.000 € di retribuzione. Nuovo parametro `imponibile_previdenziale`; con `0` si ottiene il risultato di prima. La descrizione spiega quali anni sono contati.

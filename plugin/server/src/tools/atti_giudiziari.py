@@ -11,7 +11,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
 from pathlib import Path
 
-from src.lib._nomi import con_titolo_avv
+from src.lib._nomi import Legale
 from src.lib._numeri import numero_it
 from src.server import mcp
 from src.lib import _clock, _data
@@ -1142,7 +1142,7 @@ FASCICOLO DI PARTE
 {parte.upper()}
 (parte attrice/ricorrente)
 
-rappresentata e difesa dall'{con_titolo_avv(avvocato)}
+rappresentata e difesa {Legale(avvocato).con('da')}
 
 CONTRO
 
@@ -1212,12 +1212,12 @@ _PROCURE_FUORI_GIUDIZIO = {
         "intestazione": "PROCURA PER L'ASSISTENZA NEL PROCEDIMENTO DI MEDIAZIONE\n(D.Lgs. 28/2010)",
         "conferimento": (
             "CONFERISCE PROCURA\n\n"
-            "{avvocato}, affinché lo/la assista nel procedimento di mediazione davanti all'organismo ___, avente ad oggetto: "
+            "{avvocato}, affinché lo/la {assista} nel procedimento di mediazione davanti all'organismo ___, avente ad oggetto: "
             "{oggetto},\n\n"
             "con il potere di depositare la domanda di mediazione o l'adesione, ricevere le comunicazioni dell'organismo e "
             "delle altre parti, produrre documenti, formulare e ricevere proposte da sottoporre alla parte, assistere la parte "
-            "agli incontri e sottoscrivere come avvocato il verbale e l'eventuale accordo.\n\n"
-            "La presente procura NON delega il difensore a partecipare agli incontri in luogo della parte né a conciliare, "
+            "agli incontri e sottoscrivere {come_avvocato} il verbale e l'eventuale accordo.\n\n"
+            "La presente procura NON delega {il_difensore} a partecipare agli incontri in luogo della parte né a conciliare, "
             "transigere o disporre dei diritti controversi."
         ),
         "norme": "Artt. 4, 5, 8 e 12 D.Lgs. 28/2010",
@@ -1238,9 +1238,9 @@ _PROCURE_FUORI_GIUDIZIO = {
             "oggetto: {oggetto};\n"
             "— che non può partecipare personalmente per il seguente giustificato motivo: ___ [per società ed enti togliere "
             "questa premessa: partecipano mediante rappresentanti o delegati];\n"
-            "— che il delegato è a conoscenza dei fatti della controversia;\n\n"
+            "— che {il_delegato} a conoscenza dei fatti della controversia;\n\n"
             "DELEGA\n\n"
-            "{avvocato}, a partecipare in sua rappresentanza agli incontri di mediazione e gli/le conferisce tutti i poteri "
+            "{avvocato}, a partecipare in sua rappresentanza agli incontri di mediazione {gli_conferisce} tutti i poteri "
             "necessari per la composizione della controversia, compresi quelli di conciliare, transigere, rinunciare a diritti "
             "e pretese o accettarne la rinuncia, stabilire modalità e termini di adempimento, incassare e rilasciare quietanza, "
             "sottoscrivere il verbale e l'accordo di conciliazione.\n\n"
@@ -1263,12 +1263,12 @@ _PROCURE_FUORI_GIUDIZIO = {
         "intestazione": "PROCURA PER LA NEGOZIAZIONE ASSISTITA\n(artt. 2 ss. D.L. 132/2014)",
         "conferimento": (
             "CONFERISCE PROCURA\n\n"
-            "{avvocato}, affinché lo/la assista nella procedura di negoziazione assistita avente ad oggetto: {oggetto},\n\n"
+            "{avvocato}, affinché lo/la {assista} nella procedura di negoziazione assistita avente ad oggetto: {oggetto},\n\n"
             "con il potere di trasmettere e ricevere l'invito a stipulare la convenzione e la risposta, predisporre la "
             "convenzione, condurre le trattative, scambiare documenti e proposte, certificare l'autografia delle firme nei casi "
             "previsti dalla legge e redigere la dichiarazione di mancato accordo.\n\n"
-            "L'invito, la convenzione e l'accordo sono sottoscritti dalla parte. La presente procura NON conferisce al "
-            "difensore il potere di transigere o disporre dei diritti controversi in luogo della parte."
+            "L'invito, la convenzione e l'accordo sono sottoscritti dalla parte. La presente procura NON conferisce "
+            "{al_difensore} il potere di transigere o disporre dei diritti controversi in luogo della parte."
         ),
         "norme": "Artt. 2, 3, 4 e 5 D.L. 132/2014 (conv. L. 162/2014)",
         "verifica": [
@@ -1345,17 +1345,19 @@ def procura_alle_liti(
                       "professionale è un contratto con il cliente, non una procura.",
         }
 
-    difensore = f"l'{con_titolo_avv(avvocato)}, C.F. {cf_avvocato}, del Foro di {foro}, con studio in ___, PEC: ___"
+    legale = Legale(avvocato)
+    estremi = f"C.F. {cf_avvocato}, del Foro di {foro}, con studio in ___, PEC: ___"
     certificazione = ""
     if tipo in _PROCURE_IN_GIUDIZIO:
         intestazione, clausola_tipo = _PROCURE_IN_GIUDIZIO[tipo]
         conferimento = (
-            f"DELEGA\n\n{difensore}, a rappresentarlo/a e difenderlo/a nel giudizio avente ad oggetto: {oggetto_causa},\n\n"
+            f"DELEGA\n\n{legale.con()}, {estremi}, a rappresentarlo/a e difenderlo/a nel giudizio avente ad oggetto: {oggetto_causa},\n\n"
             f"{clausola_tipo}.\n\n"
-            "Elegge domicilio presso lo studio del predetto difensore e, ai fini delle comunicazioni e notificazioni, "
-            "all'indirizzo PEC dello stesso risultante da pubblici elenchi."
+            f"Elegge domicilio presso lo studio {legale.concorda('del predetto difensore', 'dei predetti difensori')} e, ai fini "
+            f"delle comunicazioni e notificazioni, all'indirizzo PEC {legale.concorda('dello stesso', 'degli stessi')} "
+            "risultante da pubblici elenchi."
         )
-        certificazione = f"\n\nÈ vera la firma apposta in mia presenza.\n{con_titolo_avv(avvocato)}"
+        certificazione = f"\n\nÈ vera la firma apposta in mia presenza.\n{legale}"
         norme = "Artt. 83 e 365 c.p.c. — Procura alle liti"
         da_verificare = [
             "NON usare questa bozza per il ricorso per cassazione: serve una procura speciale a un avvocato iscritto "
@@ -1369,8 +1371,16 @@ def procura_alle_liti(
         modello = _PROCURE_FUORI_GIUDIZIO[tipo]
         intestazione = modello["intestazione"]
         # In the first person of the deed the lawyer is a complement: «conferisce procura all'Avv.», «delega l'Avv.»
-        legale = difensore if tipo == "mediazione_sostanziale" else f"al{difensore}"
-        conferimento = modello["conferimento"].format(avvocato=legale, oggetto=oggetto_causa)
+        conferimento = modello["conferimento"].format(
+            avvocato=f"{legale.con('' if tipo == 'mediazione_sostanziale' else 'a')}, {estremi}",
+            oggetto=oggetto_causa,
+            assista=legale.concorda("assista", "assistano"),
+            il_difensore=legale.concorda("il difensore", "i difensori"),
+            al_difensore=legale.concorda("al difensore", "ai difensori"),
+            come_avvocato=legale.concorda("come avvocato", "come avvocati"),
+            il_delegato=legale.concorda("il delegato è", "i delegati sono"),
+            gli_conferisce=legale.concorda("e gli/le conferisce", "e conferisce loro", "e le conferisce"),
+        )
         norme = modello["norme"]
         da_verificare = [
             *modello["verifica"],
@@ -1438,12 +1448,13 @@ def attestazione_conformita(
         tipo_attestazione = "copia informatica estratta dal fascicolo informatico"
         norma_specifica = "art. 196-octies disp. att. c.p.c. (copia estratta dal fascicolo informatico)"
 
+    legale = Legale(avvocato)
     testo = f"""ATTESTAZIONE DI CONFORMITA'
 (Artt. 196-octies, 196-novies e 196-undecies disp. att. c.p.c.)
 
-Il sottoscritto {con_titolo_avv(avvocato)}, in qualità di difensore di parte nel procedimento indicato in atti,
+{legale.sottoscritto} {legale}, in qualità di {legale.concorda('difensore', 'difensori')} di parte nel procedimento indicato in atti,
 
-ATTESTA
+{legale.concorda('ATTESTA', 'ATTESTANO')}
 
 ai sensi dell'{norma_specifica}, che la {tipo_attestazione} del seguente documento:
 
@@ -1457,7 +1468,7 @@ La presente attestazione è resa ai sensi dell'art. 196-undecies delle disposizi
 
 Luogo e data _______________
 
-{con_titolo_avv(avvocato)}
+{Legale(avvocato)}
 (firmato digitalmente)"""
 
     return {
@@ -1517,10 +1528,12 @@ def relata_notifica_pec(
     cf_avv = cf_avvocato or _
     parte = parte_assistita or _
     cfp = cf_parte or _
+    legale = Legale(avvocato)
     elenco = elenco_pubblico or "INI-PEC, ReGIndE o Registro Imprese (indicare quello effettivo)"
     if atto_analogico:
         attestazione = (
-            "5. Che l'atto notificato è copia informatica di un documento formato su supporto analogico e ne attesto "
+            "5. Che l'atto notificato è copia informatica di un documento formato su supporto analogico e ne "
+            f"{legale.concorda('attesto', 'attestiamo')} "
             "la conformità all'originale ai sensi dell'art. 3-bis co. 2 e co. 5 lett. g) della L. 53/1994 e "
             "dell'art. 196-undecies disp. att. c.p.c. (attestazione inserita nella presente relazione)."
         )
@@ -1537,9 +1550,9 @@ def relata_notifica_pec(
     testo = f"""RELATA DI NOTIFICAZIONE A MEZZO PEC
 (L. 21 gennaio 1994, n. 53, art. 3-bis)
 
-Il sottoscritto {con_titolo_avv(avvocato)}, C.F. {cf_avv}, quale difensore di {parte}, C.F./P.IVA {cfp}, parte che ha conferito la procura alle liti, ai sensi degli artt. 1 e 3-bis della L. 53/1994 (per la notificazione a mezzo PEC non occorre l'autorizzazione del Consiglio dell'Ordine, richiesta solo per la notifica a mezzo posta),
+{legale.sottoscritto} {legale}, C.F. {cf_avv}, {legale.concorda('quale difensore', 'quali difensori')} di {parte}, C.F./P.IVA {cfp}, parte che ha conferito la procura alle liti, ai sensi degli artt. 1 e 3-bis della L. 53/1994 (per la notificazione a mezzo PEC non occorre l'autorizzazione del Consiglio dell'Ordine, richiesta solo per la notifica a mezzo posta),
 
-CERTIFICA
+{legale.concorda('CERTIFICA', 'CERTIFICANO')}
 
 di aver notificato in data {data_fmt} a mezzo posta elettronica certificata il seguente atto:
 
@@ -1552,9 +1565,9 @@ Indirizzo PEC: {pec_destinatario}
 
 L'indirizzo PEC del destinatario è stato estratto dall'elenco: {elenco} (L. 53/1994, art. 3-bis co. 1 e co. 5 lett. f).
 {ruolo}
-DICHIARA
+{legale.concorda('DICHIARA', 'DICHIARANO')}
 
-1. Che il messaggio di posta elettronica certificata è stato inviato da un indirizzo PEC del sottoscritto risultante da pubblici elenchi, con l'oggetto «notificazione ai sensi della legge n. 53 del 1994»;
+1. Che il messaggio di posta elettronica certificata è stato inviato da un indirizzo PEC {legale.concorda('del sottoscritto', 'dei sottoscritti', 'della sottoscritta')} risultante da pubblici elenchi, con l'oggetto «notificazione ai sensi della legge n. 53 del 1994»;
 2. Che la presente relazione è redatta su documento informatico separato, sottoscritto con firma digitale e allegato al messaggio;
 3. Che la ricevuta di accettazione e la ricevuta di avvenuta consegna sono conservate agli atti;
 4. Che l'atto è allegato al messaggio di posta elettronica certificata;
@@ -1564,7 +1577,7 @@ Ai sensi dell'art. 3-bis co. 3 della L. 53/1994 e dell'art. 147 co. 3 c.p.c., la
 
 Luogo e data {_}
 
-{con_titolo_avv(avvocato)}
+{Legale(avvocato)}
 (firmato digitalmente)"""
 
     return {
@@ -1676,11 +1689,11 @@ NOTE DI TRATTAZIONE SCRITTA
 (Art. 127-ter c.p.c.)
 
 Nell'interesse di: {parte}
-Difeso da: {con_titolo_avv(avvocato)}
+Difeso da: {Legale(avvocato)}
 
 ***
 
-Il sottoscritto difensore, in esecuzione del provvedimento del {data_provvedimento or _} con cui il Giudice ha sostituito l'udienza del {data_udienza_sostituita or _} con il deposito di note scritte ai sensi dell'art. 127-ter c.p.c., e nel termine perentorio assegnato del {termine_deposito or _}, deposita le seguenti
+{Legale(avvocato).concorda('Il sottoscritto difensore', 'I sottoscritti difensori')}, in esecuzione del provvedimento del {data_provvedimento or _} con cui il Giudice ha sostituito l'udienza del {data_udienza_sostituita or _} con il deposito di note scritte ai sensi dell'art. 127-ter c.p.c., e nel termine perentorio assegnato del {termine_deposito or _}, {Legale(avvocato).concorda('deposita', 'depositano')} le seguenti
 
 NOTE SCRITTE
 
@@ -1702,7 +1715,7 @@ Con osservanza.
 
 Luogo e data _______________
 
-{con_titolo_avv(avvocato)}"""
+{Legale(avvocato)}"""
 
     return {
         "testo": testo,
@@ -2327,8 +2340,9 @@ def istanza_visibilita_fascicolo(
         motivo: Motivo della richiesta: 'costituzione' (per predisporre la difesa),
                 'consultazione' (per interessi della parte), 'intervento' (ex art. 105 c.p.c.)
     """
+    legale = Legale(avvocato)
     motivi_testo = {
-        "costituzione": "di doversi costituire nel procedimento sopra indicato in qualità di difensore della parte convenuta/resistente e necessitando pertanto di prendere visione degli atti contenuti nel fascicolo telematico per predisporre la propria difesa",
+        "costituzione": f"di doversi costituire nel procedimento sopra indicato in qualità di {legale.concorda('difensore', 'difensori')} della parte convenuta/resistente e necessitando pertanto di prendere visione degli atti contenuti nel fascicolo telematico per predisporre la propria difesa",
         "consultazione": "di avere interesse alla consultazione del fascicolo telematico del procedimento sopra indicato ai fini della tutela degli interessi della parte assistita",
         "intervento": "di doversi costituire nel procedimento sopra indicato mediante atto di intervento ex art. 105 c.p.c. e necessitando pertanto di prendere visione degli atti del fascicolo telematico",
     }
@@ -2346,19 +2360,19 @@ R.G. n. {rg_numero}
 
 ***
 
-Il sottoscritto {con_titolo_avv(avvocato)}, C.F. ___, del Foro di ___, con studio in ___, PEC: ___,
+{legale.sottoscritto} {legale}, C.F. ___, del Foro di ___, con studio in ___, PEC: ___,
 
 nell'interesse di {parte}, C.F. ___,
 
-ESPONE
+{legale.concorda('ESPONE', 'ESPONGONO')}
 
 {motivo_desc};
 
-che allo stato attuale il fascicolo telematico non risulta visibile al sottoscritto difensore, non essendosi ancora costituito in giudizio;
+che allo stato attuale il fascicolo telematico non risulta visibile {legale.concorda('al sottoscritto difensore, non essendosi ancora costituito', 'ai sottoscritti difensori, non essendosi ancora costituiti')} in giudizio;
 
-CHIEDE
+{legale.concorda('CHIEDE', 'CHIEDONO')}
 
-che venga concessa la visibilità del fascicolo telematico relativo al procedimento R.G. n. {rg_numero}, al fine di consentire al sottoscritto difensore di prendere visione degli atti e documenti in esso contenuti.
+che venga concessa la visibilità del fascicolo telematico relativo al procedimento R.G. n. {rg_numero}, al fine di consentire {legale.concorda('al sottoscritto difensore', 'ai sottoscritti difensori')} di prendere visione degli atti e documenti in esso contenuti.
 
 Si allega copia del mandato difensivo.
 
@@ -2366,7 +2380,7 @@ Con osservanza.
 
 [Luogo], [Data]
 
-{con_titolo_avv(avvocato)}
+{Legale(avvocato)}
 (firmato digitalmente)"""
 
     return {
