@@ -65,6 +65,39 @@ class TestFatturaProfessionista:
         r = _call("fattura_professionista", imponibile=1000.0, tipo=tipo)
         assert ("prestazioni sanitarie" in r["nota"]) is atteso
 
+    @pytest.mark.parametrize("tipo,data,contributo,totale,netto,norma", [
+        # 1.000 + 4% + bollo 2 = 1.042; withholding 20% of 1.000 = 200.
+        ("psicologo", "2027-01-02", 40.0, 1042.0, 842.0, "art. 37"),
+        ("psicologo", "2026-12-31", 20.0, 1022.0, 822.0, "art. 10"),
+        ("medico", "2027-01-02", 0.0, 1002.0, 802.0, "art. 37"),
+        # The INPS 4% is fee, so it is withheld on: 20% of 1.040 = 208.
+        ("gestione_separata", "2027-01-02", 40.0, 1042.0, 834.0, "art. 37"),
+    ])
+    def test_prestazione_sanitaria_esente(self, tipo, data, contributo, totale, netto, norma):
+        r = _call("fattura_professionista", imponibile=1000.0, tipo=tipo, data_fattura=data, esente_iva=True)
+        assert r["iva"] == 0.0 and r["bollo"] == 2.0
+        assert r["contributo_previdenziale"] == pytest.approx(contributo)
+        assert r["totale_fattura"] == pytest.approx(totale)
+        assert r["netto_a_pagare"] == pytest.approx(netto)
+        assert norma in r["nota"] and "paziente privato" in r["nota"]
+        assert sum(v["importo"] for v in r["voci"]) == pytest.approx(netto)
+        assert not any("IVA" in v["voce"] for v in r["voci"])
+
+    @pytest.mark.parametrize("imponibile,bollo", [(74.49, 0.0), (74.50, 2.0)])
+    def test_esente_soglia_bollo_contributo_compreso(self, imponibile, bollo):
+        # 74,49 + 2,98 = 77,47: not above the threshold; 74,50 + 2,98 = 77,48.
+        r = _call("fattura_professionista", imponibile=imponibile, tipo="psicologo",
+                  data_fattura="2027-01-02", esente_iva=True)
+        assert r["bollo"] == bollo
+
+    @pytest.mark.parametrize("tipo", ["geometra", "ingegnere", "commercialista"])
+    def test_esente_solo_professioni_sanitarie(self, tipo):
+        assert "errore" in _call("fattura_professionista", imponibile=1000.0, tipo=tipo, esente_iva=True)
+
+    def test_forfettario_esente_stessi_importi(self):
+        args = dict(imponibile=1000.0, tipo="psicologo", regime="forfettario", data_fattura="2027-01-02")
+        assert _call("fattura_professionista", **args, esente_iva=True) == _call("fattura_professionista", **args)
+
     def test_forfettario_con_bollo(self):
         r = _call("fattura_professionista", imponibile=200.0, tipo="commercialista", regime="forfettario")
         assert r["regime"] == "forfettario"

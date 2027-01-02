@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (fattura: prestazioni sanitarie esenti da IVA)
+- `fattura_professionista`: nuovo parametro `esente_iva` per le prestazioni sanitarie di psicologi, medici e professionisti sanitari in gestione separata (art. 37 co. 1 lett. t D.Lgs. 10/2026). Niente IVA, contributo della cassa compreso (art. 27 co. 7), e bollo di 2 € oltre 77,47 €. La nota ricorda che il paziente privato non applica la ritenuta. Senza il parametro gli importi non cambiano.
+
 ### Fixed (fattura dei professionisti, TAR, disegni di legge, ATECO)
 - `fattura_professionista`: contributo integrativo dei geometri al 5% (era 4%: su 1.000 € il netto è 1.081,00 € e non 1.068,80 €); psicologi 2% fino al 31/12/2026 e 4% sulle fatture emesse dal 1/1/2027 (era 5%), con il nuovo parametro `data_fattura`; medici senza contributo in fattura, perché l'ENPAM non ne prevede uno (era 4%). Per psicologi e medici un avviso ricorda che le prestazioni sanitarie sono esenti da IVA (art. 37 co. 1 lett. t D.Lgs. 10/2026), mentre il calcolo la applica. Fonti: siti e guide delle casse, riscontrati il 2/1/2027.
 - `cerca_giurisprudenza_amministrativa`: una frase tra virgolette è cercata esatta. Prima le virgolette non avevano effetto: «valutazione di impatto ambientale» dava 22.422 provvedimenti con quelle parole sparse, ora 10.856 con la frase.

@@ -46,6 +46,9 @@ _CONTRIBUTO_PREVIDENZIALE = {
     },
     "medico": {"cassa": "ENPAM (nessun contributo integrativo)", "aliquota": 0.0, "ritenuta": False},
 }
+#: Chi puo' rendere prestazioni sanitarie esenti da IVA: in gestione separata stanno le professioni
+#: sanitarie senza cassa (es. fisioterapisti).
+_PROFESSIONI_SANITARIE = ("psicologo", "medico", "gestione_separata")
 #: Compatibilita' con i lettori esterni della vecchia mappa.
 _RIVALSA_INPS = {k: v["aliquota"] for k, v in _CONTRIBUTO_PREVIDENZIALE.items()}
 
@@ -232,29 +235,36 @@ def fattura_professionista(
     tipo: str = "ingegnere",
     regime: str = "ordinario",
     data_fattura: str = "",
+    esente_iva: bool = False,
 ) -> dict:
     """Calcola fattura per professionista (non avvocato) con contributo previdenziale, IVA e ritenuta.
     Vigenza: DPR 633/1972 (IVA); DPR 600/1973 art. 25 (ritenuta d'acconto 20%); L. 190/2014
     (forfettario); dal 1/1/2027 rispettivamente D.Lgs. 10/2026, art. 38 D.Lgs. 33/2025 e artt. 232-243 D.Lgs. 117/2026; art. 1 co. 212 L. 662/1996 (rivalsa INPS 4% della gestione separata, soggetta
     a ritenuta); leggi istitutive delle casse per il contributo integrativo (non soggetto a ritenuta).
+    Prestazioni sanitarie esenti: art. 37 co. 1 lett. t D.Lgs. 10/2026 (fino al 31/12/2026 art. 10 co. 1 n. 18 DPR 633/1972),
+    contributo della cassa compreso (art. 27 co. 7); bollo di 2 euro oltre 77,47 euro (DPR 642/1972; dal 1/1/2027
+    art. 139 e allegato 3 D.Lgs. 123/2025).
     Precisione: ESATTO per IVA 22%, ritenuta 20% e rivalsa INPS 4%, con arrotondamento commerciale al
     centesimo (mezzo centesimo per eccesso); INDICATIVO per le aliquote del contributo integrativo delle
     casse di categoria (ingegneri, architetti, commercialisti e consulenti del lavoro 4%; geometri 5%;
     psicologi 2% fino al 31/12/2026 e 4% dalle fatture del 1/1/2027; medici nessuno), da verificare sul
     regolamento della cassa, e per il forfettario, dove il
-    bollo di 2 euro riaddebitato non entra nella base del contributo (la prassi lo include: da chiarire).
+    bollo di 2 euro riaddebitato non entra nella base del contributo (la prassi lo include: da chiarire); nelle
+    fatture esenti il bollo riaddebitato non entra nella base della ritenuta.
 
     Args:
         imponibile: Compenso professionale in euro (€, imponibile)
         tipo: Tipo professionista: 'gestione_separata' (senza cassa: rivalsa INPS 4%, soggetta a
               ritenuta), 'ingegnere', 'architetto', 'geometra', 'commercialista', 'consulente_lavoro',
               'psicologo' (contributo integrativo della cassa, non soggetto a ritenuta), 'medico'
-              (nessun contributo in fattura). Per psicologo e medico il calcolo applica l'IVA: le
-              prestazioni sanitarie alla persona sono esenti (art. 37 co. 1 lett. t D.Lgs. 10/2026,
-              già art. 10 co. 1 n. 18 DPR 633/1972)
+              (nessun contributo in fattura)
         regime: Regime fiscale: 'ordinario' (IVA 22% + ritenuta 20%) o 'forfettario' (no IVA, no ritenuta, bollo se >77.47€)
         data_fattura: Data di emissione (AAAA-MM-GG), vuota = oggi: sceglie l'aliquota degli psicologi, cambiata dal
             1/1/2027. Per le altre casse vale sempre l'aliquota attuale
+        esente_iva: True per le prestazioni sanitarie di diagnosi, cura e riabilitazione della persona: niente IVA,
+            bollo di 2 euro oltre 77,47 euro. Solo per 'psicologo', 'medico' e 'gestione_separata' (es.
+            fisioterapisti). Non vale per medicina legale, perizie, formazione, consulenza aziendale
+            Nel forfettario non cambia gli importi (già senza IVA)
     """
     if imponibile < 0:
         return {"errore": "Imponibile deve essere positivo"}
@@ -262,6 +272,8 @@ def fattura_professionista(
         return {"errore": f"Tipo professionista non valido. Valori: {list(_CONTRIBUTO_PREVIDENZIALE.keys())}"}
     if regime not in ("ordinario", "forfettario"):
         return {"errore": "Regime deve essere 'ordinario' o 'forfettario'"}
+    if esente_iva and tipo not in _PROFESSIONI_SANITARIE:
+        return {"errore": f"esente_iva vale solo per le prestazioni sanitarie. Tipi: {', '.join(_PROFESSIONI_SANITARIE)}"}
 
     previdenza = _CONTRIBUTO_PREVIDENZIALE[tipo]
     aliquota_rivalsa = previdenza["aliquota"]
@@ -286,8 +298,42 @@ def fattura_professionista(
         voci.append({"voce": f"{previdenza['cassa']} {aliquota_rivalsa}%", "importo": rivalsa})
 
     if regime == "ordinario":
-        iva = _q2(_d(base_imponibile_iva) * 22 / 100)
         ritenuta = _q2(_d(base_ritenuta) * 20 / 100)
+        if esente_iva:
+            # Il contributo della cassa segue il regime IVA del compenso (art. 27 co. 7 D.Lgs. 10/2026)
+            bollo = 2.0 if base_imponibile_iva > 77.47 else 0.0
+            totale_fattura = _q2(_d(base_imponibile_iva) + _d(bollo))
+            if bollo:
+                voci.append({"voce": "Imposta di bollo", "importo": bollo})
+            voci.append({"voce": "Ritenuta d'acconto 20% (-)", "importo": -ritenuta})
+            norma = (
+                "art. 10 co. 1 n. 18 DPR 633/1972" if (emissione or _clock.today()) <= date(2026, 12, 31)
+                else "art. 37 co. 1 lett. t D.Lgs. 10/2026"
+            )
+            return {
+                "tipo_professionista": tipo,
+                "cassa": previdenza["cassa"],
+                "regime": regime,
+                "esente_iva": True,
+                "imponibile": imponibile,
+                "contributo_previdenziale": rivalsa,
+                "rivalsa_inps": rivalsa,
+                "base_imponibile": base_imponibile_iva,
+                "iva": 0.0,
+                "bollo": bollo,
+                "base_ritenuta": base_ritenuta,
+                "ritenuta_acconto": ritenuta,
+                "totale_fattura": totale_fattura,
+                "netto_a_pagare": _q2(_d(totale_fattura) - _d(ritenuta)),
+                "voci": voci,
+                "nota": (
+                    f"Operazione esente da IVA, {norma}: solo per prestazioni di diagnosi, cura e riabilitazione "
+                    "della persona (non medicina legale, perizie, formazione o consulenza). La ritenuta la applica "
+                    "il committente sostituto d'imposta (impresa, studio, ente): il paziente privato non la applica "
+                    "e paga l'intero totale_fattura."
+                ),
+            }
+        iva = _q2(_d(base_imponibile_iva) * 22 / 100)
         totale = _q2(_d(base_imponibile_iva) + _d(iva) - _d(ritenuta))
 
         voci.append({"voce": "IVA 22%", "importo": iva})
@@ -313,7 +359,8 @@ def fattura_professionista(
                    else "Il contributo integrativo di cassa e' escluso dalla base della ritenuta." if aliquota_rivalsa
                    else "L'ENPAM non prevede un contributo integrativo in fattura.")
                 + (" Calcolo con IVA 22%: le prestazioni sanitarie alla persona sono invece esenti "
-                   "(art. 37 co. 1 lett. t D.Lgs. 10/2026; fino al 31/12/2026 art. 10 co. 1 n. 18 DPR 633/1972)."
+                   "(art. 37 co. 1 lett. t D.Lgs. 10/2026; fino al 31/12/2026 art. 10 co. 1 n. 18 DPR 633/1972): "
+                   "usare esente_iva=True."
                    if tipo in ("psicologo", "medico") else "")
             ),
         }

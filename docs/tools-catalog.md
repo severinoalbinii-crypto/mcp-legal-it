@@ -252,7 +252,7 @@ descrizione di ogni tool.
 
 | Tool | Firma | Descrizione |
 |------|-------|-------------|
-| `fattura_professionista` | `fattura_professionista(imponibile: float, tipo: str = "ingegnere", regime: str = "ordinario", data_fattura: str = "")` | Fattura professionista non-avvocato: rivalsa INPS o contributo integrativo della cassa (2-5%), IVA 22%, ritenuta 20%. |
+| `fattura_professionista` | `fattura_professionista(imponibile: float, tipo: str = "ingegnere", regime: str = "ordinario", data_fattura: str = "", esente_iva: bool = False)` | Fattura professionista non-avvocato: rivalsa INPS o contributo integrativo della cassa (2-5%), IVA 22%, ritenuta 20%. |
 | `compenso_ctu` | `compenso_ctu(tipo_incarico: str, valore_causa: float \| None = None, ore_lavoro: float \| None = None)` | Compenso indicativo CTU nominato dal giudice (range min-max per incarico). |
 | `spese_mediazione` | `spese_mediazione(valore_controversia: float, esito: str = "positivo")` | Indennità di mediazione civile per scaglione DM 150/2023. |
 | `compenso_orario` | `compenso_orario(tariffa_oraria: float, ore: int, minuti: int = 0, arrotondamento: str = "mezz_ora")` | Compenso professionale a ore con arrotondamento per eccesso. |
