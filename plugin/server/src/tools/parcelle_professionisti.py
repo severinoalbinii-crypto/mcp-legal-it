@@ -2,8 +2,10 @@
 mediazione civile (DM 150/2023), Enasarco, curatore fallimentare (DM 30/2012)."""
 
 import math
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
+from src.lib import _clock
 from src.lib._numeri import numero_it
 from src.server import mcp
 
@@ -25,17 +27,24 @@ def _q2(valore) -> float:
 # Due regimi diversi: la rivalsa INPS 4% della gestione separata (professionisti senza cassa,
 # art. 1 co. 212 L. 662/1996) e' parte del compenso e quindi soggetta a ritenuta d'acconto;
 # il contributo integrativo delle casse di categoria (Inarcassa, CIPAG, CNPADC, ENPACL,
-# ENPAP, ENPAM) e' soggetto a IVA ma NON a ritenuta d'acconto. Le aliquote delle casse sono
-# quelle piu' diffuse e vanno verificate sul regolamento della cassa.
+# ENPAP) e' soggetto a IVA ma NON a ritenuta d'acconto. L'ENPAM non ne ha uno: il medico non
+# aggiunge percentuali in fattura (guide ENPAM; il 4% degli specialisti esterni sul fatturato
+# SSN delle strutture accreditate e' a loro carico, non del paziente).
+# Aliquote riscontrate il 2027-01-02 sui siti delle casse: CIPAG 5%, dal 2021 anche verso la PA;
+# ENPAP 2% fino al 31/12/2026 e 4% sulle fatture emesse dal 1/1/2027; Inarcassa, CNPADC, ENPACL 4%.
+# "fino_al": (ultimo giorno, aliquota) valida prima di quella corrente.
 _CONTRIBUTO_PREVIDENZIALE = {
     "gestione_separata": {"cassa": "INPS Gestione separata (rivalsa)", "aliquota": 4.0, "ritenuta": True},
     "ingegnere": {"cassa": "Inarcassa (contributo integrativo)", "aliquota": 4.0, "ritenuta": False},
     "architetto": {"cassa": "Inarcassa (contributo integrativo)", "aliquota": 4.0, "ritenuta": False},
-    "geometra": {"cassa": "CIPAG (contributo integrativo)", "aliquota": 4.0, "ritenuta": False},
+    "geometra": {"cassa": "CIPAG (contributo integrativo)", "aliquota": 5.0, "ritenuta": False},
     "commercialista": {"cassa": "CNPADC (contributo integrativo)", "aliquota": 4.0, "ritenuta": False},
     "consulente_lavoro": {"cassa": "ENPACL (contributo integrativo)", "aliquota": 4.0, "ritenuta": False},
-    "psicologo": {"cassa": "ENPAP (contributo integrativo)", "aliquota": 5.0, "ritenuta": False},
-    "medico": {"cassa": "ENPAM (contributo integrativo)", "aliquota": 4.0, "ritenuta": False},
+    "psicologo": {
+        "cassa": "ENPAP (contributo integrativo)", "aliquota": 4.0, "ritenuta": False,
+        "fino_al": (date(2026, 12, 31), 2.0),
+    },
+    "medico": {"cassa": "ENPAM (nessun contributo integrativo)", "aliquota": 0.0, "ritenuta": False},
 }
 #: Compatibilita' con i lettori esterni della vecchia mappa.
 _RIVALSA_INPS = {k: v["aliquota"] for k, v in _CONTRIBUTO_PREVIDENZIALE.items()}
@@ -222,6 +231,7 @@ def fattura_professionista(
     imponibile: float,
     tipo: str = "ingegnere",
     regime: str = "ordinario",
+    data_fattura: str = "",
 ) -> dict:
     """Calcola fattura per professionista (non avvocato) con contributo previdenziale, IVA e ritenuta.
     Vigenza: DPR 633/1972 (IVA); DPR 600/1973 art. 25 (ritenuta d'acconto 20%); L. 190/2014
@@ -229,15 +239,22 @@ def fattura_professionista(
     a ritenuta); leggi istitutive delle casse per il contributo integrativo (non soggetto a ritenuta).
     Precisione: ESATTO per IVA 22%, ritenuta 20% e rivalsa INPS 4%, con arrotondamento commerciale al
     centesimo (mezzo centesimo per eccesso); INDICATIVO per le aliquote del contributo integrativo delle
-    casse di categoria (4-5%), da verificare sul regolamento della cassa, e per il forfettario, dove il
+    casse di categoria (ingegneri, architetti, commercialisti e consulenti del lavoro 4%; geometri 5%;
+    psicologi 2% fino al 31/12/2026 e 4% dalle fatture del 1/1/2027; medici nessuno), da verificare sul
+    regolamento della cassa, e per il forfettario, dove il
     bollo di 2 euro riaddebitato non entra nella base del contributo (la prassi lo include: da chiarire).
 
     Args:
         imponibile: Compenso professionale in euro (€, imponibile)
         tipo: Tipo professionista: 'gestione_separata' (senza cassa: rivalsa INPS 4%, soggetta a
               ritenuta), 'ingegnere', 'architetto', 'geometra', 'commercialista', 'consulente_lavoro',
-              'psicologo', 'medico' (contributo integrativo della cassa, non soggetto a ritenuta)
+              'psicologo' (contributo integrativo della cassa, non soggetto a ritenuta), 'medico'
+              (nessun contributo in fattura). Per psicologo e medico il calcolo applica l'IVA: le
+              prestazioni sanitarie alla persona sono esenti (art. 37 co. 1 lett. t D.Lgs. 10/2026,
+              già art. 10 co. 1 n. 18 DPR 633/1972)
         regime: Regime fiscale: 'ordinario' (IVA 22% + ritenuta 20%) o 'forfettario' (no IVA, no ritenuta, bollo se >77.47€)
+        data_fattura: Data di emissione (AAAA-MM-GG), vuota = oggi: sceglie l'aliquota degli psicologi, cambiata dal
+            1/1/2027. Per le altre casse vale sempre l'aliquota attuale
     """
     if imponibile < 0:
         return {"errore": "Imponibile deve essere positivo"}
@@ -248,15 +265,25 @@ def fattura_professionista(
 
     previdenza = _CONTRIBUTO_PREVIDENZIALE[tipo]
     aliquota_rivalsa = previdenza["aliquota"]
+    if data_fattura:
+        try:
+            emissione = date.fromisoformat(data_fattura)
+        except ValueError:
+            return {"errore": f"data_fattura non valida: {data_fattura}. Formato: AAAA-MM-GG"}
+    else:
+        emissione = None
+    if "fino_al" in previdenza:
+        ultimo_giorno, aliquota_precedente = previdenza["fino_al"]
+        if (emissione or _clock.today()) <= ultimo_giorno:
+            aliquota_rivalsa = aliquota_precedente
     rivalsa = _q2(_d(imponibile) * _d(aliquota_rivalsa) / 100)
     base_imponibile_iva = _q2(_d(imponibile) + _d(rivalsa))
     # La rivalsa INPS e' compenso e sconta la ritenuta; il contributo integrativo di cassa no
     base_ritenuta = base_imponibile_iva if previdenza["ritenuta"] else imponibile
 
-    voci = [
-        {"voce": "Compenso professionale", "importo": imponibile},
-        {"voce": f"{previdenza['cassa']} {aliquota_rivalsa}%", "importo": rivalsa},
-    ]
+    voci = [{"voce": "Compenso professionale", "importo": imponibile}]
+    if aliquota_rivalsa:
+        voci.append({"voce": f"{previdenza['cassa']} {aliquota_rivalsa}%", "importo": rivalsa})
 
     if regime == "ordinario":
         iva = _q2(_d(base_imponibile_iva) * 22 / 100)
@@ -283,7 +310,11 @@ def fattura_professionista(
             "nota": (
                 "Il committente versa la ritenuta d'acconto con F24 (codice tributo 1040). "
                 + ("La rivalsa INPS concorre alla base della ritenuta." if previdenza["ritenuta"]
-                   else "Il contributo integrativo di cassa e' escluso dalla base della ritenuta.")
+                   else "Il contributo integrativo di cassa e' escluso dalla base della ritenuta." if aliquota_rivalsa
+                   else "L'ENPAM non prevede un contributo integrativo in fattura.")
+                + (" Calcolo con IVA 22%: le prestazioni sanitarie alla persona sono invece esenti "
+                   "(art. 37 co. 1 lett. t D.Lgs. 10/2026; fino al 31/12/2026 art. 10 co. 1 n. 18 DPR 633/1972)."
+                   if tipo in ("psicologo", "medico") else "")
             ),
         }
     else:

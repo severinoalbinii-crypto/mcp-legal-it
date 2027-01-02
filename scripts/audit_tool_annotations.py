@@ -128,6 +128,7 @@ LOCAL_LIB_MODULES = {
     "_data",
     "_regime",
     "_egress",
+    "_frasi",
     "_http",
     "_ledger",
     "_numeri",

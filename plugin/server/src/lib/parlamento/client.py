@@ -15,7 +15,7 @@ Quirks verified live (2026-08-25):
 - The Senato WAF blocks bif:contains expressions combining quoted terms with
   'or'/'and' operators (403, SQL-injection heuristics) and Virtuoso rejects
   the UNION workarounds (SP031/5xx). Title search therefore uses plain
-  FILTER(CONTAINS(LCASE(...))) with &&/|| — ~2-3s on a legislature, reliable.
+  FILTER with CONTAINS/REGEX and &&/|| — ~2-3s on a legislature, reliable.
 - Senato literals are typed xsd:string (dates included): plain-literal
   matching silently returns zero rows — always compare with ^^xsd:string.
 - osr:dataLegge carries the sentinel 2100-01-01 for constitutional laws
@@ -37,6 +37,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
+from src.lib._frasi import inflected_stem, phrase_words
 from src.lib._http import retry_request
 
 SENATO_SPARQL_URL = "https://dati.senato.it/sparql"
@@ -120,13 +121,39 @@ def _sanitize_phrase(text: str) -> str:
     return re.sub(r"\s+", " ", cleaned).strip()
 
 
+#: What may stand between two words of a phrase: an elision ("dell'") or a word of up to five
+#: letters ("della"). The Senato WAF answers 403 to a regex that lists the single prepositions
+#: or holds an unpaired apostrophe, hence this looser form (checked live on 2027-01-02).
+_GAP = " ([a-z]+[^a-z ]+|[a-z]{1,5} )?"
+
+
+def _title_condition(term: str) -> str:
+    """One condition on the title: `term` as written, or in the singular or the plural.
+
+    "locazione breve" finds "locazioni brevi"; a phrase also ignores the articles and
+    prepositions between its words ("tutela dell'ambiente", "tutela ambiente"). The plain
+    substring always stays valid, so a truncated word or an act number works as before.
+    """
+    literal = f'CONTAINS(LCASE(STR(?titolo)), "{term}")'
+    words = phrase_words(term)
+    stems = [inflected_stem(w) for w in words]
+    if not any(stems) and len(words) == 1:
+        return literal  # nothing to inflect: a number, an acronym, a truncated word
+    pattern = _GAP.join(
+        f"{stem}[aeiouh]{{1,3}}" if stem else re.sub(r"[^0-9a-zà-ÿ]", ".", word)
+        for word, stem in zip(words, stems)
+    )
+    # Whole last word, or the stem of "ambiente" would match "ambientale".
+    return f'({literal} || REGEX(LCASE(STR(?titolo)), "{pattern}([^a-z]|$)"))'
+
+
 def _title_filter_expr(groups: list[list[str]]) -> str:
     """FILTER body for the title search: OR (||) of AND-groups (&&).
 
     Deliberately NOT bif:contains: the Senato WAF 403s expressions that mix
     quoted terms with 'or'/'and' operators (SQL-injection heuristics), and
-    Virtuoso rejects the UNION workarounds. Plain CONTAINS over one
-    legislature's titles answers in ~2-3s.
+    Virtuoso rejects the UNION workarounds. CONTAINS and REGEX over
+    one legislature's titles answer in ~1-3s.
     """
     parts = []
     for group in groups:
@@ -138,7 +165,7 @@ def _title_filter_expr(groups: list[list[str]]) -> str:
         ]
         if terms:
             parts.append(
-                "(" + " && ".join(f'CONTAINS(LCASE(STR(?titolo)), "{t}")' for t in terms) + ")"
+                "(" + " && ".join(_title_condition(t) for t in terms) + ")"
             )
     return " || ".join(parts)
 

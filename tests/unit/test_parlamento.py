@@ -14,6 +14,7 @@ Endpoint quirks the tests pin down:
 - dataLegge carries the sentinel 2100-01-01 for pending constitutional laws
 """
 
+import re
 import copy
 import json
 from pathlib import Path
@@ -99,7 +100,44 @@ class TestSanitizePhrase:
 class TestTitleFilterExpr:
     def test_single_phrase(self):
         expr = _title_filter_expr([["intelligenza artificiale"]])
-        assert expr == '(CONTAINS(LCASE(STR(?titolo)), "intelligenza artificiale"))'
+        assert 'CONTAINS(LCASE(STR(?titolo)), "intelligenza artificiale")' in expr
+
+    @staticmethod
+    def _matches(term: str, title: str) -> bool:
+        """Evaluate the filter of one term on a title, as the endpoint would."""
+        expr, title = _title_filter_expr([[term]]), title.lower()
+        literal = re.search(r'CONTAINS\(LCASE\(STR\(\?titolo\)\), "([^"]*)"\)', expr).group(1)
+        regex = re.search(r'REGEX\(LCASE\(STR\(\?titolo\)\), "([^"]*)"\)', expr)
+        return literal in title or bool(regex and re.search(regex.group(1), title))
+
+    @pytest.mark.parametrize("term,title", [
+        ("locazione breve", "Disciplina delle locazioni brevi"),
+        ("locazioni brevi", "Norme sulla locazione breve"),
+        ("affitto", "Modifiche in materia di affitti"),
+        ("tutela dell'ambiente", "Norme per la tutela di ambienti marini"),
+        ("geometra", "Albo dei geometri"),
+        ("banca", "Testo unico delle banche"),
+        ("locazioni brev", "Disciplina delle locazioni brevi"),  # truncated word
+        ("covid-19", "Emergenza COVID-19"),
+        ("n. 431", "Modifiche alla legge 9 dicembre 1998, n. 431"),
+    ])
+    def test_singular_and_plural(self, term, title):
+        assert self._matches(term, title)
+
+    def test_no_character_the_waf_refuses(self):
+        """Seen live: an unpaired apostrophe in the regex, or a long list of prepositions, gets a 403."""
+        expr = _title_filter_expr([["tutela dell'ambiente"], ["n. 431"], ["consulente tecnico (ctu)"]])
+        for pattern in re.findall(r'REGEX\(LCASE\(STR\(\?titolo\)\), "([^"]*)"\)', expr):
+            assert "'" not in pattern and "\\" not in pattern and len(pattern) < 120
+
+    @pytest.mark.parametrize("term,title", [
+        ("tutela ambiente", "Tutela del lavoro e dell'ambiente"),
+        ("locazione breve", "Brevi norme sulla locazione"),
+        ("locazione breve", "Locazioni brevettate"),
+        ("casa", "Modifiche al caso fortuito"),
+    ])
+    def test_still_a_phrase(self, term, title):
+        assert not self._matches(term, title)
 
     def test_and_group(self):
         expr = _title_filter_expr([["196", "2003"]])

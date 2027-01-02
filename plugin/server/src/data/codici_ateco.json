@@ -44,6 +44,7 @@
     {"codice": "71.11.00", "descrizione": "Attivita degli studi di architettura", "coefficiente": 78},
     {"codice": "71.12.10", "descrizione": "Attivita degli studi di ingegneria", "coefficiente": 78},
     {"codice": "71.12.20", "descrizione": "Servizi di progettazione di ingegneria integrata", "coefficiente": 78},
+    {"codice": "71.12.30", "descrizione": "Attivita tecniche svolte da geometri", "coefficiente": 78},
     {"codice": "71.12.40", "descrizione": "Attivita di studio geologico e di prospezione", "coefficiente": 78},
     {"codice": "71.20.10", "descrizione": "Collaudi e analisi tecniche", "coefficiente": 78},
     {"codice": "72.19.09", "descrizione": "Ricerca e sviluppo sperimentale", "coefficiente": 78},

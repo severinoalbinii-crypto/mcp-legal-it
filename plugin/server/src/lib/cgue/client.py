@@ -21,6 +21,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from src.lib import _clock
+from src.lib._frasi import phrase_pattern, phrase_words
 from src.lib._http import CONNECTION_DROPPED, retry_request
 from src.lib._paging import page, resume_hint
 from bs4 import BeautifulSoup, XMLParsedAsHTMLWarning
@@ -108,34 +109,6 @@ _SUFFIXES = "bis|ter|quater|quinquies"
 _SUFFIXES_SPACED = " bis| ter| quater| quinquies"
 
 
-# Articles and prepositions: the same subject is "valutazione di impatto ambientale" in one
-# title and "valutazione dell'impatto ambientale" in the next.
-_CONNECTIVES = (
-    "di|del|della|delle|dei|degli|dello|a|al|alla|alle|ai|agli|allo|da|dal|dalla|dalle|dai|dagli|dallo|"
-    "in|nel|nella|nelle|nei|negli|nello|con|per|su|sul|sulla|sulle|sui|sugli|sullo|"
-    "il|lo|la|i|gli|le|un|una|uno|e|ed"
-)
-_CONNECTIVE_WORD = re.compile(rf"(?:{_CONNECTIVES})")
-_ELISION = re.compile(r"^(?:[a-z]*l|un|d)['’](?=.)")
-#: What may stand between two words of a phrase, in the SPARQL regex.
-_PHRASE_GAP = f" +(({_CONNECTIVES}) +|([a-z]*l|un|d)('|’) *)*"
-_FINAL_VOWEL = re.compile(r"(?:h?i?[aeo]|h?i)$")
-
-
-def _phrase_words(term: str) -> list[str]:
-    """The words of `term` without articles and prepositions ([term] if nothing else is left)."""
-    words = [_ELISION.sub("", w) for w in term.split()]
-    return [w for w in words if not _CONNECTIVE_WORD.fullmatch(w)] or [term]
-
-
-def _word_pattern(word: str) -> str:
-    """Regex for a word of a phrase, singular or plural ("clausola abusiva", "clausole abusive")."""
-    stem = _FINAL_VOWEL.sub("", word)
-    if word.isalpha() and stem != word and len(stem) >= 4:
-        return f"{stem}(h?i?[aeo]|h?i)"
-    return re.escape(word)
-
-
 def _term_filter(term: str, var: str = "?title") -> str:
     """One FILTER condition that requires `term` in the (lowercased) title.
 
@@ -155,9 +128,9 @@ def _term_filter(term: str, var: str = "?title") -> str:
         tail = f" {suffix}" if suffix else f"({_SUFFIXES_SPACED})?"
         pattern = f"articol[oi] ([0-9]+({_SUFFIXES_SPACED})?(, | e | ed |-))*{number}{tail}([^0-9a-z]|$)"
         return f'REGEX({text}, "{_sparql_literal(pattern)}")'
-    words = _phrase_words(term)
+    words = phrase_words(term)
     if len(words) > 1:
-        pattern = _PHRASE_GAP.join(_word_pattern(w) for w in words)
+        pattern = phrase_pattern(words)
         return f'REGEX({text}, "{_sparql_literal(pattern)}")'
     term = words[0]
     if len(term) <= 4 and re.fullmatch(r"[a-z0-9]+", term):

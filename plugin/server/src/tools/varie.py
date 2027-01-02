@@ -5,6 +5,7 @@ import calendar
 import json
 import os
 import platform
+import re
 import sys
 import unicodedata
 from datetime import date, timedelta
@@ -15,6 +16,7 @@ from src.lib import _cache, _clock, _data, _refusals
 from src.cli_version import package_version
 from src.server import mcp
 from src.lib._data import sourced
+from src.lib._frasi import phrase_pattern, phrase_words
 from src.tool_annotations import READ_ONLY, WRITES_FILES
 
 _DATA = Path(__file__).resolve().parent.parent / "data"
@@ -906,10 +908,17 @@ def ricerca_codici_ateco(keyword: str) -> dict:
         keyword: Parola chiave da cercare nell'archivio ATECO (es. 'ristorante', 'avvocato', 'sviluppatore', 'commercio')
     """
     keyword_lower = keyword.lower().strip()
+    # Singolare o plurale: "geometra" trova "geometri".
+    variante = re.compile(phrase_pattern(phrase_words(keyword_lower)) + r"(?![a-z])") if keyword_lower else None
     risultati = []
 
     for voce in _ATECO:
-        if keyword_lower in voce["descrizione"].lower() or keyword_lower in voce["codice"]:
+        descrizione = voce["descrizione"].lower()
+        if (
+            keyword_lower in descrizione
+            or keyword_lower in voce["codice"]
+            or (variante and variante.search(descrizione))
+        ):
             risultati.append(voce)
 
     if not risultati:

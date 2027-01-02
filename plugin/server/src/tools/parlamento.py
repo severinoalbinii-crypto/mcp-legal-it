@@ -252,7 +252,8 @@ async def cerca_ddl(
 
     Args:
         query: Parole chiave da cercare nei titoli (virgola-separate per più frasi
-            in OR, es. "intelligenza artificiale" o "affitti brevi, locazione turistica")
+            in OR, es. "intelligenza artificiale" o "affitti brevi, locazione turistica");
+            singolare/plurale, articoli e preposizioni non contano, i sinonimi sì
         legislatura: Legislatura (default 19, la corrente)
         ramo: Filtra per ramo in cui pende la fase ("S" Senato, "C" Camera) — default entrambi
         stato: Filtra per stato esatto (es. "esame in comm.", "all'esame assemblea",

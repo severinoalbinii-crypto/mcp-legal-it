@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (fattura dei professionisti, TAR, disegni di legge, ATECO)
+- `fattura_professionista`: contributo integrativo dei geometri al 5% (era 4%: su 1.000 € il netto è 1.081,00 € e non 1.068,80 €); psicologi 2% fino al 31/12/2026 e 4% sulle fatture emesse dal 1/1/2027 (era 5%), con il nuovo parametro `data_fattura`; medici senza contributo in fattura, perché l'ENPAM non ne prevede uno (era 4%). Per psicologi e medici un avviso ricorda che le prestazioni sanitarie sono esenti da IVA (art. 37 co. 1 lett. t D.Lgs. 10/2026), mentre il calcolo la applica. Fonti: siti e guide delle casse, riscontrati il 2/1/2027.
+- `cerca_giurisprudenza_amministrativa`: una frase tra virgolette è cercata esatta. Prima le virgolette non avevano effetto: «valutazione di impatto ambientale» dava 22.422 provvedimenti con quelle parole sparse, ora 10.856 con la frase.
+- `cerca_ddl`, `ddl_su_norma`: singolare/plurale, articoli e preposizioni non contano più («locazione breve» trova «locazioni brevi»). La ricerca alla lettera resta valida, quindi nessun risultato di prima si perde.
+- `ricerca_codici_ateco`: aggiunto 71.12.30 (geometri); la parola cercata vale al singolare e al plurale.
+- `cerca_giurisprudenza_unificata`: la descrizione spiegava ancora la vecchia ricerca delle sentenze UE.
+
 ### Fixed (sentenze UE: ricerca per frase)
 - `cerca_giurisprudenza_cgue` cercava la frase alla lettera: «valutazione di impatto ambientale» saltava i titoli con «valutazione dell'impatto ambientale», e «clausola abusiva» trovava 9 decisioni dal 2023 invece di 103. Ora articoli, preposizioni e singolare/plurale non contano; l'ordine delle parole sì. Vale anche per le parole del filtro `materia`.
 - «IVA» come parola di ricerca era trovata dentro «direttiva»: 188 risultati su 200 non riguardavano l'IVA. Le sigle fino a quattro lettere valgono ora solo come parole intere.

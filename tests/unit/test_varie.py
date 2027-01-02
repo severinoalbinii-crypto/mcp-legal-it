@@ -683,6 +683,12 @@ class TestRicercaCodiciAteco:
         assert r["n_risultati"] >= 1
         assert any("pane" in v["descrizione"].lower() for v in r["risultati"])
 
+    @pytest.mark.parametrize("keyword", ["geometra", "geometri", "Geometra", "71.12.30"])
+    def test_geometra_singolare_e_plurale(self, keyword):
+        r = _call("ricerca_codici_ateco", keyword=keyword)
+        assert [v["codice"] for v in r["risultati"]] == ["71.12.30"]
+        assert r["risultati"][0]["coefficiente"] == 78
+
     def test_trovato_avvocato(self):
         r = _call("ricerca_codici_ateco", keyword="avvoc")
         assert r["n_risultati"] >= 1

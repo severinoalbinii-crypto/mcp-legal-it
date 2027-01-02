@@ -43,8 +43,8 @@ class TestFatturaProfessionista:
         assert_close(r["netto_a_pagare"], 1000 + 40 + 2, tolerance=0.01, label="forf_netto")
 
     def test_psicologo(self):
-        r = _call("fattura_professionista", imponibile=500, tipo="psicologo", regime="ordinario")
-        assert_close(r["rivalsa_inps"], 25.0, tolerance=0.01, label="psi_rivalsa")  # 5%
+        r = _call("fattura_professionista", imponibile=500, tipo="psicologo", regime="ordinario", data_fattura="2027-01-02")
+        assert_close(r["rivalsa_inps"], 20.0, tolerance=0.01, label="psi_rivalsa")  # ENPAP 4%
 
 
 class TestRitenutaAcconto:

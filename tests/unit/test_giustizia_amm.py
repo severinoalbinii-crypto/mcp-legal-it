@@ -339,6 +339,21 @@ class TestBuildSearchParams:
         params = _build_search_params(_PORTLET, query="appalto pubblico")
         assert params[f"_{_PORTLET}_searchtextProvvedimenti"] == "appalto pubblico"
 
+    @pytest.mark.parametrize("query,phrase,words", [
+        ('"valutazione di impatto ambientale"', "valutazione di impatto ambientale", ""),
+        ('eolico "valutazione di impatto ambientale" Molise', "valutazione di impatto ambientale", "eolico Molise"),
+        ("«silenzio assenso» SCIA", "silenzio assenso", "SCIA"),
+        ("“silenzio assenso”", "silenzio assenso", ""),
+        ('"silenzio assenso" "impatto ambientale"', "silenzio assenso", "impatto ambientale"),
+        ('"" "silenzio assenso"', "silenzio assenso", ""),
+        ('"silenzio assenso', "", "silenzio assenso"),  # unbalanced
+        ("tutela dell'ambiente", "", "tutela dell'ambiente"),
+    ])
+    def test_quoted_phrase_has_its_own_field(self, query, phrase, words):
+        params = _build_search_params(_PORTLET, query=query)
+        assert params[f"_{_PORTLET}_searchPhrase"] == phrase
+        assert params[f"_{_PORTLET}_searchtextProvvedimenti"] == words
+
     def test_no_legacy_testolibero_field(self):
         params = _build_search_params(_PORTLET, query="x")
         assert not any("testolibero" in k for k in params)

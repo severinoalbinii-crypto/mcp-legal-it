@@ -253,9 +253,10 @@ async def cerca_giurisprudenza_unificata(
 
     Comportamento per fonte: Cassazione, archivio a finestra mobile di circa cinque anni (a
     settembre 2026 dal 27/09/2021); giustizia amministrativa, il portale non filtra per anno e
-    l'intervallo anno_da-anno_a è applicato sulle 50 decisioni più recenti; CGUE, la query è
-    cercata come sottostringa del titolo (le virgole valgono OR) e, se una frase di più parole non
-    trova nulla, le parole sono cercate tutte insieme nel titolo. Il riepilogo "Fonti consultate"
+    l'intervallo anno_da-anno_a è applicato sulle 50 decisioni più recenti; nella
+    query una frase tra virgolette è cercata esatta; CGUE, la query è cercata come frase nel titolo
+    (le virgole valgono OR; articoli, preposizioni e singolare/plurale non contano) e, se una frase
+    di più parole non trova nulla, le parole sono cercate tutte insieme nel titolo. Il riepilogo "Fonti consultate"
     conta le decisioni distinte e riporta il conteggio mostrato nella sezione.
 
     Args:

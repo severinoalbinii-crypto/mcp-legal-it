@@ -355,6 +355,25 @@ def _extract_form_hidden_fields(html: str, portlet: str) -> dict[str, str]:
     }
 
 
+_RE_QUOTED = re.compile(r'"([^"]*)"|“([^”]*)”|«([^»]*)»')
+_QUOTES = str.maketrans(dict.fromkeys('"“”«»', " "))
+
+
+def _split_quoted(query: str) -> tuple[str, str]:
+    """Split a query into (exact phrase, other words) at its quotation marks.
+
+    The portal ignores quotation marks in the free-text field and searches the words one
+    by one; the exact phrase has a field of its own, which takes a single phrase. The
+    first quoted phrase goes there, the words of any other one join the rest.
+    """
+    phrases = [" ".join("".join(groups).split()) for groups in _RE_QUOTED.findall(query)]
+    phrase = next((p for p in phrases if p), "")
+    rest = _RE_QUOTED.sub(" ", query)
+    others = phrases[phrases.index(phrase) + 1:] if phrase else []
+    words = " ".join([rest.translate(_QUOTES), *others]).split()
+    return phrase, " ".join(words)
+
+
 def _build_search_params(
     portlet: str,
     query: str = "",
@@ -366,13 +385,14 @@ def _build_search_params(
 ) -> dict:
     """Build the POST body using current form state and search fields."""
     prefix = f"_{portlet}_"
+    phrase, words = _split_quoted(query)
     params = dict(form_hidden_fields or {})
     params.update({
-        f"{prefix}searchtextProvvedimenti": query,
+        f"{prefix}searchtextProvvedimenti": words,
         f"{prefix}searchAllWords": "",
         f"{prefix}searchAnyWords": "",
         f"{prefix}searchNotWords": "",
-        f"{prefix}searchPhrase": "",
+        f"{prefix}searchPhrase": phrase,
         f"{prefix}pageSize": str(page_size),
         f"{prefix}TipoProvvedimentoItem": tipo,
         f"{prefix}sedeProvvedimenti": sede,

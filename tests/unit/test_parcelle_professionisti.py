@@ -27,10 +27,43 @@ class TestFatturaProfessionista:
         assert r["totale_fattura"] == pytest.approx(1268.80)
         assert r["netto_a_pagare"] == pytest.approx(1068.80)
 
-    def test_psicologo_rivalsa_5pct(self):
+    def test_geometra_cipag_5pct(self):
+        # Regolamento contribuzione CIPAG: 5%. 1.050 + IVA 231 = 1.281; less 200 withheld = 1.081.
+        r = _call("fattura_professionista", imponibile=1000.0, tipo="geometra")
+        assert r["contributo_previdenziale"] == pytest.approx(50.0)
+        assert r["iva"] == pytest.approx(231.0)
+        assert r["ritenuta_acconto"] == pytest.approx(200.0)
+        assert r["totale_fattura"] == pytest.approx(1281.0)
+        assert r["netto_a_pagare"] == pytest.approx(1081.0)
+
+    @pytest.mark.parametrize("data,contributo", [("2026-12-31", 20.0), ("2027-01-01", 40.0)])
+    def test_psicologo_enpap_per_data_di_emissione(self, data, contributo):
+        r = _call("fattura_professionista", imponibile=1000.0, tipo="psicologo", data_fattura=data)
+        assert r["contributo_previdenziale"] == pytest.approx(contributo)
+        assert r["base_imponibile_iva"] == pytest.approx(1000.0 + contributo)
+
+    @pytest.mark.parametrize("oggi,contributo", [("2026-12-31", 20.0), ("2027-01-02", 40.0)])
+    def test_psicologo_senza_data_usa_oggi(self, monkeypatch, oggi, contributo):
+        monkeypatch.setenv("LEGAL_TODAY", oggi)
         r = _call("fattura_professionista", imponibile=1000.0, tipo="psicologo")
-        assert r["rivalsa_inps"] == pytest.approx(50.0)
-        assert r["base_imponibile_iva"] == pytest.approx(1050.0)
+        assert r["contributo_previdenziale"] == pytest.approx(contributo)
+
+    def test_data_fattura_non_valida(self):
+        r = _call("fattura_professionista", imponibile=1000.0, tipo="geometra", data_fattura="31/12/2026")
+        assert "AAAA-MM-GG" in r["errore"]
+
+    @pytest.mark.parametrize("regime", ["ordinario", "forfettario"])
+    def test_medico_senza_contributo_in_fattura(self, regime):
+        # ENPAM has no contributo integrativo: nothing is added on the invoice.
+        r = _call("fattura_professionista", imponibile=1000.0, tipo="medico", regime=regime)
+        assert r["contributo_previdenziale"] == 0.0
+        assert not any("ENPAM" in v["voce"] for v in r["voci"])
+        assert r["totale_fattura"] == pytest.approx(1220.0 if regime == "ordinario" else 1002.0)
+
+    @pytest.mark.parametrize("tipo,atteso", [("psicologo", True), ("medico", True), ("geometra", False)])
+    def test_avviso_prestazioni_sanitarie_esenti_iva(self, tipo, atteso):
+        r = _call("fattura_professionista", imponibile=1000.0, tipo=tipo)
+        assert ("prestazioni sanitarie" in r["nota"]) is atteso
 
     def test_forfettario_con_bollo(self):
         r = _call("fattura_professionista", imponibile=200.0, tipo="commercialista", regime="forfettario")
@@ -95,8 +128,8 @@ class TestFatturaProfessionista:
         assert r["netto_a_pagare"] == pytest.approx(1069.06)
 
     def test_arrotondamento_mezzo_centesimo_contributo(self):
-        # ENPAP-style 5% on 1.000,50 = 50,025 -> 50,03; base 1.050,53; IVA = 231,1166 -> 231,12.
-        r = _call("fattura_professionista", imponibile=1000.5, tipo="psicologo")
+        # CIPAG 5% on 1.000,50 = 50,025 -> 50,03; base 1.050,53; IVA = 231,1166 -> 231,12.
+        r = _call("fattura_professionista", imponibile=1000.5, tipo="geometra")
         assert r["contributo_previdenziale"] == pytest.approx(50.03)
         assert r["iva"] == pytest.approx(231.12)
         assert r["totale_fattura"] == pytest.approx(1281.65)

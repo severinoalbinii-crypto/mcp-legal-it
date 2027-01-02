@@ -206,37 +206,30 @@ class TestFatturaProfessionistaOrdinario:
         """Piano, caso 3 - geometra (CIPAG), regime ordinario, 1.000.
 
         Atteso (piano): CIPAG 5% dal 01/01/2015 -> contributo 50,00; IVA 231,00;
-        ritenuta 200,00; netto 1.081,00 ("da leggere dalla fonte"); il tool usa
-        il 4% -> contributo 40,00, netto 1.068,80.
-        The site does not fix the rate; its help text states 4% for geometri,
-        so the site is driven at 4% and that statement is compared with the
-        tool's rate. The CIPAG regulation itself is NOT benchmarked here.
+        ritenuta 200,00; netto 1.081,00, come il tool.
+        The site does not fix the rate: it is driven at the 5% of the CIPAG
+        regulation, so only the arithmetic is benchmarked. Its help text still
+        states 4% for geometri, which the regulation contradicts.
         Norma: L. 773/1982 e regolamento di contribuzione CIPAG; art. 25 DPR 600/1973.
         """
         r = _call(imponibile=1000, tipo="geometra", regime="ordinario")
-        site = _site_fattura(page, 1000, "CIPAG", 4, forfettario=False)
-        m = re.search(r"il (\d+(?:,\d+)?)% per la cassa previdenziale di [^.]*geometri", site["pagina"])
-        assert m, "testo di aiuto del sito sull'aliquota dei geometri non trovato"
-        aliquota_sito = float(m.group(1).replace(",", "."))
-        aliquota_tool = round(r["contributo_previdenziale"] / r["imponibile"] * 100, 4)
-        pairs = [("aliquota_geometri_%", aliquota_tool, aliquota_sito)]
-        pairs += _pairs_ordinario(r, site, "CIPAG")
-        _confronta(pairs)
+        site = _site_fattura(page, 1000, "CIPAG", 5, forfettario=False)
+        _confronta(_pairs_ordinario(r, site, "CIPAG"))
 
     def test_psicologo_enpap_ordinario(self, page):
         """Piano, caso 4 - psicologo (ENPAP), regime ordinario, 1.000.
 
         Atteso (piano): ENPAP 2% = 20,00; prestazione sanitaria esente IVA
         (art. 10 co. 1 n. 18 DPR 633/1972), nessuna IVA e bollo 2,00; ritenuta
-        200,00 solo verso sostituto d'imposta. Il tool: contributo 50,00 (5%),
-        IVA 231,00, netto 1.081,00.
+        200,00 solo verso sostituto d'imposta. Il tool, per una fattura del 2026:
+        contributo 20,00 (2%), IVA 224,40, netto 1.044,40, con l'avviso sull'esenzione.
         The site has no rate for ENPAP and no notion of health-service
-        exemption: it is driven with the tool's own parameters (5%, IVA 22%), so
+        exemption: it is driven with the tool's own parameters (2%, IVA 22%), so
         only the arithmetic (contributo integrativo in the IVA base, out of the
         withholding base) is benchmarked; rate and IVA regime are not.
         """
-        r = _call(imponibile=1000, tipo="psicologo", regime="ordinario")
-        site = _site_fattura(page, 1000, "ENPAP", 5, forfettario=False)
+        r = _call(imponibile=1000, tipo="psicologo", regime="ordinario", data_fattura="2026-12-31")
+        site = _site_fattura(page, 1000, "ENPAP", 2, forfettario=False)
         _confronta(_pairs_ordinario(r, site, "ENPAP"))
 
     def test_ingegnere_iva_mezzo_centesimo(self, page):

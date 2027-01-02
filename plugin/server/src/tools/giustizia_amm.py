@@ -221,7 +221,10 @@ async def cerca_giurisprudenza_amministrativa(
     completo; filtro per anno lato server solo con `numero`).
 
     Args:
-        query: Testo da cercare (es. "appalto pubblico esclusione", "silenzio-assenso", "DIA SCIA")
+        query: Testo da cercare (es. "appalto pubblico esclusione", "silenzio-assenso", "DIA SCIA").
+            Le parole sono cercate tutte, ma sparse nel testo; per una frase esatta metterla
+            tra virgolette, anche insieme ad altre parole (es. '"valutazione di impatto
+            ambientale" eolico'). Vale una sola frase: di una seconda contano le singole parole
         sede: Filtra per sede (es. "consiglio_di_stato", "tar_lazio", "tar_lombardia")
             Valori disponibili: consiglio_di_stato, cgars, tar_lazio (Roma),
             tar_lazio_latina, tar_lombardia (Milano), tar_lombardia_brescia,
