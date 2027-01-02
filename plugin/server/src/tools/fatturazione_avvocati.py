@@ -5,6 +5,7 @@ import json
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
+from src.lib._nomi import con_titolo_avv
 from src.lib._numeri import numero_it
 from src.server import mcp
 from src.lib._data import sourced
@@ -1032,7 +1033,7 @@ def modello_notula(
 
     linee = [
         "NOTULA — NOTA SPESE",
-        f"Avv. {avvocato}",
+        con_titolo_avv(avvocato),
         f"Cliente: {cliente}",
         f"Procedimento: {proc['descrizione']}",
         f"Valore causa: €{numero_it(valore_causa)}",

@@ -110,6 +110,24 @@ class TestRendimentoBot:
         assert r["guadagno_netto"] > 0
 
 
+@pytest.mark.parametrize("tool, extra", [
+    ("rendimento_bot", {"giorni_scadenza": 180}),
+    ("rendimento_btp", {"cedola_annua_pct": 4, "anni_scadenza": 5}),
+])
+class TestPrezzoInEuroNonInQuotazione:
+    def test_quotazione_rifiutata_con_il_prezzo_giusto(self, tool, extra):
+        r = _call(tool, valore_nominale=10000, prezzo_acquisto=98, **extra)
+        assert set(r) == {"errore"} and "prezzo_acquisto=9800.00" in r["errore"]
+
+    def test_prezzo_in_euro_troppo_basso(self, tool, extra):
+        r = _call(tool, valore_nominale=100000, prezzo_acquisto=9800, **extra)
+        assert "errore" in r and "quotazione" not in r["errore"]
+
+    @pytest.mark.parametrize("nominale, prezzo", [(100, 98), (1000, 980), (10000, 5500), (10000, 2000)])
+    def test_prezzi_plausibili_accettati(self, tool, extra, nominale, prezzo):
+        assert "errore" not in _call(tool, valore_nominale=nominale, prezzo_acquisto=prezzo, **extra)
+
+
 # ---------------------------------------------------------------------------
 # rendimento_btp
 # ---------------------------------------------------------------------------

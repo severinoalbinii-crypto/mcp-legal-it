@@ -131,6 +131,7 @@ LOCAL_LIB_MODULES = {
     "_frasi",
     "_http",
     "_ledger",
+    "_nomi",
     "_numeri",
     "_paging",
     "_precision",

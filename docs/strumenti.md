@@ -96,7 +96,8 @@ _Calcola il TFR maturato con rivalutazione annua ex art. 2120 c.c. (1,5% fisso +
 **Parametri**:
 - `retribuzione_annua` (float, obbligatorio) — ultima retribuzione annua lorda in euro.
 - `anni_servizio` (int, obbligatorio) — anni di servizio.
-- `anno_cessazione` (int, obbligatorio) — anno di fine del rapporto di lavoro.
+- `anno_cessazione` (int, obbligatorio) — anno di fine del rapporto di lavoro. Si contano gli anni interi precedenti: 3 anni con 2025 sono 2022, 2023 e 2024; per un rapporto finito il 31/12/2025 indicare 2026.
+- `imponibile_previdenziale` (float, opzionale, default uguale a `retribuzione_annua`) — base del contributo dello 0,50% detratto dalla quota (art. 3 L. 297/1982); `0` per non detrarlo.
 
 **Quando usare**: stima del TFR in caso di cessazione del rapporto, contenzioso lavorativo o consulenza previdenziale.
 
@@ -348,7 +349,7 @@ _Confronta il mutuo attuale con un mutuo surrogato (portabilità gratuita art. 1
 ---
 
 ### `calcolo_taeg`
-_Calcola il TAEG effettivo con metodo Newton-Raphson, includendo tutte le spese accessorie (direttiva 2008/48/CE)._
+_Calcola il TAEG effettivo, che comprende tutte le spese accessorie (direttiva 2008/48/CE), e il TAN, che ne è privo. `tasso_nominale_con_spese_pct` è il TAEG espresso come tasso nominale (12 × tasso mensile)._
 
 **Parametri**:
 - `capitale` (float, obbligatorio) — importo del finanziamento erogato in euro.
@@ -1155,7 +1156,7 @@ _Stima il compenso totale del mediatore familiare calcolando gli incontri a paga
 ### `fattura_enasarco`
 _Calcola la struttura completa della fattura di un agente di commercio con contributo Enasarco (17% totale 2026), IVA e ritenuta d'acconto sulle provvigioni._
 
-**Parametri**: `provvigioni` (float, obbligatorio) — importo provvigioni in €. `tipo_agente` (str, opzionale, default `"monocommittente"`) — `"monocommittente"` o `"pluricommittente"`. `anno` (int, opzionale, default `2026`) — anno di riferimento per le aliquote.
+**Parametri**: `provvigioni` (float, obbligatorio) — importo provvigioni in €. `tipo_agente` (str, opzionale, default `"monocommittente"`) — `"monocommittente"` o `"pluricommittente"`. `anno` (int, opzionale, default anno corrente) — anno di riferimento per le aliquote. Massimale e minimale sono in tabella solo per il 2026.
 
 **Quando usare**: per verificare i conteggi di una fattura da agente di commercio o per calcolare quanto versa il preponente con F24.
 
@@ -1166,7 +1167,7 @@ _Calcola la struttura completa della fattura di un agente di commercio con contr
 ### `ricevuta_prestazione_occasionale`
 _Genera il testo pronto della ricevuta per una prestazione occasionale con ritenuta 20% e bollo se l'importo supera €77,47._
 
-**Parametri**: `compenso_lordo` (float, obbligatorio) — compenso pattuito in €. `committente` (str, obbligatorio) — nome/ragione sociale del committente. `prestatore` (str, obbligatorio) — nome e cognome del prestatore. `descrizione` (str, obbligatorio) — descrizione sintetica della prestazione.
+**Parametri**: `compenso_lordo` (float, obbligatorio) — compenso pattuito in €. `committente` (str, obbligatorio) — nome/ragione sociale del committente. `prestatore` (str, obbligatorio) — nome e cognome del prestatore. `descrizione` (str, obbligatorio) — descrizione sintetica della prestazione. `anno` (int, opzionale, default anno corrente) — anno dei compensi; la quota INPS oltre €5.000 è calcolata solo per il 2026, per gli altri anni un avviso ricorda che il netto non la comprende.
 
 **Quando usare**: per generare immediatamente la ricevuta da consegnare al committente per lavori saltuari entro €5.000 annui.
 
@@ -1428,11 +1429,11 @@ _Calcola la superficie commerciale dell'immobile applicando i coefficienti DPR 1
 ### `cedolare_secca`
 _Confronta la convenienza tra cedolare secca e IRPEF ordinaria per redditi da locazione, calcolando il risparmio fiscale per ciascuna opzione._
 
-**Parametri**: `canone_annuo` (float, obbligatorio) — canone annuo in €. `tipo_contratto` (str, opzionale, default `"libero"`) — `"libero"` (21%), `"concordato"` (10%), `"brevi"` (26%), `"negozio"` (locale C/1, solo contratti del 2027: 21%, 10% nei capoluoghi di città metropolitana). `irpef_marginale` (float, opzionale, default `38`) — aliquota marginale IRPEF del locatore. `anno_contratto` (int, opzionale) — anno di stipula: per il concordato del 2027 l'aliquota è 5%, o 1% con `conduttore_under_36=True`. `capoluogo_citta_metropolitana` (bool) e `superficie_mq` (float) — solo per il negozio. `contratto_escluso` (bool) — proroghe, rinnovi e contratti che ne sostituiscono uno chiuso in anticipo. `unita_scelta_in_dichiarazione` (bool) — locazione breve al 21%.
+**Parametri**: `canone_annuo` (float, obbligatorio) — canone annuo in €. `tipo_contratto` (str, opzionale, default `"libero"`) — `"libero"` (21%), `"concordato"` (10%), `"brevi"` (26%), `"negozio"` (locale C/1, solo contratti del 2027: 21%, 10% nei capoluoghi di città metropolitana). `irpef_marginale` (float, opzionale) — aliquota marginale IRPEF del locatore (23, 33 o 43 nel 2027); senza, il confronto è ripetuto per ogni aliquota dell'anno in corso. `anno_contratto` (int, opzionale) — anno di stipula: per il concordato del 2027 l'aliquota è 5%, o 1% con `conduttore_under_36=True`. `capoluogo_citta_metropolitana` (bool) e `superficie_mq` (float) — solo per il negozio. `contratto_escluso` (bool) — proroghe, rinnovi e contratti che ne sostituiscono uno chiuso in anticipo. `unita_scelta_in_dichiarazione` (bool) — locazione breve al 21%.
 
 **Quando usare**: per decidere se optare per la cedolare secca al momento della registrazione del contratto di locazione.
 
-**Esempio**: `cedolare_secca(canone_annuo=12000, tipo_contratto="libero", irpef_marginale=38)` → cedolare €2.520, IRPEF ordinaria €4.560, risparmio €2.040 con cedolare.
+**Esempio**: `cedolare_secca(canone_annuo=12000, tipo_contratto="libero", irpef_marginale=33)` → cedolare €2.520, IRPEF ordinaria €3.990 con le addizionali stimate, risparmio €1.470 con cedolare.
 
 ---
 
@@ -1464,7 +1465,7 @@ _Strumenti per calcolare il rendimento netto (dopo imposte) di strumenti finanzi
 ### `rendimento_bot`
 _Calcola il rendimento netto annualizzato di un BOT (Buono Ordinario del Tesoro, zero-coupon), deducendo l'imposta sostitutiva 12,5% sulla plusvalenza e le commissioni bancarie._
 
-**Parametri**: `valore_nominale` (float, obbligatorio) — importo rimborsato a scadenza in €. `prezzo_acquisto` (float, obbligatorio) — prezzo pagato in €. `giorni_scadenza` (int, obbligatorio) — giorni residui. `commissione_pct` (float, opzionale, default `0.0`) — commissione bancaria in % sul nominale.
+**Parametri**: `valore_nominale` (float, obbligatorio) — importo rimborsato a scadenza in €. `prezzo_acquisto` (float, obbligatorio) — prezzo pagato in €, non la quotazione su 100 (98 su 10.000 € è 9800). `giorni_scadenza` (int, obbligatorio) — giorni residui. `commissione_pct` (float, opzionale, default `0.0`) — commissione bancaria in % sul nominale.
 
 **Quando usare**: per confrontare il rendimento netto effettivo di un BOT con altri strumenti prima dell'acquisto.
 
@@ -1475,7 +1476,7 @@ _Calcola il rendimento netto annualizzato di un BOT (Buono Ordinario del Tesoro,
 ### `rendimento_btp`
 _Calcola il rendimento netto di un BTP a cedola fissa, scorporando l'imposta 12,5% su cedole e capital gain, con il flusso cedolare dettagliato._
 
-**Parametri**: `valore_nominale` (float, obbligatorio). `prezzo_acquisto` (float, obbligatorio). `cedola_annua_pct` (float, obbligatorio) — tasso cedolare lordo annuo in %. `anni_scadenza` (int, obbligatorio). `frequenza_cedola` (int, opzionale, default `2`) — cedole per anno (1=annuale, 2=semestrale).
+**Parametri**: `valore_nominale` (float, obbligatorio). `prezzo_acquisto` (float, obbligatorio) — in €, non la quotazione su 100. `cedola_annua_pct` (float, obbligatorio) — tasso cedolare lordo annuo in %. `anni_scadenza` (int, obbligatorio). `frequenza_cedola` (int, opzionale, default `2`) — cedole per anno (1=annuale, 2=semestrale).
 
 **Quando usare**: per valutare la convenienza di un BTP quotato sotto o sopra la pari rispetto al rendimento netto atteso a scadenza.
 

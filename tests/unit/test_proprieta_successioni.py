@@ -743,6 +743,38 @@ class TestCedolareSecca:
         assert r["opzione_conveniente"] == "cedolare_secca"
         assert r["risparmio_cedolare"] > 0
 
+    def test_senza_aliquota_confronta_ogni_scaglione(self, monkeypatch):
+        # 2027 (L. 242/2026 art. 1 co. 29): 23% / 33% up to 55.000 / 43%. Base 9.500, addizionali 190.
+        monkeypatch.setenv("LEGAL_TODAY", "2027-01-02")
+        r = _call("cedolare_secca", canone_annuo=10000)
+        righe = r["irpef_ordinaria"]["per_aliquota"]
+        assert [(x["aliquota_marginale_pct"], x["totale"]) for x in righe] == [(23, 2375.0), (33, 3325.0), (43, 4275.0)]
+        assert [x["reddito_complessivo"] for x in righe] == ["fino a 28.000 €", "da 28.000 a 55.000 €", "oltre 55.000 €"]
+        assert r["risparmio_cedolare"] is None
+        assert r["opzione_conveniente"] == "cedolare_secca"  # 2.100 is below all three
+        assert any("irpef_marginale" in a for a in r["avvertenze"])
+
+    def test_senza_aliquota_esito_che_dipende_dallo_scaglione(self):
+        # Short lets at 26% = 2.600: more than 2.375 (23%), less than 3.325 (33%).
+        r = _call("cedolare_secca", canone_annuo=10000, tipo_contratto="brevi")
+        assert r["opzione_conveniente"] == "dipende_da_irpef_marginale"
+
+    def test_con_aliquota_risposta_invariata(self):
+        r = _call("cedolare_secca", canone_annuo=12000, irpef_marginale=33)
+        assert r["irpef_ordinaria"] == {
+            "base_imponibile_95_pct": 11400.0, "aliquota_marginale_pct": 33, "imposta_irpef": 3762.0,
+            "addizionali_stimate": 228.0, "totale": 3990.0,
+        }
+        assert r["risparmio_cedolare"] == pytest.approx(1470.0)
+        assert not any("irpef_marginale" in a for a in r["avvertenze"])
+
+    def test_tabella_irpef_dichiarata_solo_se_usata(self):
+        from src.tools.proprieta_successioni import cedolare_secca
+
+        fn = getattr(cedolare_secca, "fn", cedolare_secca)
+        assert any("irpef" in riga for riga in fn(canone_annuo=10000)["dati_applicati"])
+        assert fn(canone_annuo=10000, irpef_marginale=33)["dati_applicati"] == []
+
     def test_tipo_contratto_invalido(self):
         r = _call("cedolare_secca", canone_annuo=10000, tipo_contratto="sconosciuto")
         assert "errore" in r

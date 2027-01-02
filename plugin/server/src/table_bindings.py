@@ -54,6 +54,7 @@ TABLE_CONSTANTS: dict[str, dict[str, str]] = {
         "_PARAMETRI": "parametri_forensi",
     },
     "src.tools.proprieta_successioni": {
+        "_IRPEF_SCAGLIONI": "irpef_scaglioni",
         "_SUCCESSIONE": "imposte_successione",
         "_TASSI_LEGALI_REGISTRO": "tassi_legali",
         "_USUFRUTTO": "usufrutto_coefficienti",
@@ -108,6 +109,7 @@ TOOL_TABLES: dict[str, tuple[str, ...]] = {
     "calcolo_sanzione_gdpr": ("gdpr_sanzioni",),
     "calcolo_tfr": ("irpef_scaglioni",),
     "calcolo_usufrutto": ("usufrutto_coefficienti",),
+    "cedolare_secca": ("irpef_scaglioni",),
     "cerca_codice_tributo": ("codici_tributo",),
     "cerca_ufficio_giudiziario": ("tribunali_competenti",),
     "codice_fiscale": ("comuni",),
@@ -180,6 +182,7 @@ TOOL_TABLES: dict[str, tuple[str, ...]] = {
 #: table by construction, so the middleware must not fall back to the declaration
 #: and flag the vintage of a table the call deliberately did not open.
 TOOL_ALTERNATIVES: dict[str, str] = {
+    "cedolare_secca": "irpef_marginale",
     "codice_fiscale": "codice_catastale",
     "contributo_unificato": "tabella_contributo_unificato",
     "decodifica_codice_fiscale": "mappa_comuni",

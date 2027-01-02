@@ -3,6 +3,7 @@ ministeriale aggiornata), interessi di mora (D.Lgs. 231/2002, BCE+8pp), ammortam
 TAEG (Dir. 2008/48/CE), verifica usura."""
 
 import json
+import math
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
@@ -869,6 +870,28 @@ def calcolo_surroga_mutuo(
     }
 
 
+def _tasso_mensile(erogato: float, rata: float, n_rate: int) -> float | None:
+    """Monthly rate at which `n_rate` instalments of `rata` repay `erogato` (Newton-Raphson), None if not found."""
+    r = 0.01  # initial guess
+    for _ in range(200):
+        npv = -erogato
+        dnpv = 0.0
+        for k in range(1, n_rate + 1):
+            npv += rata / (1 + r) ** k
+            dnpv -= k * rata / (1 + r) ** (k + 1)
+        if abs(dnpv) < 1e-15:
+            return None
+        r_new = r - npv / dnpv
+        if not math.isfinite(r_new):
+            return None
+        if r_new <= -1:  # overshoot on a negative rate: stay in the valid domain
+            r_new = (r - 1) / 2
+        if abs(r_new - r) < 1e-12:
+            return r_new
+        r = r_new
+    return None
+
+
 @mcp.tool(tags={"interessi"})
 def calcolo_taeg(
     capitale: float,
@@ -877,10 +900,12 @@ def calcolo_taeg(
     spese_iniziali: float = 0,
     spese_periodiche: float = 0,
 ) -> dict:
-    """Calcola il TAEG (Tasso Annuo Effettivo Globale) con metodo iterativo Newton-Raphson.
+    """Calcola il TAEG (Tasso Annuo Effettivo Globale) e il TAN di un finanziamento a rate mensili costanti.
 
     Il TAEG include tutte le spese accessorie (istruttoria, incasso rata ecc.) come previsto dalla
     normativa europea sulla trasparenza bancaria. Utile per confronto tra prodotti finanziari diversi.
+    Il TAN è il solo tasso d'interesse (capitale e rate, senza spese); `tasso_nominale_con_spese_pct` è il
+    TAEG espresso come tasso nominale (12 × tasso mensile), come lo mostrano alcuni siti.
     Vigenza: Art. 121 TUB — Direttiva 2008/48/CE (Consumer Credit Directive).
     Precisione: INDICATIVO (calcolo iterativo convergente con 200 iterazioni; può divergere per parametri estremi).
 
@@ -905,38 +930,13 @@ def calcolo_taeg(
     totale_pagato = rata_effettiva * rate
     costo_totale = totale_pagato - netto_erogato
 
-    # Newton-Raphson to find monthly IRR
-    # NPV(r) = -netto_erogato + sum(rata_effettiva / (1+r)^k) = 0
-    import math
-    r = 0.01  # initial guess (monthly rate)
-
-    converged = False
-    for _ in range(200):
-        npv = -netto_erogato
-        dnpv = 0.0
-        for k in range(1, rate + 1):
-            disc = (1 + r) ** k
-            npv += rata_effettiva / disc
-            dnpv -= k * rata_effettiva / ((1 + r) ** (k + 1))
-
-        if abs(dnpv) < 1e-15:
-            break
-
-        r_new = r - npv / dnpv
-        if abs(r_new - r) < 1e-12:
-            r = r_new
-            converged = True
-            break
-        r = r_new
-
-    if not converged or not math.isfinite(r) or r <= -1:
+    r = _tasso_mensile(netto_erogato, rata_effettiva, rate)
+    if r is None:
         return {"errore": "Impossibile calcolare il TAEG: parametri non convergenti o non validi"}
+    # The TAN is the interest alone: the capital against the instalments, no expenses on either side.
+    r_tan = r if spese_iniziali == 0 and spese_periodiche == 0 else _tasso_mensile(capitale, importi_rate, rate)
 
-    # Convert monthly rate to annual (TAEG)
     taeg = ((1 + r) ** 12 - 1) * 100
-
-    # TAN for comparison
-    tan = r * 12 * 100
 
     return {
         "capitale": capitale,
@@ -948,7 +948,8 @@ def calcolo_taeg(
         "rata_effettiva": round(rata_effettiva, 2),
         "totale_pagato": round(totale_pagato, 2),
         "costo_totale_credito": round(costo_totale, 2),
-        "tan_pct": round(tan, 4),
+        "tan_pct": round(r_tan * 1200, 4) if r_tan is not None else None,
         "taeg_pct": round(taeg, 4),
+        "tasso_nominale_con_spese_pct": round(r * 1200, 4),
         "riferimento_normativo": "Art. 121 TUB — Dir. 2008/48/CE (CCD)",
     }

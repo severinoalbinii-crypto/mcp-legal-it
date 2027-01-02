@@ -15,6 +15,7 @@ from src.lib import _clock
 from src.server import mcp
 from src.lib._consegna import file_pronto
 from src.lib._data import sourced
+from src.lib._nomi import con_titolo_avv, senza_titolo_avv
 
 _DATA = Path(__file__).resolve().parent.parent / "data"
 
@@ -260,7 +261,7 @@ def genera_procura_liti_docx(
     par("CONFERISCE PROCURA AD LITEM", bold=True, align=WD_ALIGN_PARAGRAPH.CENTER)
 
     elenco = " e ".join(
-        f"all’avv. {d['nome']}" + (f" (Cod. Fisc. {d['cf']})" if d.get("cf") else "")
+        f"all’avv. {senza_titolo_avv(d['nome'])}" + (f" (Cod. Fisc. {d['cf']})" if d.get("cf") else "")
         for d in difensori
     )
     piu_difensori = len(difensori) > 1
@@ -306,7 +307,7 @@ def genera_procura_liti_docx(
     par(f"{firmatario_nome}\t\t_________________________________", align=WD_ALIGN_PARAGRAPH.LEFT)
     par("È vera e autentica", align=WD_ALIGN_PARAGRAPH.LEFT)
     for d in difensori:
-        par(f"Avv. {d['nome']}\t\t_________________________________", align=WD_ALIGN_PARAGRAPH.LEFT)
+        par(f"{con_titolo_avv(d['nome'])}\t\t_________________________________", align=WD_ALIGN_PARAGRAPH.LEFT)
 
     controparte_breve = controparte.split(",")[0].strip()
     return _salva(doc, f"procura_{mandante_denominazione}_{controparte_breve}")

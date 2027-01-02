@@ -558,6 +558,11 @@ def calcolo_inflazione(
 _ALIQUOTA_IMPOSTA_TFR_FINO_2014 = 0.11
 _ALIQUOTA_IMPOSTA_TFR_DAL_2015 = 0.17
 
+# Contributo aggiuntivo IVS detratto dalla quota TFR (art. 3 L. 297/1982, ultimi due commi):
+# 0,30% dal 1/7/1982 più 0,20% dal 1/1/1983. Il solo semestre 1982 non è modellato.
+_CONTRIBUTO_IVS_TFR = 0.005
+_CONTRIBUTO_IVS_TFR_DAL = 1983
+
 
 @mcp.tool(tags={"rivalutazione"})
 @sourced("indici_foi")
@@ -565,17 +570,19 @@ def rivalutazione_tfr(
     retribuzione_annua: float,
     anni_servizio: int,
     anno_cessazione: int,
+    imponibile_previdenziale: float | None = None,
 ) -> dict:
     """Calcola il TFR con rivalutazione annuale ex art. 2120 c.c.
 
-    Il TFR accantonato (1/13.5 della retribuzione annua) si rivaluta ogni 31 dicembre, su base composta
+    Il TFR accantonato (1/13.5 della retribuzione annua, meno il contributo dello 0,50% che il datore
+    detrae dalla quota: art. 3 L. 297/1982, ultimo comma) si rivaluta ogni 31 dicembre, su base composta
     e con esclusione della quota maturata nell'anno, con tasso 1,5% fisso + 75% dell'aumento FOI
     dicembre su dicembre (art. 2120 co. 4 c.c.); se l'indice scende non c'è aumento e il tasso
     resta 1,5%. Sulla rivalutazione di ogni anno si applica l'imposta sostitutiva (art. 11 co. 3 D.Lgs.
     47/2000: 11% fino al 2014, 17% dalle rivalutazioni decorrenti dal 1° gennaio 2015, art. 1 co.
     623 e 625 L. 190/2014), che è imputata a riduzione del fondo (art. 11 co. 4): dall'anno
     successivo la rivalutazione si calcola quindi sul fondo al netto dell'imposta già trattenuta.
-    Vigenza: Art. 2120 c.c.; art. 11 D.Lgs. 47/2000 (verificato su Normattiva il 2026-09-29), dal
+    Vigenza: Art. 2120 c.c.; art. 3 L. 297/1982; art. 11 D.Lgs. 47/2000 (verificato su Normattiva il 2026-09-29), dal
     1/1/2027 art. 36 D.Lgs. 33/2025 (stessa aliquota del 17%);
     indici FOI ISTAT base 2015=100 raccordata (dal 2026 base 2025=100, coefficiente ufficiale
     1,214). La variazione dicembre/dicembre usa il valore UFFICIALE del comunicato ISTAT in GU
@@ -585,15 +592,25 @@ def rivalutazione_tfr(
     Args:
         retribuzione_annua: Ultima retribuzione annua lorda in euro (€)
         anni_servizio: Numero di anni di servizio (intero positivo)
-        anno_cessazione: Anno di cessazione del rapporto di lavoro (es. 2025)
+        anno_cessazione: Anno di cessazione del rapporto di lavoro (es. 2025). Si contano gli anni interi
+            precedenti: 3 anni con cessazione 2025 sono 2022, 2023 e 2024. Per un rapporto finito il 31/12/2025
+            indicare 2026
+        imponibile_previdenziale: Retribuzione annua imponibile ai fini previdenziali su cui si calcola il
+            contributo dello 0,50% in euro (€, default: uguale a retribuzione_annua; 0 per non detrarlo)
     """
     if anni_servizio <= 0:
         return {"errore": "anni_servizio deve essere maggiore di zero"}
     if retribuzione_annua < 0:
         return {"errore": "retribuzione_annua deve essere maggiore o uguale a zero"}
+    if imponibile_previdenziale is None:
+        imponibile_previdenziale = retribuzione_annua
+    if imponibile_previdenziale < 0:
+        return {"errore": "imponibile_previdenziale deve essere maggiore o uguale a zero"}
 
     anno_inizio = anno_cessazione - anni_servizio
     accantonamento_annuo = round(retribuzione_annua / 13.5, 2)  # quota al centesimo (art. 2120 co. 2)
+    contributo_annuo = round(imponibile_previdenziale * _CONTRIBUTO_IVS_TFR, 2)
+    totale_contributo = 0.0
     fondo = 0.0  # TFR al netto dell'imposta sostitutiva già imputata a riduzione del fondo
     totale_accantonato = 0.0
     totale_rivalutazioni = 0.0
@@ -603,7 +620,9 @@ def rivalutazione_tfr(
 
     for anno in range(anno_inizio, anno_cessazione):
         fondo_precedente = fondo
-        totale_accantonato += accantonamento_annuo
+        contributo = contributo_annuo if anno >= _CONTRIBUTO_IVS_TFR_DAL else 0.0
+        totale_accantonato += accantonamento_annuo - contributo
+        totale_contributo += contributo
 
         if anno > anno_inizio:
             # December/December FOI variation (official GU value when published)
@@ -631,13 +650,14 @@ def rivalutazione_tfr(
             aliquota = 0.0
             imposta = 0.0
 
-        fondo = fondo_precedente + accantonamento_annuo + rivalutazione - imposta
+        fondo = fondo_precedente + accantonamento_annuo - contributo + rivalutazione - imposta
         totale_rivalutazioni += rivalutazione
         totale_imposta += imposta
 
         dettaglio.append({
             "anno": anno,
             "accantonamento": round(accantonamento_annuo, 2),
+            "contributo_aggiuntivo": round(contributo, 2),
             "variazione_foi_pct": round(variazione_foi, 2),
             "coefficiente_rivalutazione_pct": round(coeff_rival, 2),
             "rivalutazione": round(rivalutazione, 2),
@@ -655,12 +675,15 @@ def rivalutazione_tfr(
         "anno_inizio": anno_inizio,
         "anno_cessazione": anno_cessazione,
         "accantonamento_annuo": round(accantonamento_annuo, 2),
+        "contributo_aggiuntivo_annuo": round(contributo_annuo, 2),
+        "totale_contributo_aggiuntivo": round(totale_contributo, 2),
         "tfr_lordo": round(tfr_accumulato, 2),
         "totale_rivalutazioni": round(totale_rivalutazioni, 2),
         "imposta_sostitutiva_17_pct": round(imposta_sostitutiva, 2),
         "tfr_netto_rivalutazione": round(tfr_accumulato - imposta_sostitutiva, 2),
         "riferimento_normativo": (
             "Art. 2120 c.c. — rivalutazione 1.5% fisso + 75% FOI ISTAT; "
+            "art. 3 L. 297/1982 — contributo 0,50% detratto dalla quota; "
             "art. 11 D.Lgs. 47/2000 — imposta sostitutiva 11% fino al 2014, 17% dal 2015, "
             "imputata a riduzione del fondo; dal 1/1/2027 art. 36 D.Lgs. 33/2025"
         ),

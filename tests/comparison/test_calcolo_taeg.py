@@ -2,9 +2,9 @@
 # label TAEG. Art. 121 c. 1 lett. m) TUB defines the TAEG as the total cost of credit "in percentuale
 # annua" and Dir. 2008/48/CE Annex I defines it through the annual EFFECTIVE rate X ((1+X)^t with t in
 # years), so the tool's taeg_pct (effective) is the legal figure. Hand check (bisection on the monthly IRR):
-# 30.000 / 120 x 269,3707 / 270 upfront -> monthly i = 0,14034%, 12 x i = 1,6841% (site 1,68, tool tan_pct),
+# 30.000 / 120 x 269,3707 / 270 upfront -> monthly i = 0,14034%, 12 x i = 1,6841% (site 1,68, tool tasso_nominale_con_spese_pct),
 # (1+i)^12 - 1 = 1,6972% (tool taeg_pct 1,6975 with rounded rata). The taeg_pct failures below are that
-# convention gap, not a tool error; tan_pct coincides with the site.
+# convention gap, not a tool error; tasso_nominale_con_spese_pct coincides with the site.
 """Comparison tests: calcolo_taeg vs avvocatoandreani.it/servizi/calcolo-taeg.php.
 
 Norma: art. 121 TUB co. 1 lett. m; Dir. 2008/48/CE all. I (il sito cita il D.M. 8/7/1992, superato).
@@ -13,9 +13,9 @@ Convenzione osservata: il sito non riceve la rata ma il TAN; calcola la rata, po
 il TAEG come 12 x (tasso periodico interno), cioe' un tasso NOMINALE annuo, e lo
 mostra con due decimali. Il tool restituisce due valori:
   - taeg_pct: tasso EFFETTIVO annuo ((1+r)^12 - 1), formula dell'all. I Dir. 2008/48/CE;
-  - tan_pct : 12 x r (stessa convenzione del sito).
+  - tasso_nominale_con_spese_pct : 12 x r (stessa convenzione del sito).
 Per ogni scenario ci sono quindi due test: il confronto di taeg_pct con il sito
-(scostamento genuino di convenzione, resta fallito) e quello di tan_pct (deve coincidere).
+(scostamento genuino di convenzione, resta fallito) e quello di tasso_nominale_con_spese_pct (deve coincidere).
 
 Tolleranza: il sito arrotonda a 2 decimali, quindi 0,005 punti percentuali (mezzo
 centesimo di punto) e' il minimo confronto possibile; le quattro decimali del brief
@@ -120,7 +120,7 @@ def test_esempio_sito_taeg_effettivo(page):
 
 
 def test_esempio_sito_tan12(page):
-    _confronta(page, "tan_pct", 30000, 1.5, 120, iniziali=270, istr=270)
+    _confronta(page, "tasso_nominale_con_spese_pct", 30000, 1.5, 120, iniziali=270, istr=270)
 
 
 # --- Caso 2: esempio con incasso 5 euro a rata e 20 euro annui (approssimati a 1,6667/mese) ---
@@ -131,7 +131,7 @@ def test_esempio_sito_spese_ricorrenti_taeg_effettivo(page):
 
 
 def test_esempio_sito_spese_ricorrenti_tan12(page):
-    _confronta(page, "tan_pct", 30000, 1.5, 120, iniziali=270, periodiche=5 + 20 / 12,
+    _confronta(page, "tasso_nominale_con_spese_pct", 30000, 1.5, 120, iniziali=270, periodiche=5 + 20 / 12,
                istr=270, inc=5, gest=20)
 
 
@@ -144,7 +144,7 @@ def test_solo_incasso_mensile_taeg_effettivo(page):
 
 
 def test_solo_incasso_mensile_tan12(page):
-    _confronta(page, "tan_pct", 30000, 1.5, 120, iniziali=270, periodiche=5, istr=270, inc=5)
+    _confronta(page, "tasso_nominale_con_spese_pct", 30000, 1.5, 120, iniziali=270, periodiche=5, istr=270, inc=5)
 
 
 # --- Caso 3 (limite: spese iniziali su piu' voci, ricorrenti su piu' voci, 60 rate) ---
@@ -156,7 +156,7 @@ def test_spese_multiple_taeg_effettivo(page):
 
 
 def test_spese_multiple_tan12(page):
-    _confronta(page, "tan_pct", 10000, 6, 60, iniziali=800, periodiche=12,
+    _confronta(page, "tasso_nominale_con_spese_pct", 10000, 6, 60, iniziali=800, periodiche=12,
                istr=300, notarili=500, ass=10, inc=2)
 
 
@@ -166,7 +166,7 @@ def test_due_rate_taeg_effettivo(page):
 
 
 def test_due_rate_tan12(page):
-    _confronta(page, "tan_pct", 5000, 8, 2, iniziali=50, alt=50)
+    _confronta(page, "tasso_nominale_con_spese_pct", 5000, 8, 2, iniziali=50, alt=50)
 
 
 # --- Caso 5 (limite: tasso zero) ---

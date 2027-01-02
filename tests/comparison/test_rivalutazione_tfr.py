@@ -8,7 +8,8 @@ Pagina principale: https://www.avvocatoandreani.it/servizi/coefficienti-rivaluta
 Pagina secondaria: https://www.avvocatoandreani.it/servizi/calcolo-tfr.php
   Modulo ``CalcoloTfr``: date di inizio/cessazione (select Giorno/Mese/Anno), una
   riga per anno (``ImpRetr-i`` = retribuzione utile), spunta ``ContributoIVS``
-  (lasciata SPENTA: il tool ignora la riduzione 0,50% dell'art. 3 L. 297/1982),
+  (lasciata SPENTA: il tool e' chiamato con imponibile_previdenziale=0, cioe' senza la
+  riduzione 0,50% dell'art. 3 L. 297/1982),
   invio con ``form.requestSubmit(#btn-calc)`` (il banner CMP arriva in ritardo e
   intercetta i click). Risultato: ``table.tfr`` con, anno per anno, TFR base,
   coefficiente, rivalutazione, imposta sostitutiva e fondo, piu' la riga TOT.
@@ -163,7 +164,10 @@ def _confronta(t: dict, s: dict) -> list[str]:
 
 
 def _run(page, retribuzione, anni, cessazione):
-    t = _tool(retribuzione_annua=retribuzione, anni_servizio=anni, anno_cessazione=cessazione)
+    t = _tool(
+        retribuzione_annua=retribuzione, anni_servizio=anni, anno_cessazione=cessazione,
+        imponibile_previdenziale=0,  # the site's ContributoIVS box is off
+    )
     assert "errore" not in t, t
     s = _site_tfr(page, cessazione - anni, cessazione - 1, retribuzione)
     diff = _confronta(t, s)

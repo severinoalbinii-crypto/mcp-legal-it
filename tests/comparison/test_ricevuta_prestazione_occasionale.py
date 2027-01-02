@@ -69,6 +69,7 @@ def _tool(compenso_lordo: float, descrizione: str = "Traduzione di un contratto"
         committente=COMMITTENTE,
         prestatore=PRESTATORE,
         descrizione=descrizione,
+        anno=2026,  # the site applies the 2026 rates
     )
     assert "errore" not in r, r
     return r

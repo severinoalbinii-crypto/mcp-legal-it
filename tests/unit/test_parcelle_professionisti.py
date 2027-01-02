@@ -744,7 +744,7 @@ class TestFatturaEnasarco:
         # to a monomandatario, only 5.717 euro of a new invoice enter the ceiling.
         r = _call(
             "fattura_enasarco", provvigioni=10_000.0, tipo_agente="monocommittente",
-            provvigioni_gia_fatturate_anno=40_000.0,
+            provvigioni_gia_fatturate_anno=40_000.0, anno=2026,
         )
         assert r["contributo_enasarco"]["provvigioni_soggette_a_contributo"] == pytest.approx(5_717.0)
         assert r["contributo_enasarco"]["quota_agente"] == pytest.approx(485.95)  # 5.717 x 8,5% = 485,945
@@ -755,6 +755,13 @@ class TestFatturaEnasarco:
         assert r["contributo_enasarco"]["aliquota_totale"] == pytest.approx(16.5)
         assert r["contributo_enasarco"]["quota_agente"] == pytest.approx(82.5)
         assert r["netto_a_pagare"] == pytest.approx(1_022.5)
+
+    @pytest.mark.parametrize("oggi, anno", [("2026-12-31", 2026), ("2027-01-02", 2027)])
+    def test_anno_predefinito_e_quello_in_corso(self, monkeypatch, oggi, anno):
+        monkeypatch.setenv("LEGAL_TODAY", oggi)
+        r = _call("fattura_enasarco", provvigioni=1000.0)
+        assert r["anno"] == anno
+        assert ("nota_massimale" in r["contributo_enasarco"]) is (anno == 2027)
 
     def test_anno_prima_del_2012_rifiutato(self):
         assert "errore" in _call("fattura_enasarco", provvigioni=1000.0, anno=2011)
@@ -854,7 +861,7 @@ class TestRicevutaPrestazioneOccasionale:
         # withholding 20% x 6.000 = 1.200; net = 6.000 - 1.200 - 112,40 = 4.687,60.
         r = _call(
             "ricevuta_prestazione_occasionale",
-            compenso_lordo=6000.0, committente="Beta", prestatore="Luca", descrizione="Consulenza",
+            compenso_lordo=6000.0, committente="Beta", prestatore="Luca", descrizione="Consulenza", anno=2026,
         )
         inps = r["calcoli"]["inps_gestione_separata"]
         assert inps["aliquota"] == pytest.approx(33.72)
@@ -868,7 +875,7 @@ class TestRicevutaPrestazioneOccasionale:
     def test_inps_franchigia_esatta_5000_nessun_contributo(self):
         r = _call(
             "ricevuta_prestazione_occasionale",
-            compenso_lordo=5000.0, committente="Beta", prestatore="Luca", descrizione="Consulenza",
+            compenso_lordo=5000.0, committente="Beta", prestatore="Luca", descrizione="Consulenza", anno=2026,
         )
         assert r["calcoli"]["inps_gestione_separata"]["quota_prestatore_1_3"] == 0.0
         assert r["calcoli"]["netto_a_pagare"] == pytest.approx(4000.0)
@@ -879,7 +886,7 @@ class TestRicevutaPrestazioneOccasionale:
         # cumulative across committenti).
         r = _call(
             "ricevuta_prestazione_occasionale",
-            compenso_lordo=2000.0, committente="Beta", prestatore="Luca", descrizione="Consulenza",
+            compenso_lordo=2000.0, committente="Beta", prestatore="Luca", descrizione="Consulenza", anno=2026,
             compensi_occasionali_gia_percepiti_anno=4000.0,
         )
         assert r["calcoli"]["inps_gestione_separata"]["base_contributiva"] == pytest.approx(1000.0)
@@ -889,7 +896,7 @@ class TestRicevutaPrestazioneOccasionale:
         # 1 euro of excess: 33,72% x 1 / 3 = 0,1124 -> 0,11; net = 5.001 - 1.000,20 - 0,11 = 4.000,69.
         r = _call(
             "ricevuta_prestazione_occasionale",
-            compenso_lordo=5001.0, committente="Beta", prestatore="Luca", descrizione="Consulenza",
+            compenso_lordo=5001.0, committente="Beta", prestatore="Luca", descrizione="Consulenza", anno=2026,
         )
         assert r["calcoli"]["inps_gestione_separata"]["quota_prestatore_1_3"] == pytest.approx(0.11)
         assert r["calcoli"]["netto_a_pagare"] == pytest.approx(4000.69)
@@ -899,7 +906,7 @@ class TestRicevutaPrestazioneOccasionale:
         # 6.000 euro: 1.000 x 24% / 3 = 80,00.
         r = _call(
             "ricevuta_prestazione_occasionale",
-            compenso_lordo=6000.0, committente="Beta", prestatore="Luca", descrizione="Consulenza",
+            compenso_lordo=6000.0, committente="Beta", prestatore="Luca", descrizione="Consulenza", anno=2026,
             altra_previdenza_o_pensionato=True,
         )
         assert r["calcoli"]["inps_gestione_separata"]["quota_prestatore_1_3"] == pytest.approx(80.0)
@@ -913,6 +920,18 @@ class TestRicevutaPrestazioneOccasionale:
         )
         assert r["calcoli"]["ritenuta_acconto_20pct"] == 0.0
         assert r["calcoli"]["netto_a_pagare"] == pytest.approx(1000.0)
+
+    def test_anno_predefinito_e_quello_in_corso(self, monkeypatch):
+        dati = dict(compenso_lordo=6000.0, committente="Beta", prestatore="Luca", descrizione="Consulenza")
+        monkeypatch.setenv("LEGAL_TODAY", "2026-12-31")
+        r = _call("ricevuta_prestazione_occasionale", **dati)
+        assert "TUIR" in r["testo_ricevuta"] and "inps_gestione_separata" in r["calcoli"] and r["avvertenze"] == []
+        monkeypatch.setenv("LEGAL_TODAY", "2027-01-02")
+        r = _call("ricevuta_prestazione_occasionale", **dati)
+        assert "D.Lgs. 117/2026" in r["testo_ricevuta"]
+        # Above 5.000 € without the year's rate the net is too high: the answer must say so.
+        assert len(r["avvertenze"]) == 1 and "NON comprende la quota INPS" in r["avvertenze"][0]
+        assert _call("ricevuta_prestazione_occasionale", **{**dati, "compenso_lordo": 5000.0})["avvertenze"] == []
 
     def test_anno_senza_aliquote_tabulate_niente_quota_inps(self):
         r = _call(

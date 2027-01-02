@@ -183,6 +183,7 @@
    "tools": [
     "calcolo_irpef",
     "calcolo_tfr",
+    "cedolare_secca",
     "detrazione_lavoro_dipendente",
     "regime_forfettario"
    ]
@@ -224,7 +225,6 @@
     "calcolo_taeg",
     "calcolo_tempo_trascorso",
     "calcolo_valore_catastale",
-    "cedolare_secca",
     "compenso_ctu",
     "compenso_curatore_fallimentare",
     "compenso_delegati_vendite",
@@ -460,7 +460,9 @@
    "usufrutto_coefficienti"
   ],
   "calcolo_valore_catastale": [],
-  "cedolare_secca": [],
+  "cedolare_secca": [
+   "irpef_scaglioni"
+  ],
   "cerca_codice_tributo": [
    "codici_tributo"
   ],

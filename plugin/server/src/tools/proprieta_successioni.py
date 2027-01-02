@@ -27,6 +27,24 @@ with open(_DATA / "usufrutto_coefficienti.json") as f:
 with open(_DATA / "tassi_legali.json") as f:
     _TASSI_LEGALI_REGISTRO: list[dict] = json.load(f)["tassi"]
 
+with open(_DATA / "irpef_scaglioni.json") as f:
+    _IRPEF_SCAGLIONI: dict = json.load(f)
+
+
+def _aliquote_irpef_correnti() -> list[tuple[float, str]]:
+    """IRPEF rates of the current year with the income band of each, e.g. (33, "da 28.000 a 55.000 €")."""
+    scaglioni = _IRPEF_SCAGLIONI["scaglioni_per_anno"].get(str(_clock.today().year), _IRPEF_SCAGLIONI["scaglioni"])
+    fasce = []
+    da = 0
+    for s in scaglioni:
+        if "fino_a" in s:
+            fascia = f"da {numero_it(da, 0)} a {numero_it(s['fino_a'], 0)} €" if da else f"fino a {numero_it(s['fino_a'], 0)} €"
+            da = s["fino_a"]
+        else:
+            fascia = f"oltre {numero_it(da, 0)} €"
+        fasce.append((s["aliquota"], fascia))
+    return fasce
+
 
 def _tasso_legale_oggi() -> float:
     """Legal interest rate (%) in force today, from tassi_legali.json (latest row if none matches)."""
@@ -864,10 +882,11 @@ def calcolo_superficie_commerciale(
 
 
 @mcp.tool(tags={"proprieta"})
+@sourced("irpef_scaglioni", alternativa="irpef_marginale")
 def cedolare_secca(
     canone_annuo: float,
     tipo_contratto: str = "libero",
-    irpef_marginale: float = 38,
+    irpef_marginale: float | None = None,
     anno_contratto: int | None = None,
     conduttore_under_36: bool = False,
     capoluogo_citta_metropolitana: bool = False,
@@ -887,7 +906,8 @@ def cedolare_secca(
         canone_annuo: Canone annuo di locazione in euro (€)
         tipo_contratto: Tipo di contratto: 'libero' (cedolare 21%), 'concordato' (cedolare 10%, ridotta per i contratti del 2027),
                         'brevi' (cedolare 26%), 'negozio' (locale C/1, solo contratti stipulati nel 2027)
-        irpef_marginale: Aliquota IRPEF marginale del locatore in percentuale (es. 23, 35, 43)
+        irpef_marginale: Aliquota IRPEF marginale del locatore in percentuale (23, 33 o 43 nel 2026 e 2027; 35 al posto
+                         di 33 nel 2024 e 2025). Senza, il confronto è ripetuto per ogni aliquota dell'anno in corso
         anno_contratto: Anno di stipula del contratto (es. 2027); senza, al concordato si applica il 10%. Obbligatorio per 'negozio'
         conduttore_under_36: True se alla stipula il conduttore ha meno di 36 anni (solo concordato stipulato nel 2027)
         capoluogo_citta_metropolitana: True se il negozio è in un comune capoluogo di città metropolitana (solo 'negozio')
@@ -950,14 +970,37 @@ def cedolare_secca(
     base_irpef = canone_annuo * 0.95
     if tipo == "concordato":
         base_irpef *= 0.70
-    imposta_irpef = round(base_irpef * irpef_marginale / 100, 2)
-
     # Addizionali comunali/regionali stimate (~2%)
     addizionali = round(base_irpef * 0.02, 2)
-    totale_irpef = round(imposta_irpef + addizionali, 2)
 
-    risparmio = round(totale_irpef - imposta_cedolare, 2)
-    conveniente = "cedolare_secca" if risparmio > 0 else "irpef_ordinaria"
+    def confronto(aliquota: float) -> dict:
+        imposta = round(base_irpef * aliquota / 100, 2)
+        totale = round(imposta + addizionali, 2)
+        risparmio = round(totale - imposta_cedolare, 2)
+        return {
+            "aliquota_marginale_pct": aliquota,
+            "imposta_irpef": imposta,
+            "addizionali_stimate": addizionali,
+            "totale": totale,
+            "risparmio_cedolare": risparmio,
+            "opzione_conveniente": "cedolare_secca" if risparmio > 0 else "irpef_ordinaria",
+        }
+
+    # key name kept for compatibility: 95% of the rent, 66.5% for 'concordato'
+    irpef: dict = {"base_imponibile_95_pct": round(base_irpef, 2)}
+    if irpef_marginale is not None:
+        irpef |= confronto(irpef_marginale)
+        risparmio, conveniente = irpef.pop("risparmio_cedolare"), irpef.pop("opzione_conveniente")
+    else:
+        # No rate given: no single figure would be the landlord's own, so show one per bracket.
+        per_aliquota = [confronto(a) | {"reddito_complessivo": fascia} for a, fascia in _aliquote_irpef_correnti()]
+        irpef |= {"aliquota_marginale_pct": None, "per_aliquota": per_aliquota}
+        esiti = {c["opzione_conveniente"] for c in per_aliquota}
+        risparmio, conveniente = None, esiti.pop() if len(esiti) == 1 else "dipende_da_irpef_marginale"
+        avvertenze.append(
+            "Aliquota IRPEF del locatore non indicata: confronto per ogni aliquota dell'anno in corso "
+            "(`irpef_ordinaria.per_aliquota`). Per un solo risultato indicare `irpef_marginale`"
+        )
 
     return {
         "canone_annuo": canone_annuo,
@@ -966,14 +1009,7 @@ def cedolare_secca(
             "aliquota_pct": aliquota_cedolare,
             "imposta": imposta_cedolare,
         },
-        "irpef_ordinaria": {
-            # key name kept for compatibility: 95% of the rent, 66.5% for 'concordato'
-            "base_imponibile_95_pct": round(base_irpef, 2),
-            "aliquota_marginale_pct": irpef_marginale,
-            "imposta_irpef": imposta_irpef,
-            "addizionali_stimate": addizionali,
-            "totale": totale_irpef,
-        },
+        "irpef_ordinaria": irpef,
         "risparmio_cedolare": risparmio,
         "opzione_conveniente": conveniente,
         "avvertenze": avvertenze,

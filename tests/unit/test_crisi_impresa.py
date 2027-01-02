@@ -288,6 +288,9 @@ class TestComposizioneNegoziata:
         assert result["ammissibile"] is True
         assert "commerciale" in result["tipo_impresa"]
         assert result["impresa_minore"] is False
+        # Admitted under art. 12: being above the impresa minore limits is not a missing requirement.
+        assert result["requisiti_mancanti"] == []
+        assert len(result["limiti_impresa_minore_superati"]) == 2  # attivo and ricavi
         assert "Art. 12 co. 1" in result["accesso"]
 
     def test_agricola_non_minore_accede_ex_art_12_co_1(self):

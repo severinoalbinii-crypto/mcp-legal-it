@@ -318,6 +318,7 @@ class TestRivalutazioneTfr:
             retribuzione_annua=30000.0,
             anni_servizio=3,
             anno_cessazione=2021,
+            imponibile_previdenziale=0,
         )
         assert result["accantonamento_annuo"] == pytest.approx(2222.22, abs=0.01)
         assert result["anno_inizio"] == 2018
@@ -330,10 +331,41 @@ class TestRivalutazioneTfr:
         # 2020: the index falls (-0.195%): no increase, so the variable part is zero and the rate is
         #       the fixed 1.5% on 4477.52 = 67.16, tax 11.42, fund 6755.48.
         # tfr_lordo is the fund before the substitute tax: 6755.48 + 6.78 + 11.42 = 6773.68.
+        # The 0.50% contribution is off here (imponibile_previdenziale=0): see the tests below.
         assert result["tfr_lordo"] == pytest.approx(6773.68, abs=0.05)
         assert result["imposta_sostitutiva_17_pct"] == pytest.approx(
             result["totale_rivalutazioni"] * 0.17, abs=0.01
         )
+
+    def test_contributo_050_detratto_dalla_quota(self):
+        # Art. 3 L. 297/1982, last paragraph: 0.50% of the pay comes off the yearly quota.
+        # 27,000 / 13.5 = 2,000 - 135 = 1,865; no revaluation in the first year.
+        r = _call("rivalutazione_tfr", retribuzione_annua=27000.0, anni_servizio=1, anno_cessazione=2025)
+        assert r["accantonamento_annuo"] == pytest.approx(2000.0)
+        assert r["contributo_aggiuntivo_annuo"] == pytest.approx(135.0)
+        assert r["tfr_lordo"] == pytest.approx(1865.0)
+        assert r["dettaglio_anni"][0]["tfr_accumulato"] == pytest.approx(1865.0)
+
+    def test_contributo_sull_imponibile_previdenziale(self):
+        r = _call("rivalutazione_tfr", retribuzione_annua=27000.0, anni_servizio=1, anno_cessazione=2025,
+                  imponibile_previdenziale=30000.0)
+        assert r["tfr_lordo"] == pytest.approx(1850.0)
+        assert "errore" in _call("rivalutazione_tfr", retribuzione_annua=27000.0, anni_servizio=1,
+                                 anno_cessazione=2025, imponibile_previdenziale=-1.0)
+
+    def test_contributo_dal_1983(self):
+        r = _call("rivalutazione_tfr", retribuzione_annua=13500.0, anni_servizio=2, anno_cessazione=1984)
+        assert [riga["contributo_aggiuntivo"] for riga in r["dettaglio_anni"]] == [0.0, 67.5]
+        assert r["totale_contributo_aggiuntivo"] == pytest.approx(67.5)
+
+    def test_stessa_quota_di_calcolo_tfr(self):
+        import src.tools.dichiarazione_redditi as dr
+
+        calcolo_tfr = getattr(dr.calcolo_tfr, "fn", dr.calcolo_tfr)
+        altro = calcolo_tfr(retribuzione_annua_lorda=27000.0, anni_servizio=3, anno_cessazione=2024)
+        questo = _call("rivalutazione_tfr", retribuzione_annua=27000.0, anni_servizio=3, anno_cessazione=2025)
+        senza_riv = lambda t, riv: round(t["tfr_lordo"] - t[riv], 2)  # noqa: E731
+        assert senza_riv(questo, "totale_rivalutazioni") == senza_riv(altro, "rivalutazioni_lorde") == 5595.0
 
     def test_tfr_netto_formula(self):
         result = _call(

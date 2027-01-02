@@ -330,6 +330,8 @@ def composizione_negoziata(
     l'accesso è quello dell'art. 25-quater (imprese sotto soglia), altrimenti l'ordinario art. 12 co. 1.
     Non decide la ragionevole perseguibilità del risanamento né lo squilibrio: sono condizioni dell'art. 12
     co. 1 da verificare con il test pratico e la lista di controllo della piattaforma (art. 13 co. 2).
+    Superare quei limiti non impedisce l'accesso: `limiti_impresa_minore_superati` dice solo quale strada si
+    segue, e `requisiti_mancanti` li riporta soltanto con tipo_impresa='sotto_soglia'.
     Segnala le cause ostative dell'art. 25-quinquies (domanda di accesso a uno strumento di regolazione
     pendente, o rinunciata nei quattro mesi precedenti).
     Vigenza: Artt. 2 co. 1 lett. d), 12, 17 co. 7, 18, 20, 22, 24, 25-quater e 25-quinquies D.Lgs. 14/2019 (CCII) come modificato dal D.Lgs. 83/2022 e dal D.Lgs. 136/2024; soglie dell'impresa minore aggiornabili ogni tre anni con decreto ministeriale (art. 348); testo vigente al 2026-09-29.
@@ -359,7 +361,7 @@ def composizione_negoziata(
     impresa_minore = sotto_attivo and sotto_ricavi and sotto_debiti
 
     requisiti_soddisfatti: list[str] = []
-    requisiti_mancanti: list[str] = []
+    limiti_superati: list[str] = []
     for ok, soddisfatto, mancante in (
         (
             sotto_attivo,
@@ -377,7 +379,7 @@ def composizione_negoziata(
             f"Debiti superiori a € 500.000 (attuali: € {_it(debito_totale)})",
         ),
     ):
-        (requisiti_soddisfatti if ok else requisiti_mancanti).append(soddisfatto if ok else mancante)
+        (requisiti_soddisfatti if ok else limiti_superati).append(soddisfatto if ok else mancante)
 
     # Access route: art. 25-quater for the impresa minore, art. 12 co. 1 otherwise.
     if impresa_minore:
@@ -463,7 +465,10 @@ def composizione_negoziata(
         "impresa_minore": impresa_minore,
         "accesso": accesso,
         "requisiti_soddisfatti": requisiti_soddisfatti,
-        "requisiti_mancanti": requisiti_mancanti,
+        # Exceeding these limits never bars the access: it is a missing requirement only for who asks
+        # about the art. 25-quater route.
+        "requisiti_mancanti": limiti_superati if tipo_impresa == "sotto_soglia" else [],
+        "limiti_impresa_minore_superati": limiti_superati,
         "ostacoli_art_25_quinquies": ostacoli,
         "condizioni_da_verificare": condizioni_da_verificare,
         "indicatori": indicatori,

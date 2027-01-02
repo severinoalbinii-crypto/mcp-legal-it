@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (TAEG, TFR, titoli di Stato, cedolare secca, anno predefinito, testi)
+- `calcolo_taeg`: `tan_pct` comprendeva le spese (6,88% invece di 5,00% per 10.000 € in 12 rate da 856,07 € con 100 € di spese). Ora è il solo tasso d'interesse; il valore di prima resta in `tasso_nominale_con_spese_pct`. Il TAEG non cambia.
+- `rivalutazione_tfr`: dalla quota si detrae il contributo dello 0,50% (art. 3 L. 297/1982, ultimo comma), come già faceva `calcolo_tfr`. Gli importi scendono: 135 € l'anno su 27.000 € di retribuzione. Nuovo parametro `imponibile_previdenziale`; con `0` si ottiene il risultato di prima. La descrizione spiega quali anni sono contati.
+- `rendimento_bot`, `rendimento_btp`: un prezzo sotto un quinto del nominale dà errore, perché è quasi sempre la quotazione su 100 scritta al posto degli euro (98 su 10.000 € dava rendimenti oltre il 9.000%). Il messaggio indica il prezzo in euro corrispondente.
+- `cedolare_secca`: senza `irpef_marginale` usava il 38%, aliquota che non esiste più. Ora confronta la cedolare con ogni aliquota dell'anno in corso (23, 33 e 43%); `opzione_conveniente` vale `dipende_da_irpef_marginale` quando l'esito cambia da una all'altra. Con l'aliquota indicata nulla cambia.
+- `fattura_enasarco`, `ricevuta_prestazione_occasionale`: l'anno predefinito è quello in corso, non più il 2026. Oltre 5.000 € di compensi, se l'aliquota INPS dell'anno non è in tabella, la ricevuta avvisa in `avvertenze` che il netto non comprende la quota del prestatore.
+- Atti, procure e notule: il titolo «Avv.» compare una volta sola anche se è già scritto nel nome.
+- `composizione_negoziata`: `requisiti_mancanti` elencava i limiti dell'impresa minore anche per un'impresa ammessa. Ora li riporta solo con `tipo_impresa='sotto_soglia'`; il nuovo campo `limiti_impresa_minore_superati` li riporta sempre.
+
 ### Added (fattura: prestazioni sanitarie esenti da IVA)
 - `fattura_professionista`: nuovo parametro `esente_iva` per le prestazioni sanitarie di psicologi, medici e professionisti sanitari in gestione separata (art. 37 co. 1 lett. t D.Lgs. 10/2026). Niente IVA, contributo della cassa compreso (art. 27 co. 7), e bollo di 2 € oltre 77,47 €. La nota ricorda che il paziente privato non applica la ritenuta. Senza il parametro gli importi non cambiano.
 

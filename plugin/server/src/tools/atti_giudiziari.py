@@ -11,6 +11,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
 from pathlib import Path
 
+from src.lib._nomi import con_titolo_avv
 from src.lib._numeri import numero_it
 from src.server import mcp
 from src.lib import _clock, _data
@@ -1141,7 +1142,7 @@ FASCICOLO DI PARTE
 {parte.upper()}
 (parte attrice/ricorrente)
 
-rappresentata e difesa dall'Avv. {avvocato}
+rappresentata e difesa dall'{con_titolo_avv(avvocato)}
 
 CONTRO
 
@@ -1344,7 +1345,7 @@ def procura_alle_liti(
                       "professionale è un contratto con il cliente, non una procura.",
         }
 
-    difensore = f"l'Avv. {avvocato}, C.F. {cf_avvocato}, del Foro di {foro}, con studio in ___, PEC: ___"
+    difensore = f"l'{con_titolo_avv(avvocato)}, C.F. {cf_avvocato}, del Foro di {foro}, con studio in ___, PEC: ___"
     certificazione = ""
     if tipo in _PROCURE_IN_GIUDIZIO:
         intestazione, clausola_tipo = _PROCURE_IN_GIUDIZIO[tipo]
@@ -1354,7 +1355,7 @@ def procura_alle_liti(
             "Elegge domicilio presso lo studio del predetto difensore e, ai fini delle comunicazioni e notificazioni, "
             "all'indirizzo PEC dello stesso risultante da pubblici elenchi."
         )
-        certificazione = f"\n\nÈ vera la firma apposta in mia presenza.\nAvv. {avvocato}"
+        certificazione = f"\n\nÈ vera la firma apposta in mia presenza.\n{con_titolo_avv(avvocato)}"
         norme = "Artt. 83 e 365 c.p.c. — Procura alle liti"
         da_verificare = [
             "NON usare questa bozza per il ricorso per cassazione: serve una procura speciale a un avvocato iscritto "
@@ -1440,7 +1441,7 @@ def attestazione_conformita(
     testo = f"""ATTESTAZIONE DI CONFORMITA'
 (Artt. 196-octies, 196-novies e 196-undecies disp. att. c.p.c.)
 
-Il sottoscritto Avv. {avvocato}, in qualità di difensore di parte nel procedimento indicato in atti,
+Il sottoscritto {con_titolo_avv(avvocato)}, in qualità di difensore di parte nel procedimento indicato in atti,
 
 ATTESTA
 
@@ -1456,7 +1457,7 @@ La presente attestazione è resa ai sensi dell'art. 196-undecies delle disposizi
 
 Luogo e data _______________
 
-Avv. {avvocato}
+{con_titolo_avv(avvocato)}
 (firmato digitalmente)"""
 
     return {
@@ -1536,7 +1537,7 @@ def relata_notifica_pec(
     testo = f"""RELATA DI NOTIFICAZIONE A MEZZO PEC
 (L. 21 gennaio 1994, n. 53, art. 3-bis)
 
-Il sottoscritto Avv. {avvocato}, C.F. {cf_avv}, quale difensore di {parte}, C.F./P.IVA {cfp}, parte che ha conferito la procura alle liti, ai sensi degli artt. 1 e 3-bis della L. 53/1994 (per la notificazione a mezzo PEC non occorre l'autorizzazione del Consiglio dell'Ordine, richiesta solo per la notifica a mezzo posta),
+Il sottoscritto {con_titolo_avv(avvocato)}, C.F. {cf_avv}, quale difensore di {parte}, C.F./P.IVA {cfp}, parte che ha conferito la procura alle liti, ai sensi degli artt. 1 e 3-bis della L. 53/1994 (per la notificazione a mezzo PEC non occorre l'autorizzazione del Consiglio dell'Ordine, richiesta solo per la notifica a mezzo posta),
 
 CERTIFICA
 
@@ -1563,7 +1564,7 @@ Ai sensi dell'art. 3-bis co. 3 della L. 53/1994 e dell'art. 147 co. 3 c.p.c., la
 
 Luogo e data {_}
 
-Avv. {avvocato}
+{con_titolo_avv(avvocato)}
 (firmato digitalmente)"""
 
     return {
@@ -1675,7 +1676,7 @@ NOTE DI TRATTAZIONE SCRITTA
 (Art. 127-ter c.p.c.)
 
 Nell'interesse di: {parte}
-Difeso da: Avv. {avvocato}
+Difeso da: {con_titolo_avv(avvocato)}
 
 ***
 
@@ -1701,7 +1702,7 @@ Con osservanza.
 
 Luogo e data _______________
 
-Avv. {avvocato}"""
+{con_titolo_avv(avvocato)}"""
 
     return {
         "testo": testo,
@@ -2345,7 +2346,7 @@ R.G. n. {rg_numero}
 
 ***
 
-Il sottoscritto Avv. {avvocato}, C.F. ___, del Foro di ___, con studio in ___, PEC: ___,
+Il sottoscritto {con_titolo_avv(avvocato)}, C.F. ___, del Foro di ___, con studio in ___, PEC: ___,
 
 nell'interesse di {parte}, C.F. ___,
 
@@ -2365,7 +2366,7 @@ Con osservanza.
 
 [Luogo], [Data]
 
-Avv. {avvocato}
+{con_titolo_avv(avvocato)}
 (firmato digitalmente)"""
 
     return {

@@ -9,6 +9,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from src.lib import _clock, _data
 from src.lib._data import sourced
+from src.lib._numeri import numero_it
 from src.server import mcp
 
 
@@ -44,6 +45,24 @@ def _aggiungi_anni(giorno: date, anni: int) -> date:
         return giorno.replace(year=giorno.year + anni, day=28)
 
 
+def _errore_quotazione(valore_nominale: float, prezzo_acquisto: float) -> dict | None:
+    """Error when `prezzo_acquisto` is a market quote per 100 instead of euros.
+
+    No performing titolo di Stato trades below a fifth of its nominal, so such a price is a wrong unit:
+    98 on 10.000 € nominal means 9.800 €. Left alone it gives yields in the thousands per cent.
+    """
+    if prezzo_acquisto >= valore_nominale * 0.2:
+        return None
+    messaggio = (
+        f"prezzo_acquisto va indicato in euro: {numero_it(prezzo_acquisto)} € per {numero_it(valore_nominale)} € "
+        "di nominale non è un prezzo plausibile"
+    )
+    if prezzo_acquisto <= 200:
+        in_euro = valore_nominale * prezzo_acquisto / 100
+        messaggio += f". Se è la quotazione su 100, indicare prezzo_acquisto={in_euro:.2f}"
+    return {"errore": messaggio}
+
+
 @mcp.tool(tags={"investimenti"})
 def rendimento_bot(
     valore_nominale: float,
@@ -57,7 +76,7 @@ def rendimento_bot(
 
     Args:
         valore_nominale: Valore nominale del BOT in euro — importo rimborsato a scadenza (€)
-        prezzo_acquisto: Prezzo di acquisto in euro (€), normalmente inferiore al nominale
+        prezzo_acquisto: Prezzo di acquisto in euro (€), normalmente inferiore al nominale. Non la quotazione su 100: 98 su 10.000 € è 9800
         giorni_scadenza: Giorni residui alla scadenza (interi positivi)
         commissione_pct: Commissione bancaria percentuale sul nominale (es. 0.15 per 0,15%). Massimi D.M. 15/1/2015: 0,03% fino a 80 giorni, 0,05% da 81 a 140, 0,10% da 141 a 270, 0,15% da 271; ridotta o annullata se prezzo + imposta + commissione supera il nominale
     """
@@ -67,6 +86,8 @@ def rendimento_bot(
         return {"errore": "prezzo_acquisto deve essere positivo"}
     if valore_nominale <= 0:
         return {"errore": "valore_nominale deve essere positivo"}
+    if errore := _errore_quotazione(valore_nominale, prezzo_acquisto):
+        return errore
 
     plusvalenza = valore_nominale - prezzo_acquisto
     imposta = plusvalenza * _ALIQUOTA_TITOLI_STATO / 100 if plusvalenza > 0 else 0.0
@@ -138,7 +159,7 @@ def rendimento_btp(
 
     Args:
         valore_nominale: Valore nominale del BTP in euro (€), solitamente 1.000€ per titolo
-        prezzo_acquisto: Prezzo di acquisto in euro (€), può essere sopra o sotto il nominale
+        prezzo_acquisto: Prezzo di acquisto in euro (€), può essere sopra o sotto il nominale. Non la quotazione su 100: 98 su 10.000 € è 9800
         cedola_annua_pct: Tasso cedolare annuo lordo in percentuale (es. 3.5 per 3,5%)
         anni_scadenza: Anni residui alla scadenza (interi positivi)
         frequenza_cedola: Numero di cedole per anno (default 2 = semestrale; 1 = annuale)
@@ -149,6 +170,8 @@ def rendimento_btp(
         return {"errore": "prezzo_acquisto deve essere positivo"}
     if valore_nominale <= 0:
         return {"errore": "valore_nominale deve essere positivo"}
+    if errore := _errore_quotazione(valore_nominale, prezzo_acquisto):
+        return errore
     if frequenza_cedola <= 0:
         return {"errore": "frequenza_cedola deve essere positiva (es. 1 annuale, 2 semestrale)"}
 

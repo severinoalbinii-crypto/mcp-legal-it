@@ -132,7 +132,7 @@ descrizione di ogni tool.
 | `rivalutazione_mensile` | `rivalutazione_mensile(importo_mensile: float, data_inizio: str, data_fine: str)` | Rivalutazione di un importo mensile su base ISTAT FOI. |
 | `adeguamento_canone_locazione` | `adeguamento_canone_locazione(canone_annuo: float, data_stipula: str, data_adeguamento: str, percentuale_istat: float = 75.0)` | Adeguamento ISTAT del canone di locazione con percentuale configurabile. |
 | `calcolo_inflazione` | `calcolo_inflazione(data_inizio: str, data_fine: str)` | Variazione percentuale dell'indice FOI tra due date. |
-| `rivalutazione_tfr` | `rivalutazione_tfr(retribuzione_annua: float, anni_servizio: int, anno_cessazione: int)` | Rivalutazione del TFR (art. 2120 c.c.): 1,5% fisso + 75% FOI annuo. |
+| `rivalutazione_tfr` | `rivalutazione_tfr(retribuzione_annua: float, anni_servizio: int, anno_cessazione: int, imponibile_previdenziale: float | None = None)` | Rivalutazione del TFR (art. 2120 c.c.): 1,5% fisso + 75% FOI annuo, quota al netto del contributo 0,50%. |
 | `interessi_vari_capitale_rivalutato` | `interessi_vari_capitale_rivalutato(capitale: float, data_inizio: str, data_fine: str, tasso_personalizzato: float \| None = None)` | Interessi su capitale rivalutato ISTAT, con tasso legale o personalizzato. |
 | `lettera_adeguamento_canone` | `lettera_adeguamento_canone(locatore: str, conduttore: str, indirizzo_immobile: str, canone_attuale: float, data_stipula: str, data_adeguamento: str, percentuale_istat: float = 75.0)` | Genera testo della lettera di adeguamento ISTAT del canone. |
 | `calcolo_devalutazione` | `calcolo_devalutazione(importo_attuale: float, data_attuale: str, data_passata: str)` | Calcola il valore passato equivalente a un importo attuale (devalutazione). |
@@ -160,7 +160,7 @@ descrizione di ogni tool.
 | `calcolo_maggior_danno` | `calcolo_maggior_danno(capitale: float, data_inizio: str, data_fine: str)` | Maggior danno da svalutazione monetaria (art. 1224 co. 2 c.c.). |
 | `interessi_corso_causa` | `interessi_corso_causa(capitale: float, data_citazione: str, data_sentenza: str, data_pagamento: str \| None = None)` | Interessi dalla citazione alla sentenza e al pagamento effettivo. |
 | `calcolo_surroga_mutuo` | `calcolo_surroga_mutuo(debito_residuo: float, rata_attuale: float, tasso_attuale: float, tasso_nuovo: float, mesi_residui: int)` | Convenienza della surroga mutuo: confronto rata e risparmio totale. |
-| `calcolo_taeg` | `calcolo_taeg(capitale: float, rate: int, importi_rate: list[float], spese_iniziali: float = 0, spese_periodiche: float = 0)` | Calcolo TAEG (Tasso Annuo Effettivo Globale) secondo Dir. 2008/48/CE. |
+| `calcolo_taeg` | `calcolo_taeg(capitale: float, rate: int, importi_rate: list[float], spese_iniziali: float = 0, spese_periodiche: float = 0)` | Calcolo TAEG (Tasso Annuo Effettivo Globale) secondo Dir. 2008/48/CE e TAN senza spese. |
 
 ---
 
@@ -260,7 +260,7 @@ descrizione di ogni tool.
 | `compenso_curatore_fallimentare` | `compenso_curatore_fallimentare(attivo_realizzato: float, passivo_accertato: float)` | Compenso curatore su scaglioni progressivi DM 30/2012 (min €811, max €405.657). |
 | `compenso_delegati_vendite` | `compenso_delegati_vendite(prezzo_aggiudicazione: float)` | Compenso professionista delegato a vendite giudiziarie immobiliari (DM 227/2015). |
 | `compenso_mediatore_familiare` | `compenso_mediatore_familiare(n_incontri: int, tariffa_incontro: float = 120.0)` | Compenso mediatore familiare (primo incontro gratuito, poi a tariffa). |
-| `fattura_enasarco` | `fattura_enasarco(provvigioni: float, tipo_agente: str = "monocommittente", anno: int = 2026)` | Fattura agente di commercio con Enasarco 17%, IVA e ritenuta. |
+| `fattura_enasarco` | `fattura_enasarco(provvigioni: float, tipo_agente: str = "monocommittente", anno: int | None = None)` | Fattura agente di commercio con Enasarco 17%, IVA e ritenuta. |
 | `ricevuta_prestazione_occasionale` | `ricevuta_prestazione_occasionale(compenso_lordo: float, committente: str, prestatore: str, descrizione: str)` | Genera ricevuta prestazione occasionale con ritenuta 20% e bollo se >€77,47. |
 | `tariffe_mediazione` | `tariffe_mediazione(valore_controversia: float)` | Tabella completa indennità DM 150/2023 con spese avvio e tabella tutti gli scaglioni. |
 
@@ -316,7 +316,7 @@ descrizione di ogni tool.
 | `grado_parentela` | `grado_parentela(relazione: str)` | Calcola grado di parentela con rilevanza successoria e fiscale. |
 | `calcolo_valore_catastale` | `calcolo_valore_catastale(rendita_catastale: float, categoria: str, tipo: str = "successione")` | Valore catastale rivalutato per successione, compravendita o IMU. |
 | `calcolo_superficie_commerciale` | `calcolo_superficie_commerciale(superficie_calpestabile: float, balconi: float = 0, terrazzi: float = 0, giardino: float = 0, cantina: float = 0, garage: float = 0)` | Superficie commerciale con coefficienti DPR 138/1998. |
-| `cedolare_secca` | `cedolare_secca(canone_annuo: float, tipo_contratto: str = "libero", irpef_marginale: float = 38, anno_contratto: int | None = None, conduttore_under_36: bool = False, capoluogo_citta_metropolitana: bool = False, superficie_mq: float | None = None, contratto_escluso: bool = False, unita_scelta_in_dichiarazione: bool = False)` | Confronto convenienza cedolare secca vs. IRPEF ordinaria. |
+| `cedolare_secca` | `cedolare_secca(canone_annuo: float, tipo_contratto: str = "libero", irpef_marginale: float | None = None, anno_contratto: int | None = None, conduttore_under_36: bool = False, capoluogo_citta_metropolitana: bool = False, superficie_mq: float | None = None, contratto_escluso: bool = False, unita_scelta_in_dichiarazione: bool = False)` | Confronto convenienza cedolare secca vs. IRPEF ordinaria. |
 | `imposta_registro_locazioni` | `imposta_registro_locazioni(canone_annuo: float, durata_anni: int = 4, tipo_contratto: str = "libero", prima_registrazione: bool = True)` | Imposta di registro per contratti di locazione abitativa. |
 | `spese_condominiali` | `spese_condominiali(importo_totale: float, millesimi_proprietario: float, tipo_spesa: str = "ordinaria", piano: int = 0, immobile_locato: bool = False)` | Quota condominiale per millesimi e ripartizione proprietario/inquilino. |
 

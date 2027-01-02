@@ -961,7 +961,7 @@ _ENASARCO_LIMITI = {
 def fattura_enasarco(
     provvigioni: float,
     tipo_agente: str = "monocommittente",
-    anno: int = 2026,
+    anno: int | None = None,
     provvigioni_gia_fatturate_anno: float = 0.0,
     agente_con_collaboratori: bool = False,
 ) -> dict:
@@ -980,7 +980,7 @@ def fattura_enasarco(
     Args:
         provvigioni: Importo provvigioni in euro (€, imponibile) della fattura
         tipo_agente: Tipo mandato: 'monocommittente' o 'pluricommittente' (cambia massimale e minimale)
-        anno: Anno di competenza delle provvigioni (dal 2012; determina l'aliquota Enasarco)
+        anno: Anno di competenza delle provvigioni (dal 2012, default: anno corrente; determina l'aliquota Enasarco)
         provvigioni_gia_fatturate_anno: Provvigioni gia' fatturate nell'anno per lo stesso rapporto di
             agenzia (€): il massimale e' annuo e non frazionabile, quindi il contributo e' dovuto solo
             sulla parte che entra nel massimale residuo
@@ -993,6 +993,8 @@ def fattura_enasarco(
         return {"errore": "Provvigioni deve essere positivo"}
     if provvigioni_gia_fatturate_anno < 0:
         return {"errore": "Provvigioni gia' fatturate nell'anno non puo' essere negativo"}
+    if anno is None:
+        anno = _clock.today().year
     if anno < _ENASARCO_ANNO_MIN:
         return {"errore": f"Anno non supportato: le aliquote tabulate partono dal {_ENASARCO_ANNO_MIN}"}
 
@@ -1090,7 +1092,7 @@ def ricevuta_prestazione_occasionale(
     compensi_occasionali_gia_percepiti_anno: float = 0.0,
     altra_previdenza_o_pensionato: bool = False,
     committente_sostituto_imposta: bool = True,
-    anno: int = 2026,
+    anno: int | None = None,
 ) -> dict:
     """Genera testo ricevuta per prestazione occasionale con ritenuta d'acconto (20%), bollo se >€77,47 e quota INPS del prestatore oltre €5.000 annui.
     Vigenza: Art. 2222 c.c. — Art. 67 co. 1 lett. l) TUIR — Art. 25 DPR 600/1973 (ritenuta 20%), art. 5 DPR
@@ -1111,12 +1113,14 @@ def ricevuta_prestazione_occasionale(
         altra_previdenza_o_pensionato: True se il prestatore e' pensionato o assicurato presso altra forma
             obbligatoria (aliquota INPS 24% invece di 33,72%)
         committente_sostituto_imposta: False se il committente non e' sostituto d'imposta (nessuna ritenuta)
-        anno: Anno dei compensi (la quota INPS e' calcolata per il 2026); dal 2027 la ricevuta cita i testi unici
+        anno: Anno dei compensi (default: anno corrente; la quota INPS e' calcolata per il 2026); dal 2027 la ricevuta cita i testi unici
     """
     if compenso_lordo < 0:
         return {"errore": "Compenso lordo deve essere positivo"}
     if compensi_occasionali_gia_percepiti_anno < 0:
         return {"errore": "Compensi gia' percepiti nell'anno non puo' essere negativo"}
+    if anno is None:
+        anno = _clock.today().year
 
     lordo = _d(compenso_lordo)
     ritenuta = _q2(lordo * 20 / 100) if committente_sostituto_imposta else 0.0
@@ -1204,12 +1208,21 @@ def ricevuta_prestazione_occasionale(
     if inps is not None:
         calcoli["inps_gestione_separata"] = inps
 
+    # Above the franchigia the net is overstated until the year's INPS rate is known: say it up front.
+    avvertenze = []
+    if inps is None and _d(compensi_occasionali_gia_percepiti_anno) + lordo > _d(_INPS_OCCASIONALI_FRANCHIGIA):
+        avvertenze.append(
+            f"Compensi {anno} oltre €5.000: il netto NON comprende la quota INPS a carico del prestatore, perche' "
+            f"l'aliquota {anno} non e' in tabella. Correggere la ricevuta con l'aliquota della circolare INPS dell'anno"
+        )
+
     return {
         "testo_ricevuta": "\n".join(linee),
         "calcoli": calcoli,
         "committente": committente,
         "prestatore": prestatore,
         "descrizione": descrizione,
+        "avvertenze": avvertenze,
         "note": note,
         "riferimento_normativo": f"Art. 2222 c.c. — {norma_redditi} — {norma_ritenuta} — Art. 44 co. 2 DL 269/2003",
     }

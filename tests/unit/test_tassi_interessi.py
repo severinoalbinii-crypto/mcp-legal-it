@@ -1017,6 +1017,24 @@ class TestCalcoloTaeg:
         for key in ("capitale", "rate", "tan_pct", "taeg_pct", "totale_pagato", "costo_totale_credito", "riferimento_normativo"):
             assert key in r
 
+    def test_tan_senza_spese(self):
+        # 10.000 € at 5% nominal over 12 months: instalment 856,07. The 100 € fee moves the TAEG, not the TAN.
+        r = _call("calcolo_taeg", capitale=10000, rate=12, importi_rate=856.07, spese_iniziali=100)
+        assert r["tan_pct"] == pytest.approx(5.0, abs=0.005)  # instalment rounded to the cent
+        assert r["taeg_pct"] == pytest.approx(7.1018, abs=0.0001)
+        assert r["tasso_nominale_con_spese_pct"] == pytest.approx(6.8806, abs=0.0001)
+
+    def test_tan_non_cambia_con_le_spese_di_incasso(self):
+        base = dict(capitale=10000, rate=24, importi_rate=440.0)
+        con_spese = _call("calcolo_taeg", **base, spese_periodiche=5)
+        assert con_spese["tan_pct"] == _call("calcolo_taeg", **base)["tan_pct"]
+        assert con_spese["tasso_nominale_con_spese_pct"] > con_spese["tan_pct"]
+
+    def test_tan_zero_con_sole_spese(self):
+        r = _call("calcolo_taeg", capitale=1200, rate=12, importi_rate=100, spese_iniziali=50)
+        assert r["tan_pct"] == pytest.approx(0.0, abs=1e-6)
+        assert r["taeg_pct"] > 0
+
     def test_normativo_tub(self):
         r = _call(
             "calcolo_taeg",
