@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (IRPEF 2027: primo impiego stabile sotto i 30 anni)
+- `calcolo_irpef`: nuovo parametro `reddito_primo_impiego`. Per i redditi 2027 del primo contratto a tempo indeterminato, firmato nel 2026 o 2027 prima dei 30 anni nel settore privato, il 30% non è imponibile, fino a 40.000 € (art. 360-octies D.Lgs. 117/2026, aggiunto da L. 242/2026 art. 1 co. 174). Le detrazioni si calcolano sul reddito intero (co. 4). La risposta indica quota esente e risparmio.
+- Oltre 40.000 € la legge non è esplicita: lo strumento tassa per intero l'eccedenza e lo segnala, perché il limite potrebbe anche essere letto come soglia di esclusione. Senza il nuovo parametro i risultati non cambiano.
+
 ### Fixed (sentenze UE: ricerca per frase)
 - `cerca_giurisprudenza_cgue` cercava la frase alla lettera: «valutazione di impatto ambientale» saltava i titoli con «valutazione dell'impatto ambientale», e «clausola abusiva» trovava 9 decisioni dal 2023 invece di 103. Ora articoli, preposizioni e singolare/plurale non contano; l'ordine delle parole sì. Vale anche per le parole del filtro `materia`.
 - «IVA» come parola di ricerca era trovata dentro «direttiva»: 188 risultati su 200 non riguardavano l'IVA. Le sigle fino a quattro lettere valgono ora solo come parole intere.

@@ -1520,9 +1520,9 @@ _Confronta il rendimento netto tra più strumenti finanziari applicando la tassa
 _Calcoli fiscali per la dichiarazione dei redditi: IRPEF, regime forfettario, TFR, acconto, ravvedimento e detrazioni. Usare per stimare l'imposta di un contribuente o per calcolare quanto dovuto in caso di ravvedimento operoso._
 
 ### `calcolo_irpef`
-_Calcola IRPEF lorda/netta con scaglioni 2026, detrazioni da lavoro e addizionali regionali/comunali medie._
+_Calcola IRPEF lorda/netta con gli scaglioni dell'anno (dal 2024), detrazioni da lavoro e addizionali regionali/comunali medie. Per il 2027 calcola anche lo sconto per il primo impiego stabile sotto i 30 anni (art. 360-octies D.Lgs. 117/2026)._
 
-**Parametri**: `reddito_complessivo` (float, obbligatorio) — RAL annua in euro; `tipo_reddito` (str, opzionale, default `"dipendente"`) — `"dipendente"`, `"pensionato"` o `"autonomo"`; `deduzioni` (float, opzionale, default `0`) — oneri deducibili; `detrazioni_extra` (float, opzionale, default `0`) — detrazioni aggiuntive.
+**Parametri**: `reddito_complessivo` (float, obbligatorio) — RAL annua in euro; `tipo_reddito` (str, opzionale, default `"dipendente"`) — `"dipendente"`, `"pensionato"` o `"autonomo"`; `deduzioni` (float, opzionale, default `0`) — oneri deducibili; `detrazioni_extra` (float, opzionale, default `0`) — detrazioni aggiuntive; `anno_fiscale` (int, opzionale, default anno corrente) — dal 2024; `reddito_primo_impiego` (float, opzionale, default `0`, solo 2027) — parte del reddito, al netto dei contributi, percepita con il primo contratto a tempo indeterminato firmato nel 2026 o 2027 prima dei 30 anni, nel settore privato: il 30%, fino a 40.000 €, non è imponibile.
 
 **Quando usare**: stimare l'imposta netta annua di un lavoratore dipendente, pensionato o autonomo.
 

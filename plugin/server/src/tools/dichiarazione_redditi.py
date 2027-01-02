@@ -94,6 +94,45 @@ def _detrazione_pensione(reddito: float) -> float:
     return 0
 
 
+def _errore_primo_impiego(importo: float, reddito: float, tipo_reddito: str, anno: int) -> str | None:
+    """Why the relief for a first permanent job under 30 cannot be applied, or None."""
+    regola = _IRPEF["primo_impiego_under_30"]
+    if importo < 0:
+        return "reddito_primo_impiego non può essere negativo"
+    if anno != regola["anno"]:
+        return (f"L'agevolazione per il primo impiego stabile vale solo per i redditi percepiti nel {regola['anno']} "
+                "(art. 360-octies co. 2 D.Lgs. 117/2026)")
+    if tipo_reddito != "dipendente":
+        return "reddito_primo_impiego riguarda solo i redditi di lavoro dipendente: tipo_reddito deve essere 'dipendente'"
+    if importo > reddito:
+        return "reddito_primo_impiego è una parte del reddito complessivo e non può superarlo"
+    return None
+
+
+def _avvertenze_primo_impiego(importo: float, reddito: float) -> list[str]:
+    """Conditions the tool cannot check and the points the law leaves open."""
+    limite = _IRPEF["primo_impiego_under_30"]["limite_reddito"]
+    avvertenze = [
+        "Condizioni da verificare: lavoro dipendente nel settore privato; primo contratto a tempo indeterminato della "
+        "vita lavorativa, firmato nel 2026 o nel 2027; meno di 30 anni all'assunzione (art. 360-octies co. 1)",
+        "Non cumulabile con i regimi per impatriati, docenti e ricercatori rientrati, nuovi residenti e con quello "
+        "dell'America's Cup (co. 5)",
+    ]
+    if importo > limite:
+        avvertenze.append(
+            f"Oltre {numero_it(limite)} € la legge non è esplicita: qui il limite è un tetto alla quota agevolata e "
+            "l'eccedenza è tassata per intero. Se fosse una soglia di esclusione il beneficio sarebbe zero: "
+            "verificare se l'Agenzia delle Entrate ha chiarito il punto"
+        )
+    if reddito <= 20000:
+        avvertenze.append(
+            "Fino a 20.000 € il vantaggio reale può essere minore: la somma esente dell'art. 1 co. 4 L. 207/2024, che "
+            "questo strumento non calcola, per gli impatriati si applica alla sola quota imponibile (circ. AdE 4/E del "
+            "16/5/2025); per questa agevolazione il criterio è da verificare"
+        )
+    return avvertenze
+
+
 @mcp.tool(tags={"fiscale"})
 @sourced("irpef_scaglioni")
 def calcolo_irpef(
@@ -102,6 +141,7 @@ def calcolo_irpef(
     deduzioni: float = 0,
     detrazioni_extra: float = 0,
     anno_fiscale: int = 0,
+    reddito_primo_impiego: float = 0,
 ) -> dict:
     """Calcola l'IRPEF con scaglioni, detrazioni da lavoro e addizionali regionali e comunali.
     Vigenza: scaglioni IRPEF storicizzati per anno (art. 11 TUIR: 2024-2025: 23-35-43%,
@@ -110,6 +150,8 @@ def calcolo_irpef(
     (commi 1, 1.1, 3, 3-bis, 5, 5-ter, 6, 6-bis), calcolate sul reddito complessivo con i rapporti
     troncati alla quarta cifra decimale; anni anteriori al 2024 non supportati. Dal 1/1/2027 artt. 10, 11
     e 13 (commi 1, 2, 3, 4, 5, 7, 8, 9) D.Lgs. 117/2026, con gli stessi importi.
+    Solo per il 2027, primo impiego stabile prima dei 30 anni nel settore privato: il 30% del reddito, fino a
+    40.000 €, non è imponibile (art. 360-octies D.Lgs. 117/2026, aggiunto dall'art. 1 co. 174 L. 242/2026).
     Precisione: INDICATIVO (le addizionali regionali e comunali variano per ente impositore;
     i valori usati sono medie nazionali — per il calcolo esatto serve l'aliquota del comune/regione;
     non applica la somma esente e l'ulteriore detrazione di 1.000 € per i dipendenti dell'art. 1
@@ -123,6 +165,10 @@ def calcolo_irpef(
         detrazioni_extra: Detrazioni aggiuntive in euro (€) — riducono l'imposta lorda calcolata
         anno_fiscale: Anno fiscale di riferimento (default: anno corrente). 2024-2025: aliquota 35%; 2026+: aliquota 33%
                       (nel 2027 fino a 55.000 €). Dal 2028: legislazione vigente al 1/1/2027.
+        reddito_primo_impiego: Parte del reddito complessivo, in euro (€) al netto dei contributi previdenziali, percepita
+                      nel 2027 con il primo contratto a tempo indeterminato della vita lavorativa, nel settore privato,
+                      firmato nel 2026 o 2027 prima di compiere 30 anni (o con i contratti a tempo indeterminato
+                      successivi, se il primo è cessato). `reddito_complessivo` va indicato per intero, senza togliere il 30%
     """
     if reddito_complessivo <= 0:
         return {"errore": "Il reddito complessivo deve essere positivo"}
@@ -133,11 +179,20 @@ def calcolo_irpef(
         )}
 
     anno = anno_fiscale if anno_fiscale > 0 else None
-    imponibile = max(reddito_complessivo - deduzioni, 0)
+    quota_esente = 0.0
+    if reddito_primo_impiego:
+        errore = _errore_primo_impiego(reddito_primo_impiego, reddito_complessivo, tipo_reddito,
+                                       anno or _clock.today().year)
+        if errore:
+            return {"errore": errore}
+        regola = _IRPEF["primo_impiego_under_30"]
+        quota_esente = round(min(reddito_primo_impiego, regola["limite_reddito"]) * regola["quota_esente_pct"] / 100, 2)
+    imponibile = max(reddito_complessivo - quota_esente - deduzioni, 0)
     imposta_lorda, dettaglio_scaglioni = _calcola_imposta_lorda(imponibile, anno=anno)
 
     # Detrazioni art. 13 TUIR: calcolate sul reddito complessivo (co. 1, 3, 5 e 6-bis), non
-    # sull'imponibile al netto degli oneri deducibili.
+    # sull'imponibile al netto degli oneri deducibili. Vi rientra anche la quota esente del primo
+    # impiego (art. 360-octies co. 4 D.Lgs. 117/2026).
     detrazione_lavoro = _detrazione_art13(reddito_complessivo, tipo_reddito)
 
     detrazioni_totali = round(detrazione_lavoro + detrazioni_extra, 2)
@@ -153,8 +208,26 @@ def calcolo_irpef(
     totale_imposte = round(imposta_netta + addizionali, 2)
     reddito_netto = round(reddito_complessivo - totale_imposte, 2)
 
+    agevolazione = {}
+    if quota_esente:
+        ordinario = max(reddito_complessivo - deduzioni, 0)
+        netta_ordinaria = max(_calcola_imposta_lorda(ordinario, anno=anno)[0] - detrazioni_totali, 0)
+        risparmio_irpef = round(netta_ordinaria - imposta_netta, 2)
+        addizionali_ordinarie = round(ordinario * add_regionale_pct / 100, 2) + round(ordinario * add_comunale_pct / 100, 2)
+        risparmio_addizionali = round(addizionali_ordinarie - addizionali, 2)
+        agevolazione = {"agevolazione_primo_impiego": {
+            "reddito_agevolabile": reddito_primo_impiego,
+            "quota_esente": quota_esente,
+            "risparmio_irpef": risparmio_irpef,
+            "risparmio_addizionali": risparmio_addizionali,
+            "risparmio_totale": round(risparmio_irpef + risparmio_addizionali, 2),
+            "avvertenze": _avvertenze_primo_impiego(reddito_primo_impiego, reddito_complessivo),
+            "riferimento_normativo": "Art. 360-octies D.Lgs. 117/2026, aggiunto dall'art. 1 co. 174 L. 242/2026",
+        }}
+
     return {
         "reddito_complessivo": reddito_complessivo,
+        **agevolazione,
         "deduzioni": deduzioni,
         "reddito_imponibile": round(imponibile, 2),
         "tipo_reddito": tipo_reddito,
