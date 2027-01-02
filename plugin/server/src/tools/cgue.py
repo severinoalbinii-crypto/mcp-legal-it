@@ -241,7 +241,9 @@ async def cerca_giurisprudenza_cgue(
     Args:
         query: Parole da cercare nei titoli italiani. La virgola separa alternative in OR: basta che
             il titolo contenga una qualunque delle parole (es. "IVA, sesta direttiva" o
-            "rinvio pregiudiziale, consumatore"); per restringere usare corte, anno, tipo e materia
+            "rinvio pregiudiziale, consumatore"); per restringere usare corte, anno, tipo e materia.
+            Di una frase contano le parole e il loro ordine, non articoli, preposizioni e
+            singolare/plurale: "clausola abusiva" trova anche "clausole abusive"
         corte: Filtra per corte (es. "corte_di_giustizia", "tribunale") — default tutte
         tipo_documento: Filtra per tipo (es. "sentenza", "ordinanza", "conclusioni_ag") — default tutti
         anno_da: Anno di inizio in formato YYYY (es. "2020") — filtra per data decisione

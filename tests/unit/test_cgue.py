@@ -114,13 +114,13 @@ class TestBuildSearchQuery:
 
     def test_keyword_filter(self):
         q = _build_search_query(keywords=["iva", "sesta direttiva"])
-        assert 'CONTAINS(LCASE(?title), "iva")' in q
-        assert 'CONTAINS(LCASE(?title), "sesta direttiva")' in q
+        assert _term_filter("iva") in q
+        assert _term_filter("sesta direttiva") in q
         assert "||" in q
 
     def test_single_keyword(self):
         q = _build_search_query(keywords=["concorrenza"])
-        assert 'CONTAINS(LCASE(?title), "concorrenza")' in q
+        assert _term_filter("concorrenza") in q
         assert "||" not in q.split("FILTER")[1]  # no OR for single keyword
 
     def test_court_filter_cj(self):
@@ -925,11 +925,11 @@ class TestMateriaNarrows:
         filters = [line for line in q.splitlines() if line.startswith("  FILTER(") and "LCASE" in line]
         assert len(filters) == 2
         keyword_filter = next(f for f in filters if '"schrems"' in f)
-        assert "dati personali" not in keyword_filter
-        materia_filter = next(f for f in filters if "dati personali" in f)
+        assert _term_filter("dati personali") not in keyword_filter
+        materia_filter = next(f for f in filters if _term_filter("dati personali") in f)
         assert '"schrems"' not in materia_filter
         # words of the materia are alternatives among themselves
-        assert "vita privata" in materia_filter and "||" in materia_filter
+        assert _term_filter("vita privata") in materia_filter and "||" in materia_filter
 
     @pytest.mark.asyncio
     async def test_comma_words_stay_alternatives(self):
@@ -937,7 +937,7 @@ class TestMateriaNarrows:
         with patch("src.lib.cgue.client.httpx.AsyncClient", return_value=mock_client):
             await _cerca_giurisprudenza_cgue_impl("clausole abusive, ingiunzione")
         q = _sent_query(mock_client)
-        line = next(ln for ln in q.splitlines() if '"clausole abusive"' in ln)
+        line = next(ln for ln in q.splitlines() if _term_filter("clausole abusive") in ln)
         assert '"ingiunzione"' in line and "||" in line
 
 
@@ -945,7 +945,8 @@ class TestTermFilter:
     @staticmethod
     def _pattern(flt: str) -> str:
         # REGEX(REPLACE(LCASE(STR(?title)), "<nbsp>", " "), "<pattern>")
-        return re.search(r'", " "\), "(.*)"\)$', flt).group(1)
+        # and the SPARQL string doubles the backslashes.
+        return re.search(r'", " "\), "(.*)"\)$', flt).group(1).replace("\\\\", "\\")
 
     def _matches(self, term: str, title: str) -> bool:
         return re.search(self._pattern(_term_filter(term)), title.lower().replace("\xa0", " ")) is not None
@@ -980,6 +981,40 @@ class TestTermFilter:
     def test_short_acronym_needs_word_boundaries(self):
         assert self._matches("iva", "Rinvio pregiudiziale – IVA – Sesta direttiva")
         assert not self._matches("iva", "Direttiva 2006/112/CE")
+
+    @pytest.mark.parametrize("term, title", [
+        ("valutazione di impatto ambientale", "Valutazione dell’impatto ambientale di determinati progetti"),
+        ("valutazione impatto ambientale", "Valutazione di impatto ambientale"),
+        ("valutazione dell'impatto ambientale", "assenza di valutazione di impatto ambientale"),
+        ("clausola abusiva", "Direttiva 93/13/CEE – Clausole abusive nei contratti"),
+        ("appalti pubblici", "Nozione di appalto pubblico di servizi"),
+        ("servizi pubblici", "Servizio\xa0pubblico di trasporto"),
+        ("autorità pubblica", "Accesso alle autorità pubbliche"),
+        ("aiuti di Stato", "Aiuto di Stato – Recupero"),
+        ("regolamento (CE) n. 1/2003", "Regolamento (CE) n. 1/2003 – Articolo 7"),
+    ])
+    def test_phrase_ignores_connectives_and_number(self, term, title):
+        """On 2027-01-02 "clausola abusiva" listed 9 decisions of 2023-2026, "clausole abusive" 103."""
+        assert self._matches(term.lower(), title)
+
+    @pytest.mark.parametrize("term, title", [
+        ("valutazione di impatto ambientale", "Impatto ambientale – Valutazione"),
+        ("valutazione di impatto ambientale", "Valutazione delle offerte – Impatto ambientale"),
+        ("aiuti di stato", "Aiuti concessi dallo Stato"),
+        ("regolamento n. 1/2003", "Regolamento n. 1x2003"),
+    ])
+    def test_phrase_keeps_order_and_adjacency(self, term, title):
+        assert not self._matches(term, title)
+
+    def test_elided_article_of_a_single_word(self):
+        assert _term_filter("dell'ambiente") == _term_filter("ambiente")
+
+    def test_only_connectives_stay_as_written(self):
+        assert self._matches("di", "Ricorso di annullamento")
+
+    def test_keyword_acronym_is_not_a_substring(self):
+        """"IVA" as a keyword listed every "direttiva": 188 wrong rows out of 200."""
+        assert 'CONTAINS(LCASE(?title), "iva")' not in _build_search_query(keywords=["IVA"])
 
     def test_long_term_is_substring(self):
         assert _term_filter("2006/112").startswith("CONTAINS(")

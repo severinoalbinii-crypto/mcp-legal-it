@@ -108,6 +108,34 @@ _SUFFIXES = "bis|ter|quater|quinquies"
 _SUFFIXES_SPACED = " bis| ter| quater| quinquies"
 
 
+# Articles and prepositions: the same subject is "valutazione di impatto ambientale" in one
+# title and "valutazione dell'impatto ambientale" in the next.
+_CONNECTIVES = (
+    "di|del|della|delle|dei|degli|dello|a|al|alla|alle|ai|agli|allo|da|dal|dalla|dalle|dai|dagli|dallo|"
+    "in|nel|nella|nelle|nei|negli|nello|con|per|su|sul|sulla|sulle|sui|sugli|sullo|"
+    "il|lo|la|i|gli|le|un|una|uno|e|ed"
+)
+_CONNECTIVE_WORD = re.compile(rf"(?:{_CONNECTIVES})")
+_ELISION = re.compile(r"^(?:[a-z]*l|un|d)['’](?=.)")
+#: What may stand between two words of a phrase, in the SPARQL regex.
+_PHRASE_GAP = f" +(({_CONNECTIVES}) +|([a-z]*l|un|d)('|’) *)*"
+_FINAL_VOWEL = re.compile(r"(?:h?i?[aeo]|h?i)$")
+
+
+def _phrase_words(term: str) -> list[str]:
+    """The words of `term` without articles and prepositions ([term] if nothing else is left)."""
+    words = [_ELISION.sub("", w) for w in term.split()]
+    return [w for w in words if not _CONNECTIVE_WORD.fullmatch(w)] or [term]
+
+
+def _word_pattern(word: str) -> str:
+    """Regex for a word of a phrase, singular or plural ("clausola abusiva", "clausole abusive")."""
+    stem = _FINAL_VOWEL.sub("", word)
+    if word.isalpha() and stem != word and len(stem) >= 4:
+        return f"{stem}(h?i?[aeo]|h?i)"
+    return re.escape(word)
+
+
 def _term_filter(term: str, var: str = "?title") -> str:
     """One FILTER condition that requires `term` in the (lowercased) title.
 
@@ -115,8 +143,9 @@ def _term_filter(term: str, var: str = "?title") -> str:
     match "articolo 70", and "iva" would match every "direttiva". An article term must
     be one of the numbers listed right after "Articolo"/"Articoli" ("Articolo 101,
     paragrafo 2, TFUE" cites 101 and not 2; "Articoli 7, 8 e 47" cites all three);
-    acronyms of up to four characters need non-alphanumeric neighbours. Anything else
-    is a substring.
+    acronyms of up to four characters need non-alphanumeric neighbours. A phrase keeps
+    the order of its words, with any article or preposition between them and in the
+    singular or the plural. Anything else is a substring.
     """
     # CELLAR titles use no-break spaces here and there ("europea\xa0- Diritto"): read them as spaces.
     text = f'REPLACE(LCASE(STR({var})), "\xa0", " ")'
@@ -126,6 +155,11 @@ def _term_filter(term: str, var: str = "?title") -> str:
         tail = f" {suffix}" if suffix else f"({_SUFFIXES_SPACED})?"
         pattern = f"articol[oi] ([0-9]+({_SUFFIXES_SPACED})?(, | e | ed |-))*{number}{tail}([^0-9a-z]|$)"
         return f'REGEX({text}, "{_sparql_literal(pattern)}")'
+    words = _phrase_words(term)
+    if len(words) > 1:
+        pattern = _PHRASE_GAP.join(_word_pattern(w) for w in words)
+        return f'REGEX({text}, "{_sparql_literal(pattern)}")'
+    term = words[0]
     if len(term) <= 4 and re.fullmatch(r"[a-z0-9]+", term):
         return f'REGEX({text}, "(^|[^a-z0-9]){term}([^a-z0-9]|$)")'
     return f'CONTAINS({text}, "{_sparql_literal(term)}")'
@@ -219,11 +253,7 @@ def _build_search_query(
     """
     filters = []
     if keywords:
-        conditions = " || ".join(
-            f'CONTAINS(LCASE(?title), "{_sparql_literal(kw.lower())}")'
-            for kw in keywords
-        )
-        filters.append(f"  FILTER({conditions})")
+        filters.append("  FILTER(" + " || ".join(_term_filter(kw.lower()) for kw in keywords) + ")")
     for group in required_groups or []:
         if group:
             filters.append("  FILTER(" + " || ".join(_term_filter(t.lower()) for t in group) + ")")

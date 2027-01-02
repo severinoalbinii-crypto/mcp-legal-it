@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (sentenze UE: ricerca per frase)
+- `cerca_giurisprudenza_cgue` cercava la frase alla lettera: «valutazione di impatto ambientale» saltava i titoli con «valutazione dell'impatto ambientale», e «clausola abusiva» trovava 9 decisioni dal 2023 invece di 103. Ora articoli, preposizioni e singolare/plurale non contano; l'ordine delle parole sì. Vale anche per le parole del filtro `materia`.
+- «IVA» come parola di ricerca era trovata dentro «direttiva»: 188 risultati su 200 non riguardavano l'IVA. Le sigle fino a quattro lettere valgono ora solo come parole intere.
+
 ### Changed (Corte costituzionale: caricamento più leggero)
 - L'archivio della Corte passa direttamente dalla rete al disco e si apre solo l'anno richiesto. Prima si spacchettavano insieme tutti gli anni dal 2001: 410 MB di memoria e 3,6 secondi di calcolo, su un server con 512 MB. Ora circa 100 MB e 0,6 secondi. I risultati sono identici; il sito non permette di scaricare un solo anno, quindi il primo scaricamento (57 MB) resta.
 - Più ricerche contemporanee condividono un solo scaricamento, e la lettura dell'archivio non ferma le altre richieste. Uno scaricamento interrotto o una pagina di errore non lasciano file; un archivio danneggiato si riscarica da solo.
